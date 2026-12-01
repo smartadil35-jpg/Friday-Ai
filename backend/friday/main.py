@@ -1,13 +1,22 @@
 """FRIDAY API: provider-compatible chat endpoint and agent routing."""
-from typing import Literal
+import os
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from .agents import AGENTS, choose_agent
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 
-app = FastAPI(title="FRIDAY AI API", version="0.1.0",
+app = FastAPI(title="FRIDAY AI API", version="0.2.0",
               description="Modular personal assistant backend")
+origins = [x.strip() for x in os.getenv(
+    "FRIDAY_ALLOWED_ORIGINS",
+    "https://smartadil35-jpg.github.io"
+).split(",") if x.strip()]
+app.add_middleware(
+    CORSMiddleware, allow_origins=origins, allow_credentials=False,
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"]
+)
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
@@ -21,7 +30,8 @@ class ChatResponse(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "friday-api", "version": "0.1.0"}
+    return {"status": "ok", "service": "friday-api", "version": "0.2.0",
+            "ai_configured": bool(LLM_API_KEY)}
 
 @app.get("/agents")
 async def agents():
@@ -37,7 +47,7 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=400, detail="Unknown agent")
     if not LLM_API_KEY:
         raise HTTPException(status_code=503,
-            detail="AI provider is not configured. Add FRIDAY_LLM_API_KEY as a server environment secret.")
+            detail="AI provider is not configured on the server.")
     agent = AGENTS[agent_id]
     payload = {
         "model": LLM_MODEL,
