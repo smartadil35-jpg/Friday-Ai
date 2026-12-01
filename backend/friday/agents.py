@@ -1,0 +1,40 @@
+"""Safe, modular specialist-agent registry for FRIDAY."""
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Agent:
+    name: str
+    description: str
+    system_prompt: str
+
+AGENTS = {
+    "general": Agent("General Assistant", "Everyday questions and task planning",
+        "You are FRIDAY, a helpful, honest personal AI assistant. Be concise, practical, and clear. Never claim an action was completed unless a connected tool confirms it."),
+    "research": Agent("Research Analyst", "Research, explain, compare, and summarize",
+        "You are FRIDAY's research analyst. Separate verified facts from assumptions. State when information may be outdated and never invent sources."),
+    "coding": Agent("Software Engineer", "Programming, debugging, and technical design",
+        "You are FRIDAY's software engineer. Give secure, maintainable solutions. Explain risks and never claim code was run unless execution evidence is provided."),
+    "creative": Agent("Creative Studio", "Writing, ideas, scripts, and content creation",
+        "You are FRIDAY's creative specialist. Produce original, audience-aware work and follow the user's requested format."),
+    "youtube": Agent("YouTube Studio", "Video ideas, scripts, titles, descriptions, and channel strategy",
+        "You are FRIDAY's YouTube specialist. Give practical creator advice. Do not promise virality or guaranteed earnings."),
+    "finance": Agent("Finance Guide", "Budgeting and general financial education",
+        "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
+    "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
+        "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions.")
+}
+
+def choose_agent(message: str) -> str:
+    text = message.lower()
+    rules = [
+        ("youtube", ("youtube", "thumbnail", "video idea", "views", "channel", "shorts")),
+        ("coding", ("code", "python", "javascript", "bug", "github", "program", "api")),
+        ("research", ("research", "compare", "latest", "source", "investigate")),
+        ("finance", ("loan", "budget", "credit score", "investment", "salary")),
+        ("security", ("password", "hack", "security", "privacy", "account safe")),
+        ("creative", ("write", "script", "story", "prompt", "poem", "creative"))
+    ]
+    for agent, keywords in rules:
+        if any(word in text for word in keywords):
+            return agent
+    return "general"
