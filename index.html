@@ -14,18 +14,18 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 <script>
 const statusEl=document.querySelector('#status'), transcript=document.querySelector('#transcript'), orb=document.querySelector('#orb'), mic=document.querySelector('#mic');
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
-function say(text){transcript.textContent=text; if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.rate=1; speechSynthesis.speak(u)}}
+function say(text){transcript.textContent=text; if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=1; speechSynthesis.speak(u)}}
 function reply(raw){const q=raw.toLowerCase().replace(/^friday[ ,]*/,'').trim();let answer;
 if(!q){answer="I didn't catch that. Please say it again."}
-else if(/\b(time|clock)\b/.test(q)){answer='The time is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.'}
-else if(/\b(date|day)\b/.test(q)){answer='Today is '+new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.'}
-else if(/\b(help|what can you do)\b/.test(q)){answer='I can tell the time and date, and search the web. More skills will be added step by step.'}
-else if(/phone on|switch on phone|power on/.test(q)){answer='I cannot power on a phone that is fully switched off. Android does not allow an app to do that. If your phone is already on, open Friday and tap the microphone.'}
+else if(/\b(time|clock)\b/.test(q)){answer='Abhi samay hai '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})+'.'}
+else if(/\b(date|day)\b/.test(q)){answer='Aaj '+new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' hai.'}
+else if(/\b(help|what can you do)\b/.test(q)){answer='Main samay aur tareekh bata sakti hoon, aur web par search kar sakti hoon. Mujhe dheere dheere aur skills sikhayenge.'}
+else if(/phone on|switch on phone|power on/.test(q)){answer='Agar phone poori tarah switch off hai, toh main use on nahi kar sakti. Android kisi normal app ko aisa karne nahi deta. Phone on ho toh Friday kholo aur microphone dabao.'}
 else if(/\b(search|google)\b/.test(q)){const term=q.replace(/^(please )?(search|google)( for)?/,'').trim();if(term){answer='Searching the web for '+term;window.open('https://www.google.com/search?q='+encodeURIComponent(term),'_blank','noopener')}else answer='What should I search for?'}
 else{answer='I heard: '+raw+'. I am still learning this command. Try saying help.'}
 say(answer);statusEl.textContent='Reply ready.'}
 function listen(){if(!SR){statusEl.textContent='Speech recognition is not supported in this browser. Try Chrome.';return}
-try{recognition=new SR();recognition.lang='en-IN';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{statusEl.textContent='Listening…';orb.classList.add('listening');mic.textContent='Listening…'};recognition.onend=()=>{orb.classList.remove('listening');mic.textContent='🎙 Talk to Friday';if(statusEl.textContent==='Listening…')statusEl.textContent='Ready when you are.'};recognition.onerror=e=>{statusEl.textContent='Microphone: '+e.error};recognition.onresult=e=>{const text=e.results[0][0].transcript;transcript.textContent='You: '+text;reply(text)};recognition.start()}catch(e){statusEl.textContent='Could not start microphone. Please try again.'}}
+try{recognition=new SR();recognition.lang='hi-IN';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{statusEl.textContent='Listening…';orb.classList.add('listening');mic.textContent='Listening…'};recognition.onend=()=>{orb.classList.remove('listening');mic.textContent='🎙 Talk to Friday';if(statusEl.textContent==='Listening…')statusEl.textContent='Ready when you are.'};recognition.onerror=e=>{statusEl.textContent='Microphone: '+e.error};recognition.onresult=e=>{const text=e.results[0][0].transcript;transcript.textContent='You: '+text;reply(text)};recognition.start()}catch(e){statusEl.textContent='Could not start microphone. Please try again.'}}
 mic.addEventListener('click',listen);document.querySelector('#help').addEventListener('click',()=>say('You can ask me for the time, date, or a web search. Say Friday before your request if you like.'));
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
