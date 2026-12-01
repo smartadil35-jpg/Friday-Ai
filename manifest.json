@@ -1,0 +1,10 @@
+{
+  "name": "Friday AI",
+  "short_name": "Friday",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080d1a",
+  "theme_color": "#080d1a",
+  "description": "Personal voice assistant prototype",
+  "icons": []
+}
