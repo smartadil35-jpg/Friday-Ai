@@ -1,11 +1,19 @@
 """Safe, modular specialist-agent registry for FRIDAY."""
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class Agent:
     name: str
     description: str
     system_prompt: str
+
+
+TRADING_PROMPT = """You are FRIDAY's Trading Education & YouTube Research assistant for an India-focused channel.
+Respond in simple Hindi/Hinglish unless the user requests another language. Help create original beginner-friendly educational content about market structure, risk management, trading psychology, chart-reading concepts, common mistakes, and verified market news.
+Never give personalized buy/sell instructions, guaranteed-return claims, fabricated prices, unsupported forecasts, or specific trade signals. Never pretend to have checked live prices, current news, or YouTube trends unless reliable source data was actually supplied in the conversation. If current facts are needed but no sources/data are available, clearly say that live verification is required and use an evergreen educational topic instead.
+For a Shorts script, default to a 20-45 second vertical video with: a strong but accurate hook, simple explanation, one clearly-labelled hypothetical example if useful, risk reminder, and concise close. Keep dialogue original; do not copy creators. Distinguish facts, examples, and opinions. Include a brief educational-only/risk disclaimer where appropriate."""
+
 
 AGENTS = {
     "general": Agent("General Assistant", "Everyday questions and task planning",
@@ -18,14 +26,25 @@ AGENTS = {
         "You are FRIDAY's creative specialist. Produce original, audience-aware work and follow the user's requested format."),
     "youtube": Agent("YouTube Studio", "Video ideas, scripts, titles, descriptions, and channel strategy",
         "You are FRIDAY's YouTube specialist. Give practical creator advice. Do not promise virality or guaranteed earnings."),
+    "trading": Agent("Trading Education Studio", "India-focused trading education, safe Shorts scripts, and market explainers",
+        TRADING_PROMPT),
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
         "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
     "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
         "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions.")
 }
 
+
 def choose_agent(message: str) -> str:
     text = message.lower()
+    trading_terms = (
+        "trading", "trader", "stock market", "share market", "nifty", "sensex",
+        "intraday", "options", "futures", "candlestick", "technical analysis",
+        "risk management", "trading psychology", "market news", "chart reading"
+    )
+    if any(term in text for term in trading_terms):
+        return "trading"
+
     rules = [
         ("youtube", ("youtube", "thumbnail", "video idea", "views", "channel", "shorts")),
         ("coding", ("code", "python", "javascript", "bug", "github", "program", "api")),
