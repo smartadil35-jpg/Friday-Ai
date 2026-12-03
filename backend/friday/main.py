@@ -4,10 +4,15 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from .agents import AGENTS, build_trading_shorts_prompt, choose_agent
+from .agents import (
+    AGENTS,
+    build_trading_research_script_prompt,
+    build_trading_shorts_prompt,
+    choose_agent,
+)
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 
-app = FastAPI(title="FRIDAY AI API", version="0.3.0",
+app = FastAPI(title="FRIDAY AI API", version="0.4.0",
               description="Modular personal assistant backend")
 origins = [x.strip() for x in os.getenv(
     "FRIDAY_ALLOWED_ORIGINS",
@@ -30,6 +35,19 @@ class TradingShortRequest(BaseModel):
     language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
 
 
+class ResearchSource(BaseModel):
+    title: str = Field(default="", max_length=200)
+    url: str = Field(default="", max_length=500)
+    excerpt: str = Field(default="", max_length=3000)
+
+
+class TradingResearchRequest(BaseModel):
+    topic: str | None = Field(default=None, max_length=240)
+    sources: list[ResearchSource] = Field(default_factory=list, max_length=8)
+    duration_seconds: int = Field(default=30, ge=20, le=45)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+
+
 class ChatResponse(BaseModel):
     reply: str
     agent: str
@@ -39,7 +57,7 @@ class ChatResponse(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "friday-api", "version": "0.3.0",
+    return {"status": "ok", "service": "friday-api", "version": "0.4.0",
             "ai_configured": bool(LLM_API_KEY)}
 
 
@@ -100,10 +118,22 @@ async def chat(request: ChatRequest):
 
 @app.post("/trading/shorts", response_model=ChatResponse)
 async def trading_shorts(request: TradingShortRequest):
-    """Generate a ready-to-produce trading education Short brief and script."""
+    """Generate an evergreen trading education Short brief and script."""
     prompt = build_trading_shorts_prompt(
         topic=request.topic,
         duration_seconds=request.duration_seconds,
         language=request.language
+    )
+    return await chat(ChatRequest(message=prompt, agent="trading"))
+
+
+@app.post("/trading/research-script", response_model=ChatResponse)
+async def trading_research_script(request: TradingResearchRequest):
+    """Turn supplied source excerpts into a cited research summary and Short script."""
+    prompt = build_trading_research_script_prompt(
+        topic=request.topic,
+        sources=[source.model_dump() for source in request.sources],
+        duration_seconds=request.duration_seconds,
+        language=request.language,
     )
     return await chat(ChatRequest(message=prompt, agent="trading"))
