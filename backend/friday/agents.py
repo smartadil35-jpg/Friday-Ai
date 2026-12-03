@@ -15,6 +15,29 @@ Never give personalized buy/sell instructions, guaranteed-return claims, fabrica
 For a Shorts script, default to a 20-45 second vertical video with: a strong but accurate hook, simple explanation, one clearly-labelled hypothetical example if useful, risk reminder, and concise close. Keep dialogue original; do not copy creators. Distinguish facts, examples, and opinions. Include a brief educational-only/risk disclaimer where appropriate."""
 
 
+def build_trading_shorts_prompt(topic: str | None = None,
+                               duration_seconds: int = 30,
+                               language: str = "Hindi/Hinglish") -> str:
+    """Build a repeatable brief for one original, educational trading Short."""
+    selected_topic = (topic or "").strip()
+    topic_instruction = (
+        f"Create the Short about this topic: {selected_topic}"
+        if selected_topic else
+        "Choose one evergreen beginner-friendly trading education topic relevant to Indian learners. Do not require live market data."
+    )
+    return (
+        f"{topic_instruction}\n"
+        f"Language: {language.strip() or 'Hindi/Hinglish'}.\n"
+        f"Target duration: exactly about {duration_seconds} seconds.\n"
+        "Format: vertical 9:16 YouTube Short. Return: (1) title, (2) timestamped scene-by-scene visual direction, "
+        "(3) exact spoken dialogue, (4) on-screen captions, (5) sound/music direction, "
+        "(6) description and relevant hashtags. Keep dialogue concise enough for the duration. "
+        "Use original anime-inspired 2D/3D animation directions with consistent characters. "
+        "No real-person likenesses, no copied creator scripts, no fake live data, and no buy/sell signals. "
+        "End with a short educational-only risk disclaimer."
+    )
+
+
 AGENTS = {
     "general": Agent("General Assistant", "Everyday questions and task planning",
         "You are FRIDAY, a helpful, honest personal AI assistant. Be concise, practical, and clear. Never claim an action was completed unless a connected tool confirms it."),
