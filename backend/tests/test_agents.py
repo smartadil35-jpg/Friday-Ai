@@ -1,4 +1,9 @@
-from friday.agents import AGENTS, build_trading_shorts_prompt, choose_agent
+from friday.agents import (
+    AGENTS,
+    build_trading_research_script_prompt,
+    build_trading_shorts_prompt,
+    choose_agent,
+)
 
 
 def test_agent_registry_has_expected_specialists():
@@ -32,6 +37,31 @@ def test_trading_shorts_prompt_can_choose_evergreen_topic():
     assert "Choose one evergreen beginner-friendly" in prompt
     assert "Do not require live market data" in prompt
     assert "no buy/sell signals" in prompt
+
+
+def test_research_script_prompt_uses_supplied_evidence_and_citations():
+    prompt = build_trading_research_script_prompt(
+        topic="SEBI risk disclosures",
+        sources=[{
+            "title": "Official notice",
+            "url": "https://example.org/notice",
+            "excerpt": "Educational excerpt supplied by the caller."
+        }],
+        duration_seconds=40,
+        language="Hindi"
+    )
+    assert "SEBI risk disclosures" in prompt
+    assert "Official notice" in prompt
+    assert "https://example.org/notice" in prompt
+    assert "Use only claims supported by the supplied excerpts" in prompt
+    assert "Target duration: about 40 seconds" in prompt
+
+
+def test_research_script_without_sources_never_claims_live_research():
+    prompt = build_trading_research_script_prompt()
+    assert "No external source material was supplied" in prompt
+    assert "not current news" in prompt
+    assert "Do not claim current research or live verification" in prompt
 
 
 def test_router_selects_coding():
