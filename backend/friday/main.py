@@ -69,7 +69,18 @@ async def chat(request: ChatRequest):
             if not isinstance(reply, str) or not reply.strip():
                 raise ValueError("Empty model response")
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=502, detail="AI provider returned an error") from exc
+        status = exc.response.status_code
+        if status == 401:
+            detail = "OpenAI rejected the API key (401). Check FRIDAY_LLM_API_KEY."
+        elif status == 403:
+            detail = "OpenAI denied access (403). Check project permissions and API access."
+        elif status == 429:
+            detail = "OpenAI quota or rate limit reached (429). Check API billing, credits, and usage limits."
+        elif status == 400:
+            detail = "OpenAI rejected the request (400). Check model name and project access."
+        else:
+            detail = f"OpenAI request failed (HTTP {status}). Check OpenAI API status and project settings."
+        raise HTTPException(status_code=502, detail=detail) from exc
     except (httpx.HTTPError, KeyError, IndexError, ValueError):
         raise HTTPException(status_code=502, detail="Could not get a valid AI response")
     return ChatResponse(reply=reply, agent=agent_id,
