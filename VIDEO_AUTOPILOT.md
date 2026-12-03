@@ -2,36 +2,47 @@
 
 Status: planned specification; not yet executable. This document defines the end-to-end agent before provider credentials and upload authorization are configured.
 
+## Channel profile
+- Primary niche: trading education and market explainers for an India-focused audience.
+- The agent must remember this channel niche; do not ask the user to repeat it for each video.
+- Default format: vertical 9:16 YouTube Shorts, 20-45 seconds, Hindi/Hinglish narration, clear captions and simple charts/visuals.
+- Cover beginner-friendly concepts, market structure, risk management, trading psychology, chart-reading education, common mistakes, and explainers of verified market news/events.
+- Do not make personalized buy/sell recommendations, guaranteed-return claims, price targets, or unverified predictions. Label educational content clearly; include risk context and distinguish facts from opinion.
+
 ## Goal
-Create original short-form animated videos in the style of the user's reference (2D anime-style dialogue scenes), improving quality where feasible. The agent chooses topics and dialogue from current trend evidence. The user should not need to write a prompt for each video.
+Create original, high-quality trading videos without requiring a user-written prompt each day. The agent researches current topics, chooses the strongest suitable idea, writes original dialogue, generates visuals/voice, edits, quality-checks, and prepares the YouTube upload.
 
 ## Daily autonomous workflow
-1. Trend Scout: collect public India-focused YouTube category signals and recent creator/channel performance data where accessible. Use YouTube Data API videos.list with chart=mostPopular, regionCode=IN and a videoCategoryId for supported category charts. Supplement with Google Trends website data or an approved Trends API account if available. Record source URLs, collection time, region, category and observed metrics.
-2. Opportunity Ranker: score topic candidates using growth/recency, repeated coverage across sources, audience fit, competition and production feasibility. Never claim a topic is guaranteed viral. Do not infer private competitor analytics.
-3. Original Story & Dialogue Writer: generate a fresh hook, short story, dialogue, scene list and ending. Use trend patterns only as inspiration; never copy another creator's script, characters, footage, music or distinctive dialogue.
-4. Visual Continuity Director: create consistent original character references, scene prompts, shot list and style guide based on the user's supplied reference. Default output: vertical 9:16, 20-40 seconds, 2D anime-inspired dialogue animation.
-5. Video Generation Adapter: call a configured AI video provider for scene clips. Support retries, timeouts, cost caps and fallback to still-image motion only if the user has enabled that lower-quality fallback. Do not silently substitute low quality.
-6. Voice & Lip-sync Adapter: generate licensed/original voices and align dialogue to mouth movement where the selected provider supports it. Keep character voices consistent.
-7. Editor/Renderer: assemble clips, voice, captions, licensed/original music and sound effects into MP4 using FFmpeg/Remotion. Validate aspect ratio, duration, audio levels, captions and file integrity.
-8. Quality Reviewer: inspect render metadata and sampled frames/audio; reject broken lip-sync, character drift, black frames, unreadable captions, unsafe content and copyright-risk material. Retry within the configured budget.
-9. Packaging Agent: create title, description, hashtags, thumbnail, language and synthetic-media disclosure metadata when applicable.
-10. Publisher: upload through YouTube Data API OAuth using the user's channel authorization. Default mode is private/unlisted draft for review. Public publishing requires separate explicit approval unless the user later enables a narrowly scoped scheduled auto-publish policy in settings.
+1. **Market & Trend Scout**: research India-focused trading/finance topics using accessible, lawful public sources. Check current market context only from reliable, timestamped sources (for example official exchange/regulator releases and reputable financial news); check YouTube trend/category signals where available. Store source URLs, publication/collection time, market date, and key facts. If markets are closed or reliable data is unavailable, choose evergreen trading education instead of inventing live-market updates.
+2. **YouTube Trend Scout**: inspect accessible public video trends, titles, view velocity where observable, and recurring audience questions in the trading niche. Never claim access to private competitor analytics. Trend signals are evidence for topic selection, not proof a topic will go viral.
+3. **Opportunity Ranker**: score candidate topics by freshness, source quality, audience relevance, educational value, production feasibility, and repetition/competition. Avoid sensational claims and misleading thumbnails.
+4. **Original Script & Dialogue Writer**: independently create a strong opening hook, simple explanation, example, risk note, and memorable closing. Use original dialogue; never copy creators' scripts, signature lines, footage, charts, or music. Do not provide individualized financial advice or calls to trade.
+5. **Visual & Chart Director**: create a consistent visual style with original animated characters, legible chart illustrations, labels, and on-screen sources/date stamps when discussing current events. Never fabricate price data or draw charts that imply false market movements.
+6. **Video Generation Adapter**: call a configured AI video provider for scene clips. Support retries, timeouts, cost caps, and an optional still-image-motion fallback only if enabled. Do not silently substitute low quality.
+7. **Voice & Lip-sync Adapter**: generate consistent Hindi/Hinglish narration or character dialogue and align mouth movement where supported by the provider.
+8. **Editor/Renderer**: assemble clips, voice, captions, original/cleared music and sound effects into MP4 using FFmpeg/Remotion. Validate 9:16 aspect ratio, duration, audio levels, caption readability, source labels, and file integrity.
+9. **Finance Fact-check & Quality Reviewer**: verify every market figure, date, ticker, claim, and source; reject stale or contradictory data, fabricated chart values, guaranteed-profit language, unsupported forecasts, broken lip-sync, character drift, black frames, and unreadable captions. Add a brief educational/risk disclaimer where appropriate.
+10. **Packaging Agent**: create an accurate title, description, hashtags, thumbnail, language, source references, and synthetic-media disclosure metadata when applicable. Avoid clickbait that misstates market facts.
+11. **Publisher**: upload through YouTube Data API OAuth using the user's channel authorization. Default mode is private/unlisted draft for review. Public publishing requires separate explicit approval unless the user later enables a narrowly scoped scheduled auto-publish policy in settings.
 
 ## Safety and channel protection
-- Never reuse copyrighted movie/TV footage, popular songs, another creator's video or copied dialogue.
-- Never fabricate trend metrics or promise virality.
+- Educational content only; no personalized financial advice, guaranteed returns, fabricated signals, or manipulative claims.
+- Never encourage viewers to risk money they cannot afford to lose or present leverage/options as easy income.
+- Never reuse copyrighted footage, popular songs, another creator's video, copied dialogue, or unlicensed chart/data assets.
+- Never fabricate trend metrics, market prices, or promise virality.
 - Keep API keys and OAuth refresh tokens only in server-side secret storage; never commit them to GitHub or expose them to the browser.
-- Respect YouTube API quota, provider rate limits, provider terms and YouTube monetization/reused-content policies.
-- Maintain a job log with trend evidence, generation provider/model, estimated/actual cost, quality checks, upload ID and final visibility.
-- Fail closed: if trend data, generation, lip-sync, rights status or upload authorization is missing, stop and report the exact blocker rather than pretending the video is done.
+- Respect source terms, provider rate limits, YouTube API quota, YouTube policies, and applicable financial-promotion rules.
+- Maintain a job log with selected topic, evidence URLs/timestamps, market data date, generation provider/model, estimated/actual cost, QA checks, upload ID, and visibility.
+- Fail closed: if reliable trend evidence, source facts, generation, rights status, or upload authorization is missing, stop and report the exact blocker rather than pretending the video is done.
 
 ## Required integrations (not configured yet)
-- YouTube Data API key for public trend/category data.
+- Public trend/research sources and a reliable source allowlist for Indian market facts.
+- YouTube Data API key for accessible public video/category signals.
 - YouTube OAuth 2.0 authorization for the target channel and video upload.
 - An AI video-generation API with image/reference consistency support.
-- A voice/TTS and lip-sync API (or a video provider with native voice/lip-sync).
-- Optional trend source access such as Google Trends API alpha; it is limited-access, so do not assume availability.
+- A Hindi/Hinglish voice/TTS and lip-sync API (or a video provider with native voice/lip-sync).
 - Persistent job storage and a worker/queue suitable for long renders; the current small chat endpoint is not a video-rendering worker.
+- Server-side cost limits and usage monitoring for all paid/free-tier providers.
 
 ## First acceptance test
-Without any user-written prompt, generate one 20-30 second original vertical anime-style dialogue short from a documented India trend candidate; keep character identity consistent across at least three shots; add Hindi dialogue, captions and original/cleared audio; run QA; upload as private/unlisted draft; return the preview and trend-source notes. Do not publish publicly until the user approves.
+Without any user-written prompt, research one current India-relevant trading topic from timestamped sources; generate one original 20-30 second vertical Hindi/Hinglish animated short with a strong hook, accurate facts, readable chart visuals, risk context, captions, and original/cleared audio; run finance and media QA; upload as a private/unlisted draft; return preview, sources, and QA report. Do not publish publicly until the user approves.
