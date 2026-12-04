@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import imageio_ffmpeg
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 WIDTH, HEIGHT, FPS = 720, 1280, 24
@@ -78,13 +79,12 @@ def main() -> None:
             t = frame_no / FPS
             index = min(len(captions) - 1, int(t / duration * len(captions)))
             local_t = (t / duration * len(captions)) - index
-            image = Image.new("RGB", (WIDTH, HEIGHT))
-            pixels = image.load()
-            for y in range(HEIGHT):
-                mix = y / HEIGHT
-                color = (int(7 + 8 * mix), int(18 + 18 * mix), int(42 + 34 * mix))
-                for x in range(WIDTH):
-                    pixels[x, y] = color
+            vertical = np.linspace(0, 1, HEIGHT, dtype=np.float32)[:, None]
+            gradient = np.empty((HEIGHT, WIDTH, 3), dtype=np.uint8)
+            gradient[:, :, 0] = (7 + 8 * vertical).astype(np.uint8)
+            gradient[:, :, 1] = (18 + 18 * vertical).astype(np.uint8)
+            gradient[:, :, 2] = (42 + 34 * vertical).astype(np.uint8)
+            image = Image.fromarray(gradient, mode="RGB")
             draw = ImageDraw.Draw(image, "RGBA")
             pulse = 0.5 + 0.5 * math.sin(t * 1.8)
             draw.ellipse((WIDTH - 190, 100, WIDTH + 80, 370),
