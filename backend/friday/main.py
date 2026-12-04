@@ -4,6 +4,8 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from urllib.parse import urlparse
+from datetime import date, datetime, timezone
 from .agents import (
     AGENTS,
     build_trading_research_script_prompt,
@@ -39,6 +41,7 @@ class ResearchSource(BaseModel):
     title: str = Field(default="", max_length=200)
     url: str = Field(default="", max_length=500)
     excerpt: str = Field(default="", max_length=3000)
+    published_date: str | None = Field(default=None, max_length=80)
 
 
 class TradingResearchRequest(BaseModel):
@@ -127,18 +130,63 @@ async def trading_shorts(request: TradingShortRequest):
     return await chat(ChatRequest(message=prompt, agent="trading"))
 
 
+TRADING_NEWS_DOMAINS = [
+    "nseindia.com", "bseindia.com", "sebi.gov.in", "rbi.org.in", "pib.gov.in",
+    "moneycontrol.com", "economictimes.indiatimes.com", "livemint.com",
+    "business-standard.com", "financialexpress.com", "cnbctv18.com",
+    "thehindubusinessline.com", "reuters.com",
+]
+MARKET_TERMS = (
+    "nifty", "sensex", "nse", "bse", "sebi", "rbi", "stock market",
+    "share market", "equity", "shares", "stocks", "ipo", "market",
+    "trading", "rupee", "bond yield", "fii", "dii", "banking",
+)
+
+
+def _is_allowed_market_source(url: str, title: str, excerpt: str) -> bool:
+    try:
+        host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        return False
+    allowed = any(host == domain or host.endswith("." + domain)
+                  for domain in TRADING_NEWS_DOMAINS)
+    text = f"{title} {excerpt}".lower()
+    return allowed and any(term in text for term in MARKET_TERMS)
+
+
+def _valid_published_date(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.date() > datetime.now(timezone.utc).date():
+            return None
+        return parsed.date().isoformat()
+    except ValueError:
+        try:
+            parsed_date = date.fromisoformat(raw[:10])
+            if parsed_date > datetime.now(timezone.utc).date():
+                return None
+            return parsed_date.isoformat()
+        except ValueError:
+            return None
+
+
 async def search_trading_news(topic: str | None = None) -> list[dict]:
-    """Fetch recent India-focused market news through Tavily; never expose the API key."""
+    """Fetch dated India-market news from a restricted set of credible sources."""
     if not TAVILY_API_KEY:
         raise HTTPException(status_code=503,
             detail="Live research is not configured. Add TAVILY_API_KEY to the backend environment.")
     query = (topic or "India stock market NSE Nifty Sensex").strip()
     payload = {
-        "query": f"{query} India stock market",
+        "query": f"{query} India stock market NSE BSE",
         "topic": "news",
         "time_range": "week",
+        "filter_by_published_date": True,
         "search_depth": "basic",
-        "max_results": 6,
+        "max_results": 10,
+        "include_domains": TRADING_NEWS_DOMAINS,
         "include_answer": False,
         "include_raw_content": False,
     }
@@ -151,13 +199,26 @@ async def search_trading_news(topic: str | None = None) -> list[dict]:
             response.raise_for_status()
             data = response.json()
         results = []
-        for item in data.get("results", [])[:6]:
+        seen_urls = set()
+        for item in data.get("results", []):
             title = str(item.get("title") or "").strip()
             url = str(item.get("url") or "").strip()
             excerpt = str(item.get("content") or "").strip()
-            if title and url.startswith("https://") and excerpt:
-                results.append({"title": title[:200], "url": url[:500],
-                                "excerpt": excerpt[:3000]})
+            published = _valid_published_date(item.get("published_date"))
+            normalized_url = url.split("#", 1)[0].rstrip("/")
+            if (not title or not url.startswith("https://") or not excerpt
+                    or not published or normalized_url in seen_urls
+                    or not _is_allowed_market_source(url, title, excerpt)):
+                continue
+            seen_urls.add(normalized_url)
+            results.append({
+                "title": title[:200],
+                "url": url[:500],
+                "excerpt": excerpt[:3000],
+                "published_date": published,
+            })
+            if len(results) == 6:
+                break
         return results
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=502,
@@ -166,13 +227,13 @@ async def search_trading_news(topic: str | None = None) -> list[dict]:
         raise HTTPException(status_code=502,
             detail="Could not retrieve live research sources.")
 
-
 @app.get("/trading/research-sources")
 async def trading_research_sources(topic: str | None = None):
     """Return recent source links/snippets for an India-focused trading topic."""
     sources = await search_trading_news(topic)
     return {"topic": topic or "India stock market NSE Nifty Sensex",
-            "source_count": len(sources), "sources": sources}
+            "source_count": len(sources), "filters": {"date_range": "past week", "dated_only": True, "trusted_domains_only": True},
+            "sources": sources}
 
 
 @app.post("/trading/research-script", response_model=ChatResponse)
