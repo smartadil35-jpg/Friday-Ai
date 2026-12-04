@@ -40,3 +40,37 @@ def test_research_script_automatically_uses_live_sources(monkeypatch):
     response = client.post("/trading/research-script", json={"topic": "Nifty"})
     assert response.status_code == 200
     assert "source citation" in response.json()["reply"]
+
+
+def test_market_source_filter_rejects_linkedin_and_unrelated_pages():
+    assert not main._is_allowed_market_source(
+        "https://www.linkedin.com/company/example",
+        "Market update",
+        "Nifty and Sensex overview",
+    )
+    assert not main._is_allowed_market_source(
+        "https://www.moneycontrol.com/news/entertainment/story",
+        "Film awards announced",
+        "Entertainment industry update",
+    )
+    assert main._is_allowed_market_source(
+        "https://www.moneycontrol.com/news/business/markets/nifty-update",
+        "Nifty and Sensex market update",
+        "Indian stock market trading activity",
+    )
+
+
+def test_published_date_requires_a_real_non_future_date():
+    assert main._valid_published_date("2026-12-03T09:30:00Z") == "2026-12-03"
+    assert main._valid_published_date("not-a-date") is None
+    assert main._valid_published_date(None) is None
+
+
+def test_research_source_accepts_provider_publication_date():
+    source = main.ResearchSource(
+        title="Nifty update",
+        url="https://www.moneycontrol.com/news/markets/nifty",
+        excerpt="Indian equity market update",
+        published_date="2026-12-03",
+    )
+    assert source.published_date == "2026-12-03"
