@@ -9,11 +9,57 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 10%,#162d50 0,#080d1a 58%);display:grid;place-items:center;padding:22px}
 main{width:min(100%,480px);text-align:center}.brand{letter-spacing:.35em;color:#7cc7ff;font-size:12px;font-weight:700}.orb{width:190px;height:190px;border-radius:50%;margin:36px auto 24px;background:radial-gradient(circle at 35% 30%,#c4f2ff,#299be8 24%,#123d77 58%,#07152d 72%);box-shadow:0 0 35px #1b9ff477,0 0 100px #1b9ff733;display:grid;place-items:center;border:1px solid #70caff88}.orb span{font-size:28px;font-weight:800;letter-spacing:.12em;text-shadow:0 2px 12px #001}.listening{animation:pulse 1.4s infinite}@keyframes pulse{50%{box-shadow:0 0 65px #53d9ff,0 0 140px #1b9ff766}}
 h1{font-size:30px;margin:0}.status{color:#8fa9c9;min-height:26px;margin:10px 0 22px}.transcript{background:#101c30;border:1px solid #294364;border-radius:16px;padding:16px;min-height:66px;color:#dcecff;text-align:left;line-height:1.45}
-button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight:700;background:#55c6ff;color:#061324;margin:18px 5px 8px;min-width:145px}button.secondary{background:#1b2d48;color:#d8eaff;border:1px solid #355477}.voicebox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.voicebox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.voicebox select{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.hint{font-size:12px;color:#8299b7;line-height:1.6;margin-top:22px}.backendbox{margin:12px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.backendbox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.backendbox input{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.backendbox small{display:block;color:#8299b7;margin-top:7px;line-height:1.5}
-</style></head><body><main><div class="brand">PERSONAL AI ASSISTANT</div><div class="orb" id="orb"><span>F</span></div><h1>I'm Friday.</h1><div class="status" id="status">Ready when you are.</div><div class="transcript" id="transcript">Tap the microphone and say “Friday, what time is it?”</div><button id="mic">🎙 Talk to Friday</button><button class="secondary" id="help">Help</button><div class="voicebox"><label for="voiceSelect">FRIDAY VOICE · choose an installed phone voice</label><select id="voiceSelect"><option value="">Best available female Hindi voice</option></select></div><div class="backendbox"><label for="backendUrl">FRIDAY AI SERVER URL · optional</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary" id="saveBackend" style="width:100%;margin:10px 0 0">Save server</button><small id="backendStatus">Local demo mode · Add a deployed backend URL to enable AI replies. Never enter an API key here.</small></div><div class="hint">Prototype 0.3 · Voice quality depends on voices installed on your phone. Keep this page open while speaking.</div></main>
+button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight:700;background:#55c6ff;color:#061324;margin:18px 5px 8px;min-width:145px}button.secondary{background:#1b2d48;color:#d8eaff;border:1px solid #355477}.voicebox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.voicebox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.voicebox select{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.hint{font-size:12px;color:#8299b7;line-height:1.6;margin-top:22px}.backendbox{margin:12px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.backendbox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.backendbox input{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.backendbox small{display:block;color:#8299b7;margin-top:7px;line-height:1.5}.researchbox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:14px}.researchbox label{display:block;color:#9db6d5;font-size:12px;margin:10px 0 7px}.researchbox input,.researchbox select{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.researchbox button{width:100%;margin:9px 0 0}.researchresults{margin-top:12px;text-align:left;font-size:13px;line-height:1.5;color:#cfe2fa}.researchresults a{color:#7cc7ff;overflow-wrap:anywhere}.researchresults article{border-top:1px solid #294364;padding:10px 0}.researchresults small{color:#91a8c8}
+</style></head><body><main><div class="brand">PERSONAL AI ASSISTANT</div><div class="orb" id="orb"><span>F</span></div><h1>I'm Friday.</h1><div class="status" id="status">Ready when you are.</div><div class="transcript" id="transcript">Tap the microphone and say “Friday, what time is it?”</div><button id="mic">🎙 Talk to Friday</button><button class="secondary" id="help">Help</button><div class="voicebox"><label for="voiceSelect">FRIDAY VOICE · choose an installed phone voice</label><select id="voiceSelect"><option value="">Best available female Hindi voice</option></select></div><div class="backendbox"><label for="backendUrl">FRIDAY AI SERVER URL · optional</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary" id="saveBackend" style="width:100%;margin:10px 0 0">Save server</button><small id="backendStatus">Local demo mode · Add a deployed backend URL to enable AI replies. Never enter an API key here.</small></div><section class="researchbox" aria-label="Trading research studio">
+<label for="researchTopic">INDIA TRADING RESEARCH · NSE / BSE / SEBI</label>
+<input id="researchTopic" type="text" maxlength="240" placeholder="e.g. Nifty market news, SEBI update">
+<button class="secondary" id="researchBtn" type="button">🔎 Find trusted news sources</button>
+<button id="scriptBtn" type="button">✍️ Create Hindi Shorts script</button>
+<div class="researchresults" id="researchResults" aria-live="polite">Search for recent, dated market news from selected financial and official sources.</div>
+</section>
+<div class="hint">Prototype 0.3 · Voice quality depends on voices installed on your phone. Keep this page open while speaking.</div></main>
 <script>
 const statusEl=document.querySelector('#status'), transcript=document.querySelector('#transcript'), orb=document.querySelector('#orb'), mic=document.querySelector('#mic');
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;let availableVoices=[];const backendUrl=document.querySelector('#backendUrl'),backendStatus=document.querySelector('#backendStatus');backendUrl.value=localStorage.getItem('friday_backend_url')||'';document.querySelector('#saveBackend').addEventListener('click',()=>{const value=backendUrl.value.trim().replace(/\/+$/,'');if(value&&!value.toLowerCase().startsWith('https://')){backendStatus.textContent='Please use a secure HTTPS server URL.';return}localStorage.setItem('friday_backend_url',value);backendUrl.value=value;backendStatus.textContent=value?'Server URL saved. Checking connection…':'Local demo mode.';if(value)checkBackend()});async function checkBackend(){const base=localStorage.getItem('friday_backend_url');if(!base)return;try{const r=await fetch(base+'/health');if(!r.ok)throw Error();const d=await r.json();backendStatus.textContent=d.ai_configured?'AI server connected and configured.':'Server reachable, but AI provider key is not configured.'}catch(e){backendStatus.textContent='Could not reach server. Check URL, deployment, and CORS settings.'}}if(backendUrl.value)checkBackend();
+let latestResearchSources=[];
+const researchResults=document.querySelector('#researchResults');
+document.querySelector('#researchBtn').addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){researchResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ const topic=document.querySelector('#researchTopic').value.trim();
+ researchResults.textContent='Trusted sources se latest dated market news search ho rahi hai…';
+ try{
+  const url=base+'/trading/research-sources'+(topic?'?topic='+encodeURIComponent(topic):'');
+  const response=await fetch(url);const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Research request failed');
+  latestResearchSources=Array.isArray(data.sources)?data.sources:[];
+  researchResults.replaceChildren();
+  const heading=document.createElement('p');
+  heading.textContent=latestResearchSources.length+' verified-domain, dated source(s) found. Filter: past week.';
+  researchResults.appendChild(heading);
+  if(!latestResearchSources.length){heading.textContent='Is topic ke liye trusted domains par dated news nahi mili. Evergreen script choose kar sakte ho.';return}
+  latestResearchSources.forEach(source=>{
+   const article=document.createElement('article');
+   const title=document.createElement('strong');title.textContent=source.title||'Untitled source';
+   const meta=document.createElement('small');meta.textContent=' · '+(source.published_date||'Date unavailable');
+   const link=document.createElement('a');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open source';
+   const excerpt=document.createElement('p');excerpt.textContent=source.excerpt||'';
+   article.append(title,meta,document.createElement('br'),link,excerpt);researchResults.appendChild(article);
+  });
+ }catch(e){researchResults.textContent='Research error: '+(e.message||'Please try again.')}
+});
+document.querySelector('#scriptBtn').addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){researchResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ if(!latestResearchSources.length){researchResults.textContent='Pehle trusted news sources search karo. Sources nahi mile to evergreen /trading/shorts use kar sakte hain.';return}
+ researchResults.textContent='Hindi Shorts script ban rahi hai…';
+ try{
+  const response=await fetch(base+'/trading/research-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:document.querySelector('#researchTopic').value.trim()||null,sources:latestResearchSources,duration_seconds:30,language:'Hindi/Hinglish'})});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Script generation failed');
+  const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply;
+  researchResults.replaceChildren(pre);
+ }catch(e){researchResults.textContent='Script error: '+(e.message||'Check AI provider configuration and quota.')}
+});
 const voiceSelect=document.querySelector('#voiceSelect');
 function loadVoices(){if(!('speechSynthesis'in window))return;availableVoices=speechSynthesis.getVoices();const old=voiceSelect.value;voiceSelect.innerHTML='<option value="">Best available Hindi voice</option>';availableVoices.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=v.name+' ('+v.lang+')';voiceSelect.appendChild(o)});if(old)voiceSelect.value=old}
 if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
