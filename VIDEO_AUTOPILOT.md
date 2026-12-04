@@ -1,6 +1,6 @@
 # FRIDAY Video Autopilot Agent
 
-Status: planned specification; not yet executable. This document defines the end-to-end agent before provider credentials and upload authorization are configured.
+Status: partially implemented prototype. Live source retrieval, source filtering, research-to-script, and a silent caption-led MP4 renderer exist. AI scene generation, voice/lip-sync, automated QA, persistent jobs, and YouTube upload are not yet implemented.
 
 ## Channel profile
 - Primary niche: trading education and market explainers for an India-focused audience.
@@ -35,11 +35,11 @@ Create original, high-quality trading videos without requiring a user-written pr
 - Maintain a job log with selected topic, evidence URLs/timestamps, market data date, generation provider/model, estimated/actual cost, QA checks, upload ID, and visibility.
 - Fail closed: if reliable trend evidence, source facts, generation, rights status, or upload authorization is missing, stop and report the exact blocker rather than pretending the video is done.
 
-## Required integrations (not configured yet)
+## Current implementation snapshot\n- Tavily live search adapter with a restricted India-market source domain allowlist and provider publication-date checks.\n- Research-to-script endpoint can use supplied sources or search automatically.\n- FRIDAY PWA includes a trading research panel and Hindi/Hinglish Shorts script action.\n- Manual GitHub Actions workflow can render a silent, caption-led 9:16 MP4 prototype and retain it as a downloadable artifact for 7 days. It does not generate narration or AI animated scenes.\n- Backend tests cover source filtering and date validation; the manual renderer workflow still needs its first end-to-end run.\n\n## Required integrations (not configured yet)
 - Public trend/research sources and a reliable source allowlist for Indian market facts.
 - YouTube Data API key for accessible public video/category signals.
 - YouTube OAuth 2.0 authorization for the target channel and video upload.
-- An AI video-generation API with image/reference consistency support.
+- An AI video-generation API with image/reference consistency support.\n- Hindi/Hinglish voice generation, caption timing, and lip-sync provider.
 - A Hindi/Hinglish voice/TTS and lip-sync API (or a video provider with native voice/lip-sync).
 - Persistent job storage and a worker/queue suitable for long renders; the current small chat endpoint is not a video-rendering worker.
 - Server-side cost limits and usage monitoring for all paid/free-tier providers.
