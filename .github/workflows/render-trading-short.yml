@@ -36,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y fonts-noto-core
           python -m pip install --upgrade pip
-          pip install Pillow imageio-ffmpeg
+          pip install Pillow imageio-ffmpeg numpy
       - name: Render vertical MP4
         env:
           VIDEO_TITLE: ${{ inputs.title }}
