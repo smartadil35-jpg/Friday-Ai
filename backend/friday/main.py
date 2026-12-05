@@ -16,7 +16,7 @@ from .agents import (
     choose_agent,
 )
 from .orchestration import build_task_plan
-from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
+from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY\nfrom .auth import auth_configured, create_session, verify_login, verify_session
 
 logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
@@ -59,6 +59,21 @@ async def limit_expensive_requests(request, call_next):
         )
     recent.append(now)
     return await call_next(request)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=256)
+
+
+@app.post("/auth/login")
+async def login(request: LoginRequest):
+    if not auth_configured():
+        raise HTTPException(status_code=503, detail="Login is not configured on the server.")
+    if not verify_login(request.username, request.password):
+        raise HTTPException(status_code=401, detail="Incorrect username or password.")
+    return {"access_token": create_session(request.username),
+            "token_type": "bearer", "expires_in": 28800}
 
 
 class ChatRequest(BaseModel):
