@@ -31,6 +31,7 @@ def test_login_requires_configured_credentials(monkeypatch):
 
 def test_login_and_protected_route(monkeypatch):
     configure_auth(monkeypatch)
+    monkeypatch.setattr(main, "LLM_API_KEY", "")
     client = TestClient(main.app)
     login = client.post("/auth/login", json={
         "username": "adil", "password": "a-long-test-password"
