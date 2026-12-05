@@ -329,16 +329,17 @@ async def trading_shorts(request: TradingShortRequest):
     return await chat(ChatRequest(message=prompt, agent="trading"))
 
 
-TRADING_NEWS_DOMAINS = [
-    "nseindia.com", "bseindia.com", "sebi.gov.in", "rbi.org.in", "pib.gov.in",
-    "moneycontrol.com", "economictimes.indiatimes.com", "livemint.com",
-    "business-standard.com", "financialexpress.com", "cnbctv18.com",
-    "thehindubusinessline.com", "reuters.com",
+MARKET_SOURCE_DOMAINS = [
+    "reuters.com", "cnbc.com", "cnbctv18.com", "moneycontrol.com",
+    "economictimes.indiatimes.com", "livemint.com", "business-standard.com",
+    "financialexpress.com", "thehindubusinessline.com", "marketwatch.com",
+    "investing.com", "kitco.com", "gold.org", "ibja.co",
+    "nseindia.com", "nasdaq.com", "sec.gov", "federalreserve.gov",
 ]
 MARKET_TERMS = (
-    "nifty", "sensex", "nse", "bse", "sebi", "rbi", "stock market",
-    "share market", "equity", "shares", "stocks", "ipo", "market",
-    "trading", "rupee", "bond yield", "fii", "dii", "banking",
+    "gold", "bullion", "24k", "22k", "gold price", "gold rate", "xau",
+    "nasdaq", "nasdaq 100", "nvidia", "apple", "microsoft", "tesla",
+    "amazon", "alphabet", "meta", "stock", "shares", "earnings",
 )
 
 
@@ -348,7 +349,7 @@ def _is_allowed_market_source(url: str, title: str, excerpt: str) -> bool:
     except ValueError:
         return False
     allowed = any(host == domain or host.endswith("." + domain)
-                  for domain in TRADING_NEWS_DOMAINS)
+                  for domain in MARKET_SOURCE_DOMAINS)
     text = f"{title} {excerpt}".lower()
     return allowed and any(term in text for term in MARKET_TERMS)
 
@@ -372,20 +373,24 @@ def _valid_published_date(value: object) -> str | None:
             return None
 
 
-async def search_trading_news(topic: str | None = None) -> list[dict]:
-    """Fetch dated India-market news from a restricted set of credible sources."""
+async def search_trading_news(topic: str | None = None, market: str = "gold") -> list[dict]:
+    """Fetch dated gold or NASDAQ market news from allowlisted sources."""
+    if market not in ("gold", "nasdaq"):
+        raise HTTPException(status_code=400, detail="Market must be gold or nasdaq.")
     if not TAVILY_API_KEY:
         raise HTTPException(status_code=503,
             detail="Live research is not configured. Add TAVILY_API_KEY to the backend environment.")
-    query = (topic or "India stock market NSE Nifty Sensex").strip()
+    default_query = ("gold price bullion 24K 22K India international spot XAU" if market == "gold" else "NASDAQ 100 NVIDIA Apple Microsoft Tesla Amazon market news")
+    query = (topic or default_query).strip()
+    market_context = "gold bullion XAU India 22K 24K" if market == "gold" else "NASDAQ 100 US stocks earnings"
     payload = {
-        "query": f"{query} India stock market NSE BSE",
+        "query": f"{query} {market_context}",
         "topic": "news",
         "time_range": "week",
         "filter_by_published_date": True,
         "search_depth": "basic",
         "max_results": 10,
-        "include_domains": TRADING_NEWS_DOMAINS,
+        "include_domains": MARKET_SOURCE_DOMAINS,
         "include_answer": False,
         "include_raw_content": False,
     }
@@ -427,10 +432,10 @@ async def search_trading_news(topic: str | None = None) -> list[dict]:
             detail="Could not retrieve live research sources.")
 
 @app.get("/trading/research-sources")
-async def trading_research_sources(topic: str | None = None):
-    """Return recent source links/snippets for an India-focused trading topic."""
-    sources = await search_trading_news(topic)
-    return {"topic": topic or "India stock market NSE Nifty Sensex",
+async def trading_research_sources(topic: str | None = None, market: str = "gold"):
+    """Return recent source links/snippets for gold or NASDAQ."""
+    sources = await search_trading_news(topic, market)
+    return {"market": market, "topic": topic or ("Gold bullion 22K 24K" if market == "gold" else "NASDAQ 100 stocks"),
             "source_count": len(sources), "filters": {"date_range": "past week", "dated_only": True, "trusted_domains_only": True},
             "sources": sources}
 
@@ -440,12 +445,13 @@ async def trading_research_script(request: TradingResearchRequest):
     """Search current news when sources are omitted, then create a cited Short script."""
     sources = [source.model_dump() for source in request.sources]
     if not sources:
-        sources = await search_trading_news(request.topic)
+        sources = await search_trading_news(request.topic, request.market)
         if not sources:
             raise HTTPException(status_code=502,
                 detail="Live search returned no usable sources. Try another topic.")
     prompt = build_trading_research_script_prompt(
         topic=request.topic, sources=sources,
         duration_seconds=request.duration_seconds, language=request.language,
+        market=request.market,
     )
     return await chat(ChatRequest(message=prompt, agent="trading"))
