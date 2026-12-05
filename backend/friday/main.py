@@ -83,8 +83,8 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=503,
             detail="AI provider is not configured on the server.")
     agent = AGENTS[agent_id]
-    # Route each task to a suitable free model. Every candidate ends in :free,
-    # so automatic failover can never silently switch to a paid model.
+    # Route each task to suitable free models. The final OpenRouter free
+    # router dynamically selects from currently available free endpoints.
     free_model_routes = {
         "coding": [
             "particle-ai/particle-1:free",
@@ -129,7 +129,7 @@ async def chat(request: ChatRequest):
     }
     use_free_router = "openrouter.ai" in LLM_BASE_URL
     model_candidates = (
-        free_model_routes.get(agent_id, free_model_routes["general"])
+        free_model_routes.get(agent_id, free_model_routes["general"]) + ["openrouter/free"]
         if use_free_router else [LLM_MODEL]
     )
     headers = {"Authorization": f"Bearer {LLM_API_KEY}"}
