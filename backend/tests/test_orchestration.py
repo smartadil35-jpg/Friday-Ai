@@ -1,0 +1,72 @@
+from fastapi.testclient import TestClient
+
+from friday import main
+from friday.orchestration import build_task_plan
+
+
+def test_planner_builds_research_then_youtube_workflow():
+    assert build_task_plan("Research latest sources and create a YouTube Shorts script") == ["research", "youtube"]
+
+
+def test_planner_builds_code_then_security_review():
+    assert build_task_plan("Debug this Python API and review security") == ["coding", "security"]
+
+
+def test_planner_limits_simple_requests_to_one_specialist():
+    assert build_task_plan("Hello Friday") == ["general"]
+
+
+def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
+    calls = []
+
+    async def fake_chat(request):
+        calls.append(request)
+        return main.ChatResponse(
+            reply=f"Output from {request.agent}",
+            agent=request.agent,
+            agent_name=request.agent.title(),
+            model="test-free-model",
+        )
+
+    monkeypatch.setattr(main, "chat", fake_chat)
+    client = TestClient(main.app)
+    response = client.post("/orchestrate", json={
+        "message": "Research latest sources and create a YouTube Shorts script"
+    })
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["plan"] == ["research", "youtube"]
+    assert body["completed_stages"] == 2
+    assert len(calls) == 2
+    assert "Output from research" in calls[1].message
+    assert body["final_output"] == "Output from youtube"
+
+
+def test_orchestrator_stops_after_failed_stage(monkeypatch):
+    calls = []
+
+    async def fake_chat(request):
+        calls.append(request)
+        if request.agent == "youtube":
+            from fastapi import HTTPException
+            raise HTTPException(status_code=502, detail="Free model quota unavailable")
+        return main.ChatResponse(
+            reply="Research done", agent="research",
+            agent_name="Research Analyst", model="test-free-model"
+        )
+
+    monkeypatch.setattr(main, "chat", fake_chat)
+    client = TestClient(main.app)
+    response = client.post("/orchestrate", json={
+        "message": "Research latest sources and create a YouTube Shorts script"
+    })
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "partial"
+    assert body["completed_stages"] == 1
+    assert body["stages"][-1]["status"] == "failed"
+    assert len(calls) == 2
+    assert "no paid-model fallback" in body["message"]
