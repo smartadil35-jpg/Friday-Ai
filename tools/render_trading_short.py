@@ -61,15 +61,33 @@ def create_voice(text: str) -> None:
 
 
 def main() -> None:
-    title = os.getenv("VIDEO_TITLE", "Trading Education").strip()
     market = os.getenv("VIDEO_MARKET", "GOLD").strip().upper()
+    if market not in {"GOLD", "NASDAQ"}:
+        raise SystemExit("VIDEO_MARKET must be GOLD or NASDAQ")
+    default_title = ("Gold Trading: 22K aur 24K mein kya fark hai?" if market == "GOLD"
+                     else "NASDAQ: Stock Market ko kaise samjhein?")
+    title = os.getenv("VIDEO_TITLE", "").strip() or default_title
     if market not in {"GOLD", "NASDAQ"}:
         raise SystemExit("VIDEO_MARKET must be GOLD or NASDAQ")
     captions = [line.strip() for line in os.getenv("VIDEO_CAPTIONS", "").splitlines()
                 if line.strip()]
+    if not captions:
+        captions = (
+            ["22K aur 24K gold mein kya fark hai?",
+             "24K gold sabse zyada pure hota hai.",
+             "22K gold mein strength ke liye doosri metals milayi jaati hain.",
+             "Jewellery kharidte waqt BIS hallmark aur HUID check karein.",
+             "Gold rate aur making charges alag ho sakte hain.",
+             "Ye sirf educational information hai."]
+            if market == "GOLD" else
+            ["NASDAQ ek US stock exchange hai.",
+             "NASDAQ-100 mein 100 badi non-financial companies hoti hain.",
+             "Is index mein technology companies ka bada role hai.",
+             "Share kharidne se pehle company aur risk samjhein.",
+             "Past performance future returns ki guarantee nahi.",
+             "Ye sirf educational information hai."]
+        )
     narration = os.getenv("VIDEO_NARRATION", "").strip() or " ".join(captions)
-    if not captions or not narration:
-        raise SystemExit("Provide captions and narration text")
     if len(narration) > 2500:
         raise SystemExit("Narration is too long (maximum 2500 characters)")
     try:
