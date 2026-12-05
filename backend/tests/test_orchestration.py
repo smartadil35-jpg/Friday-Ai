@@ -83,17 +83,13 @@ def test_orchestrator_stops_after_failed_stage(monkeypatch):
 
 
 def test_expensive_api_routes_have_a_per_process_request_limit(monkeypatch):
-    from friday.auth import create_session
-    monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "test-user")
-    monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
-    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
-    token = create_session("test-user")
+    headers = auth_headers(monkeypatch)
     monkeypatch.setattr(main, "LLM_API_KEY", "")
     main._request_times.clear()
     client = TestClient(main.app)
     responses = [
         client.post("/chat", json={"message": "hello"},
-                    headers={"Authorization": "Bearer " + token})
+                    headers=headers)
         for _ in range(main._RATE_LIMIT_MAX_REQUESTS + 1)
     ]
     assert all(response.status_code == 503 for response in responses[:-1])
