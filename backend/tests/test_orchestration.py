@@ -5,7 +5,7 @@ from friday.orchestration import build_task_plan
 from friday.auth import create_session
 
 
-def test_auth_headers(monkeypatch):
+def auth_headers(monkeypatch):
     monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "test-user")
     monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
     monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
@@ -24,15 +24,8 @@ def test_planner_limits_simple_requests_to_one_specialist():
     assert build_task_plan("Hello Friday") == ["general"]
 
 
-def set_auth(monkeypatch):
-    monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "adil")
-    monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "a-long-test-password")
-    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret-that-is-long-enough")
-    return "Bearer " + main.create_session("adil")
-
-
 def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
-    headers = test_auth_headers(monkeypatch)
+    headers = auth_headers(monkeypatch)
     calls = []
 
     async def fake_chat(request):
