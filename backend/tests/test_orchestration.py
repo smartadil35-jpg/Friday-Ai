@@ -54,7 +54,7 @@ def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
 
 
 def test_orchestrator_stops_after_failed_stage(monkeypatch):
-    headers = test_auth_headers(monkeypatch)
+    headers = auth_headers(monkeypatch)
     calls = []
 
     async def fake_chat(request):
