@@ -10,7 +10,25 @@
 main{width:min(100%,480px);text-align:center}.brand{letter-spacing:.35em;color:#7cc7ff;font-size:12px;font-weight:700}.orb{width:190px;height:190px;border-radius:50%;margin:36px auto 24px;background:radial-gradient(circle at 35% 30%,#c4f2ff,#299be8 24%,#123d77 58%,#07152d 72%);box-shadow:0 0 35px #1b9ff477,0 0 100px #1b9ff733;display:grid;place-items:center;border:1px solid #70caff88}.orb span{font-size:28px;font-weight:800;letter-spacing:.12em;text-shadow:0 2px 12px #001}.listening{animation:pulse 1.4s infinite}@keyframes pulse{50%{box-shadow:0 0 65px #53d9ff,0 0 140px #1b9ff766}}
 h1{font-size:30px;margin:0}.status{color:#8fa9c9;min-height:26px;margin:10px 0 22px}.transcript{background:#101c30;border:1px solid #294364;border-radius:16px;padding:16px;min-height:66px;color:#dcecff;text-align:left;line-height:1.45}
 button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight:700;background:#55c6ff;color:#061324;margin:18px 5px 8px;min-width:145px}button.secondary{background:#1b2d48;color:#d8eaff;border:1px solid #355477}.voicebox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.voicebox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.voicebox select{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.hint{font-size:12px;color:#8299b7;line-height:1.6;margin-top:22px}.backendbox{margin:12px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:12px}.backendbox label{display:block;color:#9db6d5;font-size:12px;margin-bottom:7px}.backendbox input{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.backendbox small{display:block;color:#8299b7;margin-top:7px;line-height:1.5}.researchbox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #294364;border-radius:14px;padding:14px}.loginbox{margin:14px auto 0;text-align:left;background:#101c30;border:1px solid #4b6d91;border-radius:14px;padding:14px}.loginbox label{display:block;color:#9db6d5;font-size:12px;margin:10px 0 7px}.loginbox input{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.loginbox button{width:100%;margin:9px 0 0}.researchbox label{display:block;color:#9db6d5;font-size:12px;margin:10px 0 7px}.researchbox input,.researchbox select{width:100%;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}.researchbox button{width:100%;margin:9px 0 0}.researchresults{margin-top:12px;text-align:left;font-size:13px;line-height:1.5;color:#cfe2fa}.researchresults a{color:#7cc7ff;overflow-wrap:anywhere}.researchresults article{border-top:1px solid #294364;padding:10px 0}.researchresults small{color:#91a8c8}
-</style></head><body><main><div class="brand">PERSONAL AI ASSISTANT</div><div class="orb" id="orb"><span>F</span></div><h1>I'm Friday.</h1><div class="status" id="status">Ready when you are.</div><div class="transcript" id="transcript">Tap the microphone and say “Friday, what time is it?”</div><button id="mic">🎙 Talk to Friday</button><button class="secondary" id="help">Help</button><div class="voicebox"><label for="voiceSelect">FRIDAY VOICE · choose an installed phone voice</label><select id="voiceSelect"><option value="">Best available female Hindi voice</option></select></div><div class="backendbox"><label for="backendUrl">FRIDAY AI SERVER URL · optional</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary" id="saveBackend" style="width:100%;margin:10px 0 0">Save server</button><small id="backendStatus">Local demo mode · Add a deployed backend URL to enable AI replies. Never enter an API key here.</small></div><section class="loginbox" aria-label="FRIDAY secure login">
+
+#loginGate{position:fixed;inset:0;z-index:20;background:#080d1af5;display:grid;place-items:center;padding:22px}
+#loginGate[hidden]{display:none}.loginCard{width:min(100%,390px);background:#101c30;border:1px solid #355477;border-radius:18px;padding:22px;text-align:left}
+.loginCard h2{margin:0 0 8px}.loginCard p{color:#9db6d5;font-size:13px;line-height:1.5}
+.loginCard label{display:block;color:#9db6d5;font-size:12px;margin:12px 0 6px}
+.loginCard input{width:100%;padding:12px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477}
+.loginCard button{width:100%;margin:16px 0 0}.loginError{color:#ffb2b2!important;min-height:20px}
+</style></head><body>
+<section id="loginGate" hidden aria-label="FRIDAY login">
+ <form class="loginCard" id="loginForm">
+  <h2>FRIDAY Secure Login</h2>
+  <p>Sign in to use your private assistant. Your password stays on this device and is sent only over HTTPS to your FRIDAY server.</p>
+  <label for="loginUser">Username</label><input id="loginUser" autocomplete="username" required maxlength="120">
+  <label for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password" required maxlength="256">
+  <button id="loginSubmit" type="submit">Sign in</button>
+  <p class="loginError" id="loginError" role="alert"></p>
+ </form>
+</section>
+<main><div class="brand">PERSONAL AI ASSISTANT</div><div class="orb" id="orb"><span>F</span></div><h1>I'm Friday.</h1><div class="status" id="status">Ready when you are.</div><div class="transcript" id="transcript">Tap the microphone and say “Friday, what time is it?”</div><button id="mic">🎙 Talk to Friday</button><button class="secondary" id="help">Help</button><div class="voicebox"><label for="voiceSelect">FRIDAY VOICE · choose an installed phone voice</label><select id="voiceSelect"><option value="">Best available female Hindi voice</option></select></div><div class="backendbox"><label for="backendUrl">FRIDAY AI SERVER URL · optional</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary" id="saveBackend" style="width:100%;margin:10px 0 0">Save server</button><small id="backendStatus">Local demo mode · Add a deployed backend URL to enable AI replies. Never enter an API key here.</small></div><section class="loginbox" aria-label="FRIDAY secure login">
 <strong>🔐 FRIDAY SECURE LOGIN</strong>
 <label for="loginUsername">Username</label><input id="loginUsername" autocomplete="username" maxlength="120" placeholder="Your login username">
 <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" maxlength="256" placeholder="Your private password">
@@ -34,8 +52,34 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 </section>
 <div class="hint">Prototype 0.3 · Voice quality depends on voices installed on your phone. Keep this page open while speaking.</div></main>
 <script>
+
+const loginGate=document.querySelector('#loginGate'),loginForm=document.querySelector('#loginForm'),loginError=document.querySelector('#loginError'),loginSubmit=document.querySelector('#loginSubmit');
+const authTokenKey='friday_session_token';
+function showLogin(message=''){loginGate.hidden=false;loginError.textContent=message}
+function hideLogin(){loginGate.hidden=true;loginForm.reset()}
+function apiFetch(url,options={}){const headers=new Headers(options.headers||{});const token=sessionStorage.getItem(authTokenKey);if(token)headers.set('Authorization','Bearer '+token);return fetch(url,{...options,headers})}
+async function initLogin(){
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){showLogin('Pehle neeche FRIDAY server URL save karo.');return}
+ try{
+  const status=await fetch(base+'/auth/status');const data=await status.json();
+  if(!status.ok||!data.configured){showLogin('Server par login setup pending hai. Render mein FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD aur FRIDAY_AUTH_SECRET set karne honge.');return}
+  const token=sessionStorage.getItem(authTokenKey);
+  if(token){const check=await fetch(base+'/agents',{headers:{Authorization:'Bearer '+token}});if(check.ok){hideLogin();return}sessionStorage.removeItem(authTokenKey)}
+  showLogin();
+ }catch(e){showLogin('Server connect nahi hua. Server URL aur deployment check karo.')}
+}
+loginForm.addEventListener('submit',async event=>{
+ event.preventDefault();const base=localStorage.getItem('friday_backend_url');
+ if(!base){loginError.textContent='Pehle server URL save karo.';return}
+ loginSubmit.disabled=true;loginSubmit.textContent='Signing in…';loginError.textContent='';
+ try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.'}
+ catch(e){loginError.textContent=e.message||'Login failed'}
+ finally{loginSubmit.disabled=false;loginSubmit.textContent='Sign in'}
+});
+
 const statusEl=document.querySelector('#status'), transcript=document.querySelector('#transcript'), orb=document.querySelector('#orb'), mic=document.querySelector('#mic');
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;let availableVoices=[];const backendUrl=document.querySelector('#backendUrl'),backendStatus=document.querySelector('#backendStatus');backendUrl.value=localStorage.getItem('friday_backend_url')||'';document.querySelector('#saveBackend').addEventListener('click',()=>{const value=backendUrl.value.trim().replace(/\/+$/,'');if(value&&!value.toLowerCase().startsWith('https://')){backendStatus.textContent='Please use a secure HTTPS server URL.';return}localStorage.setItem('friday_backend_url',value);backendUrl.value=value;backendStatus.textContent=value?'Server URL saved. Checking connection…':'Local demo mode.';if(value)checkBackend()});async function checkBackend(){const base=localStorage.getItem('friday_backend_url');if(!base)return;try{const r=await fetch(base+'/health');if(!r.ok)throw Error();const d=await r.json();backendStatus.textContent=d.ai_configured?'AI server connected and configured.':'Server reachable, but AI provider key is not configured.'}catch(e){backendStatus.textContent='Could not reach server. Check URL, deployment, and CORS settings.'}}if(backendUrl.value)checkBackend();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;let availableVoices=[];const backendUrl=document.querySelector('#backendUrl'),backendStatus=document.querySelector('#backendStatus');backendUrl.value=localStorage.getItem('friday_backend_url')||'';document.querySelector('#saveBackend').addEventListener('click',()=>{const value=backendUrl.value.trim().replace(/\/+$/,'');if(value&&!value.toLowerCase().startsWith('https://')){backendStatus.textContent='Please use a secure HTTPS server URL.';return}localStorage.setItem('friday_backend_url',value);sessionStorage.removeItem('friday_session_token');backendUrl.value=value;backendStatus.textContent=value?'Server URL saved. Checking connection…':'Local demo mode.';if(value){checkBackend();initLogin()}});async function checkBackend(){const base=localStorage.getItem('friday_backend_url');if(!base)return;try{const r=await fetch(base+'/health');if(!r.ok)throw Error();const d=await r.json();backendStatus.textContent=d.ai_configured?'AI server connected and configured.':'Server reachable, but AI provider key is not configured.'}catch(e){backendStatus.textContent='Could not reach server. Check URL, deployment, and CORS settings.'}}if(backendUrl.value){checkBackend();initLogin()}
 let latestResearchSources=[];
 const loginStatus=document.querySelector('#loginStatus');
 function authHeaders(extra={}){const token=sessionStorage.getItem('friday_session_token');return {...extra,...(token?{Authorization:'Bearer '+token}:{})}}
@@ -57,6 +101,7 @@ const researchResults=document.querySelector('#researchResults');
 document.querySelector('#researchBtn').addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
  if(!base){researchResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ if(!sessionStorage.getItem(authTokenKey)){showLogin();researchResults.textContent='Pehle FRIDAY mein login karo.';return}
  const topic=document.querySelector('#researchTopic').value.trim();
  researchResults.textContent='Trusted sources se latest dated market news search ho rahi hai…';
  try{
@@ -84,6 +129,7 @@ const agentResults=document.querySelector('#agentResults');
 agentRun.addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
  if(!base){agentResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ if(!sessionStorage.getItem(authTokenKey)){showLogin();agentResults.textContent='Pehle FRIDAY mein login karo.';return}
  const message=document.querySelector('#agentTask').value.trim();
  if(!message){agentResults.textContent='Pehle apna task likho.';return}
  agentRun.disabled=true;agentRun.textContent='⏳ Specialists working…';
