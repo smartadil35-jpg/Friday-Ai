@@ -38,7 +38,7 @@ _RATE_LIMIT_PATHS = {
     "/trading/research-script", "/trading/research-sources", "/auth/login",
 }
 _AUTH_PATHS = {
-    "/chat", "/orchestrate", "/trading/shorts",
+    "/agents", "/chat", "/orchestrate", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -75,6 +75,27 @@ async def limit_expensive_requests(request, call_next):
         )
     recent.append(now)
     return await call_next(request)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=256)
+
+
+@app.get("/auth/status")
+async def auth_status():
+    return {"login_required": True, "configured": auth_configured()}
+
+
+@app.post("/auth/login")
+async def auth_login(request: LoginRequest):
+    if not auth_configured():
+        raise HTTPException(status_code=503,
+            detail="Login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD, and FRIDAY_AUTH_SECRET in the server environment.")
+    if not verify_login(request.username, request.password):
+        raise HTTPException(status_code=401, detail="Incorrect username or password.")
+    return {"access_token": create_session(request.username),
+            "token_type": "bearer", "expires_in": 28800}
 
 
 class ChatRequest(BaseModel):
