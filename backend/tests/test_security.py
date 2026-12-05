@@ -43,5 +43,7 @@ def test_login_and_protected_route(monkeypatch):
         "/orchestrate", json={"message": "hello"},
         headers={"Authorization": "Bearer " + token}
     )
-    # Auth succeeds; the configured test process may not have a provider key.
-    assert response.status_code == 503
+    # The orchestrator reports a structured failure when the provider key is absent.
+    assert response.status_code == 200
+    assert response.json()["status"] == "failed"
+    assert response.json()["stages"][0]["status"] == "failed"
