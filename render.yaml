@@ -19,3 +19,9 @@ services:
         value: https://smartadil35-jpg.github.io
       - key: TAVILY_API_KEY
         sync: false
+      - key: FRIDAY_LOGIN_USERNAME
+        sync: false
+      - key: FRIDAY_LOGIN_PASSWORD
+        sync: false
+      - key: FRIDAY_AUTH_SECRET
+        sync: false
