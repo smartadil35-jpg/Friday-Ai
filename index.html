@@ -41,6 +41,7 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 <input id="researchTopic" type="text" maxlength="240" placeholder="e.g. Nifty market news, SEBI update">
 <button class="secondary" id="researchBtn" type="button">🔎 Find trusted news sources</button>
 <button id="scriptBtn" type="button">✍️ Create Hindi Shorts script</button>
+<button id="autoCreateBtn" type="button">⚡ Auto-create researched Shorts package</button>
 <a id="renderWorkflow" href="https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/render-trading-short.yml" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:12px;margin-top:8px;border:1px solid #355477;border-radius:999px;color:#7cc7ff;text-decoration:none;font-weight:700">🎬 Open video renderer (silent prototype)</a>
 <div class="researchresults" id="researchResults" aria-live="polite">Search for recent, dated market news from selected financial and official sources.</div>
 </section>
@@ -152,6 +153,21 @@ agentRun.addEventListener('click',async()=>{
   if(data.message){const note=document.createElement('p');note.textContent=data.message;agentResults.appendChild(note)}
  }catch(e){agentResults.textContent='Workflow error: '+(e.message||'Please try again.')}
  finally{agentRun.disabled=false;agentRun.textContent='🤖 Run multi-agent task'}
+});
+document.querySelector('#autoCreateBtn').addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){researchResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ if(!sessionStorage.getItem(authTokenKey)){showLogin();researchResults.textContent='Pehle FRIDAY mein login karo.';return}
+ const btn=document.querySelector('#autoCreateBtn');
+ btn.disabled=true;btn.textContent='⏳ Researching and writing…';
+ researchResults.textContent='FRIDAY pehle recent trusted market sources dhoondhega, phir unke basis par original Hindi/Hinglish Shorts package banayega. Free model availability par depend karega.';
+ try{
+  const response=await secureFetch(base+'/trading/research-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:document.querySelector('#researchTopic').value.trim()||null,duration_seconds:30,language:'Hindi/Hinglish'})});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Auto-create failed');
+  const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply;
+  researchResults.replaceChildren(pre);
+ }catch(e){researchResults.textContent='Auto-create error: '+(e.message||'Try again later.')}
+ finally{btn.disabled=false;btn.textContent='⚡ Auto-create researched Shorts package'}
 });
 document.querySelector('#scriptBtn').addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
