@@ -19,6 +19,10 @@ on:
         description: One caption per line (Hindi/Hinglish supported)
         required: true
         type: string
+      narration:
+        description: Spoken Hindi/Hinglish narration (leave blank to read captions)
+        required: false
+        type: string
       duration:
         description: Video duration in seconds (20-45)
         required: true
@@ -44,18 +48,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y fonts-noto-core
           python -m pip install --upgrade pip
-          pip install Pillow imageio-ffmpeg numpy
-      - name: Render vertical MP4
+          pip install Pillow imageio-ffmpeg numpy edge-tts
+      - name: Render vertical MP4, Hindi voice and thumbnail
         env:
           VIDEO_MARKET: ${{ inputs.market }}
           VIDEO_TITLE: ${{ inputs.title }}
           VIDEO_CAPTIONS: ${{ inputs.captions }}
+          VIDEO_NARRATION: ${{ inputs.narration }}
           VIDEO_DURATION: ${{ inputs.duration }}
+          VIDEO_VOICE: hi-IN-MadhurNeural
         run: python tools/render_trading_short.py
-      - name: Upload MP4 artifact
+      - name: Upload finished video and thumbnail
         uses: actions/upload-artifact@v4
         with:
           name: friday-trading-short
-          path: output/friday_trading_short.mp4
+          path: |
+            output/friday_trading_short.mp4
+            output/friday_thumbnail.png
           if-no-files-found: error
           retention-days: 7
