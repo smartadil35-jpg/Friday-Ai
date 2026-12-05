@@ -1,6 +1,6 @@
 # FRIDAY Video Autopilot Agent
 
-Status: partially implemented prototype. Live source retrieval, source filtering, research-to-script, Hindi TTS voiceover, caption-led MP4 rendering, and PNG thumbnail export are implemented in the manual GitHub Actions renderer. AI scene generation, character lip-sync, automated finance/media QA, persistent jobs, and YouTube upload are not yet implemented.
+Status: partially implemented prototype. Live source retrieval, source filtering, research-to-script, Hindi TTS voiceover, caption-led MP4 rendering, PNG thumbnail export, and automatic default Gold/NASDAQ scripts when title/captions are blank are implemented in the manual GitHub Actions renderer. AI scene generation, character lip-sync, automated finance/media QA, persistent jobs, and YouTube upload are not yet implemented.
 
 ## Channel profile
 - Primary niche: trading education and market explainers for an India-focused audience.
