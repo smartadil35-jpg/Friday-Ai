@@ -1,5 +1,6 @@
 """FRIDAY API: provider-compatible chat and trading content endpoints."""
 import os
+import logging
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +15,7 @@ from .agents import (
 )
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
 
+logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
               description="Modular personal assistant backend")
 origins = [x.strip() for x in os.getenv(
@@ -102,6 +104,20 @@ async def chat(request: ChatRequest):
                 raise ValueError("Empty model response")
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
+        # Provider response bodies contain diagnostics, not our request headers.
+        # Keep a short excerpt so configuration errors can be fixed without exposing secrets.
+        try:
+            body = exc.response.json()
+            provider_message = (
+                body.get("error", {}).get("message")
+                or body.get("message")
+                or str(body.get("error", "")) or ""
+            )
+        except (ValueError, AttributeError):
+            provider_message = exc.response.text
+        provider_message = " ".join(str(provider_message).split())[:500]
+        logger.error("AI provider HTTP %s at %s; model=%s; detail=%s",
+                     status, LLM_BASE_URL, LLM_MODEL, provider_message)
         if status == 401:
             detail = "AI provider rejected the API key (401). Check the server-side FRIDAY_LLM_API_KEY."
         elif status == 403:
@@ -109,11 +125,12 @@ async def chat(request: ChatRequest):
         elif status == 429:
             detail = "AI provider quota or rate limit reached (429). Check provider credits and usage limits."
         elif status == 400:
-            detail = "AI provider rejected the request (400). Check the configured model name and provider access."
+            detail = "AI provider rejected the request (400): " + (provider_message or "No diagnostic message returned.")
         else:
             detail = f"AI provider request failed (HTTP {status}). Check provider status and settings."
         raise HTTPException(status_code=502, detail=detail) from exc
     except (httpx.HTTPError, KeyError, IndexError, ValueError):
+        logger.exception("Could not get a valid AI response from configured provider")
         raise HTTPException(status_code=502, detail="Could not get a valid AI response")
     return ChatResponse(reply=reply, agent=agent_id,
                         agent_name=agent.name, model=LLM_MODEL)
