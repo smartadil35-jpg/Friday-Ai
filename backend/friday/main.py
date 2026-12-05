@@ -83,29 +83,100 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=503,
             detail="AI provider is not configured on the server.")
     agent = AGENTS[agent_id]
-    payload = {
-        "model": LLM_MODEL,
+    # Route each task to a suitable free model. Every candidate ends in :free,
+    # so automatic failover can never silently switch to a paid model.
+    free_model_routes = {
+        "coding": [
+            "particle-ai/particle-1:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+        ],
+        "research": [
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "particle-ai/particle-1:free",
+        ],
+        "trading": [
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "particle-ai/particle-1:free",
+        ],
+        "finance": [
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "particle-ai/particle-1:free",
+        ],
+        "creative": [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "particle-ai/particle-1:free",
+        ],
+        "youtube": [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "particle-ai/particle-1:free",
+        ],
+        "security": [
+            "nvidia/nemotron-3.5-lightning:free",
+            "google/gemma-4-31b-it:free",
+            "particle-ai/particle-1:free",
+        ],
+        "general": [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "particle-ai/particle-1:free",
+        ],
+    }
+    use_free_router = "openrouter.ai" in LLM_BASE_URL
+    model_candidates = (
+        free_model_routes.get(agent_id, free_model_routes["general"])
+        if use_free_router else [LLM_MODEL]
+    )
+    headers = {"Authorization": f"Bearer {LLM_API_KEY}"}
+    payload_base = {
         "messages": [
             {"role": "system", "content": agent.system_prompt},
             {"role": "user", "content": request.message}
         ],
         "temperature": 0.5
     }
-    headers = {"Authorization": f"Bearer {LLM_API_KEY}"}
+    reply = None
+    used_model = LLM_MODEL
+    last_error = None
     try:
         async with httpx.AsyncClient(timeout=45.0) as client:
-            response = await client.post(
-                f"{LLM_BASE_URL}/chat/completions", json=payload, headers=headers
-            )
-            response.raise_for_status()
-            data = response.json()
-            reply = data["choices"][0]["message"]["content"]
-            if not isinstance(reply, str) or not reply.strip():
-                raise ValueError("Empty model response")
+            for candidate in model_candidates:
+                payload = {**payload_base, "model": candidate}
+                try:
+                    response = await client.post(
+                        f"{LLM_BASE_URL}/chat/completions",
+                        json=payload, headers=headers
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    candidate_reply = data["choices"][0]["message"]["content"]
+                    if not isinstance(candidate_reply, str) or not candidate_reply.strip():
+                        raise ValueError("Empty model response")
+                    reply = candidate_reply
+                    used_model = data.get("model") or candidate
+                    break
+                except httpx.HTTPStatusError as exc:
+                    last_error = exc
+                    status = exc.response.status_code
+                    logger.warning("Free model %s failed with HTTP %s; trying next free model",
+                                   candidate, status)
+                    if status in (401, 403):
+                        raise
+                except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+                    last_error = exc
+                    logger.warning("Free model %s returned an unusable response; trying next free model",
+                                   candidate)
+        if reply is None:
+            if isinstance(last_error, httpx.HTTPStatusError):
+                raise last_error
+            raise HTTPException(status_code=502, detail="All configured free AI models are temporarily unavailable.")
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-        # Provider response bodies contain diagnostics, not our request headers.
-        # Keep a short excerpt so configuration errors can be fixed without exposing secrets.
         try:
             body = exc.response.json()
             provider_message = (
@@ -116,14 +187,14 @@ async def chat(request: ChatRequest):
         except (ValueError, AttributeError):
             provider_message = exc.response.text
         provider_message = " ".join(str(provider_message).split())[:500]
-        logger.error("AI provider HTTP %s at %s; model=%s; detail=%s",
-                     status, LLM_BASE_URL, LLM_MODEL, provider_message)
+        logger.error("AI provider HTTP %s at %s; attempted free models; detail=%s",
+                     status, LLM_BASE_URL, provider_message)
         if status == 401:
             detail = "AI provider rejected the API key (401). Check the server-side FRIDAY_LLM_API_KEY."
         elif status == 403:
             detail = "AI provider denied access (403). Check provider project permissions."
         elif status == 429:
-            detail = "AI provider quota or rate limit reached (429). Check provider credits and usage limits."
+            detail = "All free model routes hit a quota or rate limit (429). Try again later."
         elif status == 400:
             detail = "AI provider rejected the request (400): " + (provider_message or "No diagnostic message returned.")
         else:
@@ -133,7 +204,7 @@ async def chat(request: ChatRequest):
         logger.exception("Could not get a valid AI response from configured provider")
         raise HTTPException(status_code=502, detail="Could not get a valid AI response")
     return ChatResponse(reply=reply, agent=agent_id,
-                        agent_name=agent.name, model=LLM_MODEL)
+                        agent_name=agent.name, model=used_model)
 
 
 @app.post("/trading/shorts", response_model=ChatResponse)
