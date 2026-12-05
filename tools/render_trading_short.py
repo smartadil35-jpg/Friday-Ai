@@ -1,6 +1,7 @@
-"""Render a simple animated 9:16 caption-led Short (silent prototype)."""
+"""Render a 9:16 trading Short with Hindi voiceover and a thumbnail."""
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 import subprocess
@@ -12,6 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 WIDTH, HEIGHT, FPS = 720, 1280, 24
 OUT = Path("output/friday_trading_short.mp4")
+THUMB = Path("output/friday_thumbnail.png")
+AUDIO = Path("output/friday_voice.mp3")
 
 
 def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -30,9 +33,7 @@ def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
 
 def wrap_text(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont,
               max_width: int) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    line = ""
+    words, lines, line = text.split(), [], ""
     for word in words:
         trial = f"{line} {word}".strip()
         if draw.textbbox((0, 0), trial, font=face)[2] <= max_width:
@@ -46,34 +47,50 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont
     return lines or [""]
 
 
+def create_voice(text: str) -> None:
+    voice = os.getenv("VIDEO_VOICE", "hi-IN-MadhurNeural")
+    command = ["edge-tts", "--voice", voice, "--text", text,
+               "--write-media", str(AUDIO)]
+    try:
+        subprocess.run(command, check=True, timeout=90,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as exc:
+        detail = getattr(exc, "stderr", b"")
+        raise SystemExit("Hindi voice generation failed. Check network/voice service and retry. "
+                         + (detail.decode("utf-8", "ignore")[-500:] if isinstance(detail, bytes) else ""))
+
+
 def main() -> None:
-    title = os.getenv("VIDEO_TITLE", "Trading Education")
+    title = os.getenv("VIDEO_TITLE", "Trading Education").strip()
     market = os.getenv("VIDEO_MARKET", "GOLD").strip().upper()
     if market not in {"GOLD", "NASDAQ"}:
         raise SystemExit("VIDEO_MARKET must be GOLD or NASDAQ")
     captions = [line.strip() for line in os.getenv("VIDEO_CAPTIONS", "").splitlines()
                 if line.strip()]
+    narration = os.getenv("VIDEO_NARRATION", "").strip() or " ".join(captions)
+    if not captions or not narration:
+        raise SystemExit("Provide captions and narration text")
+    if len(narration) > 2500:
+        raise SystemExit("Narration is too long (maximum 2500 characters)")
     try:
         duration = int(os.getenv("VIDEO_DURATION", "30"))
     except ValueError as exc:
         raise SystemExit("VIDEO_DURATION must be an integer from 20 to 45") from exc
     if not 20 <= duration <= 45:
         raise SystemExit("VIDEO_DURATION must be between 20 and 45 seconds")
-    if not captions:
-        raise SystemExit("Provide at least one caption line")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    create_voice(narration)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     command = [
         ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo",
         "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS),
-        "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
-        "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        str(OUT),
+        "-i", "-", "-i", str(AUDIO), "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+        "-af", "apad", "-t", str(duration), "-movflags", "+faststart", str(OUT),
     ]
-    title_font = font(42, True)
-    caption_font = font(48, True)
-    small_font = font(25, False)
+    title_font, caption_font, small_font = font(42, True), font(48, True), font(25)
     total_frames = duration * FPS
     ff = subprocess.Popen(command, stdin=subprocess.PIPE)
     assert ff.stdin is not None
@@ -109,8 +126,7 @@ def main() -> None:
                                    outline=(55, 145, 210, 210), width=3)
             lines = wrap_text(draw, captions[index], caption_font, WIDTH - 150)
             line_height = 68
-            block_height = len(lines) * line_height
-            y = 670 - block_height / 2 + int((1 - local_t) * 10)
+            y = 670 - len(lines) * line_height / 2 + int((1 - local_t) * 10)
             for line in lines:
                 box = draw.textbbox((0, 0), line, font=caption_font)
                 draw.text(((WIDTH - (box[2] - box[0])) / 2, y), line,
@@ -125,13 +141,18 @@ def main() -> None:
                                    radius=6, fill=(76, 190, 255, 255))
             draw.text((58, 1160), "Verify facts and sources before publishing",
                       font=small_font, fill=(150, 177, 205, 255))
+            if frame_no == 0:
+                image.save(THUMB, format="PNG")
             ff.stdin.write(image.tobytes())
     finally:
         ff.stdin.close()
     code = ff.wait()
     if code != 0 or not OUT.exists() or OUT.stat().st_size < 10_000:
         raise SystemExit(f"FFmpeg render failed (exit code {code})")
+    if not THUMB.exists() or THUMB.stat().st_size < 1000:
+        raise SystemExit("Thumbnail generation failed")
     print(f"Rendered {OUT} ({OUT.stat().st_size} bytes)")
+    print(f"Rendered {THUMB} ({THUMB.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
