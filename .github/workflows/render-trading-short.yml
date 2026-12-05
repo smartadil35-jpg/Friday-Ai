@@ -39,6 +39,7 @@ jobs:
           pip install Pillow imageio-ffmpeg numpy
       - name: Render vertical MP4
         env:
+          VIDEO_MARKET: ${{ inputs.market }}
           VIDEO_TITLE: ${{ inputs.title }}
           VIDEO_CAPTIONS: ${{ inputs.captions }}
           VIDEO_DURATION: ${{ inputs.duration }}
