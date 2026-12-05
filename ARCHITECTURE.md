@@ -83,5 +83,14 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - Logs without secrets or unnecessary personal data.
 - Honest status: planned, implemented, tested, blocked, or failed.
 
-## Current status
-The repository currently contains a mobile PWA prototype. Specialist agents, an AI backend, native Android integration, always-on wake word, and neural voice are NOT implemented yet.
+## Current status (2026-12-05)
+- Mobile PWA: implemented with tap-to-talk browser speech APIs, backend URL setting, and trading research/script UI.
+- AI backend: implemented with server-side OpenRouter configuration and free-only model candidate routing; live quota/fallback behavior still depends on provider availability and must be tested in deployment.
+- Specialist roles: eight prompt profiles are implemented; they are not eight independent autonomous services.
+- Orchestration: a bounded deterministic planner and sequential specialist hand-off endpoint `POST /orchestrate` are implemented. Current plans are limited to one or two specialists; the endpoint stops and reports partial failure rather than silently switching to a paid provider.
+- Tests: automated backend tests cover planner selection, hand-off context, and safe stop-on-failure. See GitHub Actions for the latest run.
+- Trading workflow: recent-source lookup and script generation are implemented. Video rendering remains a silent caption-led prototype; automated narration, animation generation, quality review, and YouTube upload are not implemented.
+- Not implemented: authentication/user accounts, persistent task queue/state, independent autonomous agent processes, native Android integration, always-on wake word, and neural voice.
+- Deployment: GitHub Actions success confirms tests/build workflows only; it does not prove the Render service or external model provider is currently healthy.
+
+Keep the distinction between implemented, tested, and live-deployed features explicit in all status reporting.
