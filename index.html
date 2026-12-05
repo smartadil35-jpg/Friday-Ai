@@ -18,6 +18,12 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 <a id="renderWorkflow" href="https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/render-trading-short.yml" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:12px;margin-top:8px;border:1px solid #355477;border-radius:999px;color:#7cc7ff;text-decoration:none;font-weight:700">🎬 Open video renderer (silent prototype)</a>
 <div class="researchresults" id="researchResults" aria-live="polite">Search for recent, dated market news from selected financial and official sources.</div>
 </section>
+<section class="researchbox" aria-label="Multi-agent task runner">
+<label for="agentTask">FRIDAY MULTI-AGENT WORKFLOW · research → specialist</label>
+<textarea id="agentTask" maxlength="12000" placeholder="e.g. Research latest sources and create a YouTube Shorts script" style="width:100%;min-height:90px;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477;font:inherit"></textarea>
+<button id="agentRun" type="button">🤖 Run multi-agent task</button>
+<div class="researchresults" id="agentResults" aria-live="polite">Complex tasks can be handed from one specialist to another. Free-model limits apply.</div>
+</section>
 <div class="hint">Prototype 0.3 · Voice quality depends on voices installed on your phone. Keep this page open while speaking.</div></main>
 <script>
 const statusEl=document.querySelector('#status'), transcript=document.querySelector('#transcript'), orb=document.querySelector('#orb'), mic=document.querySelector('#mic');
@@ -48,6 +54,33 @@ document.querySelector('#researchBtn').addEventListener('click',async()=>{
    article.append(title,meta,document.createElement('br'),link,excerpt);researchResults.appendChild(article);
   });
  }catch(e){researchResults.textContent='Research error: '+(e.message||'Please try again.')}
+});
+const agentRun=document.querySelector('#agentRun');
+const agentResults=document.querySelector('#agentResults');
+agentRun.addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){agentResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
+ const message=document.querySelector('#agentTask').value.trim();
+ if(!message){agentResults.textContent='Pehle apna task likho.';return}
+ agentRun.disabled=true;agentRun.textContent='⏳ Specialists working…';
+ agentResults.textContent='Task plan ho raha hai. Specialists sequentially kaam karenge…';
+ try{
+  const response=await fetch(base+'/orchestrate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Workflow request failed');
+  agentResults.replaceChildren();
+  const summary=document.createElement('p');
+  summary.textContent='Status: '+data.status+' · Completed: '+data.completed_stages+'/'+data.plan.length+' · Plan: '+data.plan.join(' → ');
+  agentResults.appendChild(summary);
+  (data.stages||[]).forEach(stage=>{
+   const article=document.createElement('article');
+   const heading=document.createElement('strong');heading.textContent=(stage.agent_name||stage.agent)+' · '+stage.status;
+   const output=document.createElement('pre');output.style.whiteSpace='pre-wrap';output.style.font='inherit';output.textContent=stage.output||stage.error||'';
+   article.append(heading,output);agentResults.appendChild(article);
+  });
+  if(data.message){const note=document.createElement('p');note.textContent=data.message;agentResults.appendChild(note)}
+ }catch(e){agentResults.textContent='Workflow error: '+(e.message||'Please try again.')}
+ finally{agentRun.disabled=false;agentRun.textContent='🤖 Run multi-agent task'}
 });
 document.querySelector('#scriptBtn').addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
