@@ -6,9 +6,17 @@ from friday import main
 client = TestClient(main.app)
 
 
+def auth_headers(monkeypatch):
+    monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "test-user")
+    monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
+    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
+    from friday.auth import create_session
+    return {"Authorization": "Bearer " + create_session("test-user")}
+
+
 def test_live_research_requires_server_side_tavily_key(monkeypatch):
     monkeypatch.setattr(main, "TAVILY_API_KEY", "")
-    response = client.get("/trading/research-sources")
+    response = client.get("/trading/research-sources", headers=auth_headers(monkeypatch))
     assert response.status_code == 503
     assert "TAVILY_API_KEY" in response.json()["detail"]
 
@@ -37,7 +45,7 @@ def test_research_script_automatically_uses_live_sources(monkeypatch):
     monkeypatch.setattr(main, "search_trading_news", fake_search)
     monkeypatch.setattr(main, "chat", fake_chat)
 
-    response = client.post("/trading/research-script", json={"topic": "Nifty"})
+    response = client.post("/trading/research-script", json={"topic": "Nifty"}, headers=auth_headers(monkeypatch))
     assert response.status_code == 200
     assert "source citation" in response.json()["reply"]
 
