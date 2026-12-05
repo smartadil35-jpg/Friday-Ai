@@ -24,7 +24,7 @@ def test_live_research_requires_server_side_tavily_key(monkeypatch):
 def test_research_script_automatically_uses_live_sources(monkeypatch):
     monkeypatch.setattr(main, "TAVILY_API_KEY", "test-key")
 
-    async def fake_search(topic=None):
+    async def fake_search(topic=None, market="gold"):
         return [{
             "title": "Market update",
             "url": "https://example.com/market-update",
@@ -82,3 +82,14 @@ def test_research_source_accepts_provider_publication_date():
         published_date="2026-12-03",
     )
     assert source.published_date == "2026-12-03"
+
+
+def test_market_source_filter_supports_gold_and_nasdaq_but_rejects_unknown_domains():
+    assert main._is_allowed_market_source("https://www.kitco.com/news/gold-price", "Gold prices rise", "Bullion and XAU gold market update")
+    assert main._is_allowed_market_source("https://www.nasdaq.com/articles/technology-stocks", "NASDAQ stocks: NVIDIA and Apple", "US technology shares market update")
+    assert not main._is_allowed_market_source("https://example.com/gold", "Gold price update", "Bullion news")
+
+
+def test_research_request_defaults_to_gold_and_accepts_nasdaq():
+    assert main.TradingResearchRequest().market == "gold"
+    assert main.TradingResearchRequest(market="nasdaq").market == "nasdaq"
