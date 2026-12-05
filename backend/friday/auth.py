@@ -10,9 +10,10 @@ TOKEN_TTL_SECONDS = 8 * 60 * 60
 
 
 def auth_configured() -> bool:
-    return all(os.getenv(name, "").strip() for name in (
-        "FRIDAY_LOGIN_USERNAME", "FRIDAY_LOGIN_PASSWORD", "FRIDAY_AUTH_SECRET"
-    ))
+    username = os.getenv("FRIDAY_LOGIN_USERNAME", "").strip()
+    password = os.getenv("FRIDAY_LOGIN_PASSWORD", "")
+    secret = os.getenv("FRIDAY_AUTH_SECRET", "").encode()
+    return bool(username and len(password) >= 12 and len(secret) >= 32)
 
 
 def _b64(data: bytes) -> str:
