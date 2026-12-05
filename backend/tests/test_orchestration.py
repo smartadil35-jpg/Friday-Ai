@@ -88,6 +88,7 @@ def test_expensive_api_routes_have_a_per_process_request_limit(monkeypatch):
     monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
     monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
     token = create_session("test-user")
+    monkeypatch.setattr(main, "LLM_API_KEY", "")
     main._request_times.clear()
     client = TestClient(main.app)
     responses = [
