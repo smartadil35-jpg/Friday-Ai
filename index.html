@@ -37,8 +37,10 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 <small id="loginStatus" style="display:block;color:#91a8c8;margin-top:8px">Login required for AI and research features. Session is kept only in this browser tab.</small>
 </section>
 <section class="researchbox" aria-label="Trading research studio">
-<label for="researchTopic">INDIA TRADING RESEARCH · NSE / BSE / SEBI</label>
-<input id="researchTopic" type="text" maxlength="240" placeholder="e.g. Nifty market news, SEBI update">
+<label for="researchMarket">TRADING CHANNEL · choose market</label>
+<select id="researchMarket"><option value="gold">Gold · India 22K/24K + global XAU</option><option value="nasdaq">NASDAQ · index + US stocks</option></select>
+<label for="researchTopic">TOPIC OR STOCK · optional</label>
+<input id="researchTopic" type="text" maxlength="240" placeholder="e.g. Gold price, NVIDIA, Apple, Tesla">
 <button class="secondary" id="researchBtn" type="button">🔎 Find trusted news sources</button>
 <button id="scriptBtn" type="button">✍️ Create Hindi Shorts script</button>
 <button id="autoCreateBtn" type="button">⚡ Auto-create researched Shorts package</button>
@@ -105,9 +107,10 @@ document.querySelector('#researchBtn').addEventListener('click',async()=>{
  if(!base){researchResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
  if(!sessionStorage.getItem(authTokenKey)){showLogin();researchResults.textContent='Pehle FRIDAY mein login karo.';return}
  const topic=document.querySelector('#researchTopic').value.trim();
+ const market=document.querySelector('#researchMarket').value;
  researchResults.textContent='Trusted sources se latest dated market news search ho rahi hai…';
  try{
-  const url=base+'/trading/research-sources'+(topic?'?topic='+encodeURIComponent(topic):'');
+  const url=base+'/trading/research-sources?market='+encodeURIComponent(market)+(topic?'&topic='+encodeURIComponent(topic):'');
   const response=await secureFetch(url);const data=await response.json();
   if(!response.ok)throw Error(data.detail||'Research request failed');
   latestResearchSources=Array.isArray(data.sources)?data.sources:[];
@@ -162,7 +165,7 @@ document.querySelector('#autoCreateBtn').addEventListener('click',async()=>{
  btn.disabled=true;btn.textContent='⏳ Researching and writing…';
  researchResults.textContent='FRIDAY pehle recent trusted market sources dhoondhega, phir unke basis par original Hindi/Hinglish Shorts package banayega. Free model availability par depend karega.';
  try{
-  const response=await secureFetch(base+'/trading/research-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:document.querySelector('#researchTopic').value.trim()||null,duration_seconds:30,language:'Hindi/Hinglish'})});
+  const response=await secureFetch(base+'/trading/research-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:document.querySelector('#researchTopic').value.trim()||null,market:document.querySelector('#researchMarket').value,duration_seconds:30,language:'Hindi/Hinglish'})});
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Auto-create failed');
   const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply;
   researchResults.replaceChildren(pre);
