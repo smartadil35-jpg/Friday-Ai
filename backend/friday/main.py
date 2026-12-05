@@ -16,7 +16,8 @@ from .agents import (
     choose_agent,
 )
 from .orchestration import build_task_plan
-from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY\nfrom .auth import auth_configured, create_session, verify_login, verify_session
+from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
+from .auth import auth_configured, create_session, verify_login, verify_session
 
 logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
@@ -34,6 +35,10 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
+    "/trading/research-script", "/trading/research-sources", "/auth/login",
+}
+_AUTH_PATHS = {
+    "/chat", "/orchestrate", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -43,6 +48,15 @@ _request_times = defaultdict(deque)
 
 @app.middleware("http")
 async def limit_expensive_requests(request, call_next):
+    if request.url.path in _AUTH_PATHS:
+        if not auth_configured():
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=503, content={"detail": "Login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD and FRIDAY_AUTH_SECRET in the server environment."})
+        authorization = request.headers.get("authorization", "")
+        token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+        if not verify_session(token):
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=401, content={"detail": "Login required or session expired."})
     if request.url.path not in _RATE_LIMIT_PATHS:
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
