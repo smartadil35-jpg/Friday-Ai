@@ -47,3 +47,29 @@ def test_login_and_protected_route(monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "failed"
     assert response.json()["stages"][0]["status"] == "failed"
+
+
+def test_wrong_password_is_rejected_without_session(monkeypatch):
+    configure_auth(monkeypatch)
+    client = TestClient(main.app)
+    response = client.post("/auth/login", json={
+        "username": "adil", "password": "wrong-password"
+    })
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
+
+
+def test_login_attempts_are_rate_limited(monkeypatch):
+    configure_auth(monkeypatch)
+    main._request_times.clear()
+    client = TestClient(main.app)
+    responses = [
+        client.post("/auth/login", json={
+            "username": "adil", "password": "wrong-password"
+        })
+        for _ in range(main._RATE_LIMIT_MAX_REQUESTS + 1)
+    ]
+    assert all(response.status_code == 401 for response in responses[:-1])
+    assert responses[-1].status_code == 429
+    assert responses[-1].headers["retry-after"] == "60"
+    main._request_times.clear()
