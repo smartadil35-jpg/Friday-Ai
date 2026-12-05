@@ -12,12 +12,12 @@ on:
           - gold
           - nasdaq
       title:
-        description: Short title
-        required: true
+        description: Optional title (auto-created if blank)
+        required: false
         type: string
       captions:
-        description: One caption per line (Hindi/Hinglish supported)
-        required: true
+        description: Optional captions (auto-created if blank)
+        required: false
         type: string
       narration:
         description: Spoken Hindi/Hinglish narration (leave blank to read captions)
