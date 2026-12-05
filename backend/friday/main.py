@@ -18,7 +18,6 @@ from .agents import (
 from .orchestration import build_task_plan
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
 from .auth import auth_configured, create_session, verify_login, verify_session
-from .auth import auth_configured, create_session, verify_login, verify_session
 
 logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
@@ -36,7 +35,7 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/auth/login", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/auth/login",
 }
 _AUTH_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
@@ -75,64 +74,6 @@ async def limit_expensive_requests(request, call_next):
             headers={"Retry-After": "60"},
         )
     recent.append(now)
-    return await call_next(request)
-
-
-class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=1, max_length=256)
-
-
-@app.post("/auth/login")
-async def login(request: LoginRequest):
-    if not auth_configured():
-        raise HTTPException(status_code=503, detail="Login is not configured on the server.")
-    if not verify_login(request.username, request.password):
-        raise HTTPException(status_code=401, detail="Incorrect username or password.")
-    return {"access_token": create_session(request.username),
-            "token_type": "bearer", "expires_in": 28800}
-
-
-
-class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=1, max_length=256)
-
-
-@app.get("/auth/status")
-async def auth_status():
-    return {"login_required": True, "configured": auth_configured()}
-
-
-@app.post("/auth/login")
-async def auth_login(request: LoginRequest):
-    if not auth_configured():
-        raise HTTPException(status_code=503,
-            detail="Login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD, and FRIDAY_AUTH_SECRET in the server environment.")
-    if not verify_login(request.username, request.password):
-        raise HTTPException(status_code=401, detail="Incorrect username or password.")
-    return {"access_token": create_session(request.username),
-            "token_type": "bearer", "expires_in": 28800}
-
-
-@app.middleware("http")
-async def require_login(request: Request, call_next):
-    protected = request.url.path in {
-        "/agents", "/chat", "/orchestrate", "/trading/shorts",
-        "/trading/research-script", "/trading/research-sources"
-    }
-    if not protected:
-        return await call_next(request)
-    if not auth_configured():
-        from fastapi.responses import JSONResponse
-        return JSONResponse(status_code=503,
-            content={"detail": "FRIDAY login is not configured on the server."})
-    header = request.headers.get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not verify_session(token):
-        from fastapi.responses import JSONResponse
-        return JSONResponse(status_code=401,
-            content={"detail": "Login required. Sign in to FRIDAY again."})
     return await call_next(request)
 
 
