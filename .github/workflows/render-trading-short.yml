@@ -3,6 +3,14 @@ name: Render FRIDAY Trading Short
 on:
   workflow_dispatch:
     inputs:
+      market:
+        description: Market for this educational short
+        required: true
+        default: gold
+        type: choice
+        options:
+          - gold
+          - nasdaq
       title:
         description: Short title
         required: true
