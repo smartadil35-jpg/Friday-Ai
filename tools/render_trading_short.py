@@ -48,6 +48,9 @@ def wrap_text(draw: ImageDraw.ImageDraw, text: str, face: ImageFont.FreeTypeFont
 
 def main() -> None:
     title = os.getenv("VIDEO_TITLE", "Trading Education")
+    market = os.getenv("VIDEO_MARKET", "GOLD").strip().upper()
+    if market not in {"GOLD", "NASDAQ"}:
+        raise SystemExit("VIDEO_MARKET must be GOLD or NASDAQ")
     captions = [line.strip() for line in os.getenv("VIDEO_CAPTIONS", "").splitlines()
                 if line.strip()]
     try:
@@ -92,7 +95,7 @@ def main() -> None:
             draw.rounded_rectangle((48, 56, WIDTH - 48, 138), radius=24,
                                    fill=(15, 42, 74, 230),
                                    outline=(90, 184, 255, 150), width=2)
-            draw.text((72, 76), "FRIDAY  |  TRADING EDUCATION",
+            draw.text((72, 76), f"FRIDAY  |  {market} MARKET EDUCATION",
                       font=small_font, fill=(160, 220, 255, 255))
             title_lines = wrap_text(draw, title, title_font, WIDTH - 120)[:2]
             y_title = 210
