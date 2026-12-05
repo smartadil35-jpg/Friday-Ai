@@ -8,7 +8,7 @@ from friday.auth import create_session
 def auth_headers(monkeypatch):
     monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "test-user")
     monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
-    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
+    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret-that-is-long-enough")
     return {"Authorization": "Bearer " + create_session("test-user")}
 
 
