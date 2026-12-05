@@ -70,3 +70,16 @@ def test_orchestrator_stops_after_failed_stage(monkeypatch):
     assert body["stages"][-1]["status"] == "failed"
     assert len(calls) == 2
     assert "no paid-model fallback" in body["message"]
+
+
+def test_expensive_api_routes_have_a_per_process_request_limit():
+    main._request_times.clear()
+    client = TestClient(main.app)
+    responses = [
+        client.post("/chat", json={"message": "hello"})
+        for _ in range(main._RATE_LIMIT_MAX_REQUESTS + 1)
+    ]
+    assert all(response.status_code == 503 for response in responses[:-1])
+    assert responses[-1].status_code == 429
+    assert responses[-1].headers["retry-after"] == "60"
+    main._request_times.clear()
