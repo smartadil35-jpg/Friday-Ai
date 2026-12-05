@@ -48,6 +48,8 @@ _request_times = defaultdict(deque)
 
 @app.middleware("http")
 async def limit_expensive_requests(request, call_next):
+    if request.method == "OPTIONS":
+        return await call_next(request)
     if request.url.path in _AUTH_PATHS:
         if not auth_configured():
             from fastapi.responses import JSONResponse
