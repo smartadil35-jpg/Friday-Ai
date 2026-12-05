@@ -1,6 +1,8 @@
 """FRIDAY API: provider-compatible chat and trading content endpoints."""
 import os
 import logging
+import time
+from collections import defaultdict, deque
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +29,36 @@ app.add_middleware(
     CORSMiddleware, allow_origins=origins, allow_credentials=False,
     allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"]
 )
+
+# Lightweight per-process abuse guard. For multiple replicas, replace with a
+# shared store (for example Redis) and configure trusted proxy handling.
+_RATE_LIMIT_PATHS = {
+    "/chat", "/orchestrate", "/trading/shorts",
+    "/trading/research-script", "/trading/research-sources",
+}
+_RATE_LIMIT_WINDOW_SECONDS = 60
+_RATE_LIMIT_MAX_REQUESTS = 12
+_request_times = defaultdict(deque)
+
+
+@app.middleware("http")
+async def limit_expensive_requests(request, call_next):
+    if request.url.path not in _RATE_LIMIT_PATHS:
+        return await call_next(request)
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    recent = _request_times[client_ip]
+    while recent and now - recent[0] >= _RATE_LIMIT_WINDOW_SECONDS:
+        recent.popleft()
+    if len(recent) >= _RATE_LIMIT_MAX_REQUESTS:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "FRIDAY request limit reached. Wait one minute and try again."},
+            headers={"Retry-After": "60"},
+        )
+    recent.append(now)
+    return await call_next(request)
 
 
 class ChatRequest(BaseModel):
@@ -139,7 +171,8 @@ async def chat(request: ChatRequest):
             {"role": "system", "content": agent.system_prompt},
             {"role": "user", "content": request.message}
         ],
-        "temperature": 0.5
+        "temperature": 0.5,
+        "max_tokens": 1200
     }
     reply = None
     used_model = LLM_MODEL
