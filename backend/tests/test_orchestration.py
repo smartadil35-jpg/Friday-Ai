@@ -2,6 +2,14 @@ from fastapi.testclient import TestClient
 
 from friday import main
 from friday.orchestration import build_task_plan
+from friday.auth import create_session
+
+
+def test_auth_headers(monkeypatch):
+    monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", "test-user")
+    monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "test-password")
+    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret")
+    return {"Authorization": "Bearer " + create_session("test-user")}
 
 
 def test_planner_builds_research_then_youtube_workflow():
@@ -17,6 +25,7 @@ def test_planner_limits_simple_requests_to_one_specialist():
 
 
 def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
+    headers = test_auth_headers(monkeypatch)
     calls = []
 
     async def fake_chat(request):
@@ -32,7 +41,7 @@ def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
     client = TestClient(main.app)
     response = client.post("/orchestrate", json={
         "message": "Research latest sources and create a YouTube Shorts script"
-    })
+    }, headers=headers)
 
     assert response.status_code == 200
     body = response.json()
@@ -45,6 +54,7 @@ def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
 
 
 def test_orchestrator_stops_after_failed_stage(monkeypatch):
+    headers = test_auth_headers(monkeypatch)
     calls = []
 
     async def fake_chat(request):
@@ -61,7 +71,7 @@ def test_orchestrator_stops_after_failed_stage(monkeypatch):
     client = TestClient(main.app)
     response = client.post("/orchestrate", json={
         "message": "Research latest sources and create a YouTube Shorts script"
-    })
+    }, headers=headers)
 
     assert response.status_code == 200
     body = response.json()
