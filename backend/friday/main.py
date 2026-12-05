@@ -121,6 +121,7 @@ class TradingResearchRequest(BaseModel):
     sources: list[ResearchSource] = Field(default_factory=list, max_length=8)
     duration_seconds: int = Field(default=30, ge=20, le=45)
     language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+    market: str = Field(default="gold", pattern="^(gold|nasdaq)$")
 
 
 class ChatResponse(BaseModel):
