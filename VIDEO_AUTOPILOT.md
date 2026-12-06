@@ -46,3 +46,13 @@ Create original, high-quality trading videos without requiring a user-written pr
 
 ## First acceptance test
 Without any user-written prompt, research one current India-relevant trading topic from timestamped sources; generate one original 20-30 second vertical Hindi/Hinglish animated short with a strong hook, accurate facts, readable chart visuals, risk context, captions, and original/cleared audio; run finance and media QA; upload as a private/unlisted draft; return preview, sources, and QA report. Do not publish publicly until the user approves.
+
+
+## Agnes AI video adapter (new)
+- Backend routes: `GET /trading/video/provider`, `POST /trading/video/create`, and `POST /trading/video/status`.
+- Uses server-side `AGNES_API_KEY` only; never expose it to the PWA or commit it to the repository.
+- Generation is hard-pinned to `agnes-video-2.5-flash`, 720P, one output, and 4–12 seconds. The API does not expose paid model selection.
+- The create route has a one-request-per-minute in-process cooldown to respect the documented free-key video limit. A free model promotion and queue availability can change; HTTP 429/503 responses are surfaced without automatic paid fallback.
+- Create returns a `video_id`; poll status with that ID. The completed provider URL is returned for the next import/rendering stage. This adapter does not yet download the clip, add narration/captions, or publish to YouTube.
+- Required Render environment variable: `AGNES_API_KEY`. Optional `AGNES_BASE_URL` defaults to `https://apihub.agnes-ai.com/v1`.
+- Endpoints require the existing FRIDAY bearer-session login. Test provider configuration with `GET /trading/video/provider`; create a video only after the user explicitly requests generation because it consumes provider quota.
