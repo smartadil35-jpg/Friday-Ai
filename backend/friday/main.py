@@ -35,11 +35,11 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/auth/login",
 }
 _AUTH_PATHS = {
     "/agents", "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
@@ -328,6 +328,128 @@ async def trading_shorts(request: TradingShortRequest):
         language=request.language
     )
     return await chat(ChatRequest(message=prompt, agent="trading"))
+
+
+# Agnes AI video adapter. Uses only the free Flash model; paid models are
+# intentionally not selectable through this endpoint.
+AGNES_BASE_URL = os.getenv("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
+AGNES_VIDEO_MODEL = "agnes-video-2.5-flash"
+
+
+class AgnesVideoCreateRequest(BaseModel):
+    prompt: str = Field(min_length=20, max_length=3000)
+    seconds: int = Field(default=5, ge=4, le=12)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9|1:1)$")
+
+
+class AgnesVideoStatusRequest(BaseModel):
+    video_id: str = Field(min_length=1, max_length=200)
+
+
+@app.get("/trading/video/provider")
+async def agnes_video_provider_status():
+    """Report whether Agnes credentials are configured without exposing them."""
+    return {
+        "provider": "agnes",
+        "configured": bool(os.getenv("AGNES_API_KEY")),
+        "model": AGNES_VIDEO_MODEL,
+        "resolution": "720P",
+        "billing_mode": "free_flash_model_only",
+    }
+
+
+@app.post("/trading/video/create")
+async def create_agnes_trading_video(request: AgnesVideoCreateRequest):
+    """Create one short clip with Agnes' limited-time free 720P Flash model."""
+    api_key = os.getenv("AGNES_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503,
+            detail="Agnes is not configured. Add AGNES_API_KEY in Render Environment.")
+    payload = {
+        "model": AGNES_VIDEO_MODEL,
+        "prompt": request.prompt,
+        "mode": "text",
+        "seconds": str(request.seconds),
+        "size": "720P",
+        "aspect_ratio": request.aspect_ratio,
+        "n": 1,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.post(
+                f"{AGNES_BASE_URL}/videos",
+                json=payload,
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+                provider_error = body.get("message") or body.get("error", {}).get("message") or body.get("code")
+            except (ValueError, AttributeError):
+                provider_error = ""
+            logger.warning("Agnes video create failed HTTP %s: %s",
+                           response.status_code, str(provider_error)[:240])
+            if response.status_code == 401:
+                raise HTTPException(status_code=502, detail="Agnes rejected the API key. Check AGNES_API_KEY in Render.")
+            if response.status_code == 429:
+                raise HTTPException(status_code=429, detail="Agnes free video rate limit reached. Wait before trying again.")
+            if response.status_code == 503:
+                raise HTTPException(status_code=503, detail="Agnes video queue is full or temporarily unavailable. No video was created; try later.")
+            raise HTTPException(status_code=502, detail=f"Agnes video request failed (HTTP {response.status_code}).")
+        data = response.json()
+        video_id = data.get("video_id")
+        if not video_id:
+            # Some gateway responses expose the identifier under id/task_id.
+            video_id = data.get("id") or data.get("task_id")
+        if not video_id:
+            logger.error("Agnes create response did not contain a video identifier")
+            raise HTTPException(status_code=502, detail="Agnes accepted no usable video ID; check provider response in server logs.")
+        return {
+            "status": data.get("status", "queued"),
+            "provider": "agnes",
+            "model": AGNES_VIDEO_MODEL,
+            "video_id": str(video_id),
+            "seconds_requested": request.seconds,
+            "resolution": "720P",
+            "message": "Video job submitted. Poll /trading/video/status with this video_id.",
+        }
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Agnes video submission timed out. Check provider dashboard before retrying to avoid duplicate jobs.") from exc
+    except httpx.HTTPError as exc:
+        logger.warning("Agnes connection error: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Could not connect to Agnes video API.") from exc
+
+
+@app.post("/trading/video/status")
+async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
+    """Poll an Agnes video job; returns provider status and URL when complete."""
+    api_key = os.getenv("AGNES_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Agnes is not configured. Add AGNES_API_KEY in Render Environment.")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                "https://apihub.agnes-ai.com/agnesapi",
+                params={"video_id": request.video_id, "model_name": AGNES_VIDEO_MODEL},
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
+            response.raise_for_status()
+            data = response.json()
+        return {
+            "provider": "agnes",
+            "model": AGNES_VIDEO_MODEL,
+            "video_id": request.video_id,
+            "status": data.get("status", "unknown"),
+            "url": data.get("url"),
+            "error": data.get("message") if data.get("status") == "failed" else None,
+        }
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status == 429:
+            raise HTTPException(status_code=429, detail="Agnes status polling is rate-limited. Wait and retry.") from exc
+        raise HTTPException(status_code=502, detail=f"Agnes status check failed (HTTP {status}).") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve Agnes video status.") from exc
 
 
 MARKET_SOURCE_DOMAINS = [
