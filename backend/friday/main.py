@@ -334,6 +334,7 @@ async def trading_shorts(request: TradingShortRequest):
 # intentionally not selectable through this endpoint.
 AGNES_BASE_URL = os.getenv("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
 AGNES_VIDEO_MODEL = "agnes-video-2.5-flash"
+_agnes_last_video_request = 0.0
 
 
 class AgnesVideoCreateRequest(BaseModel):
@@ -361,10 +362,17 @@ async def agnes_video_provider_status():
 @app.post("/trading/video/create")
 async def create_agnes_trading_video(request: AgnesVideoCreateRequest):
     """Create one short clip with Agnes' limited-time free 720P Flash model."""
+    global _agnes_last_video_request
     api_key = os.getenv("AGNES_API_KEY")
     if not api_key:
         raise HTTPException(status_code=503,
             detail="Agnes is not configured. Add AGNES_API_KEY in Render Environment.")
+    now = time.monotonic()
+    wait_seconds = 60 - (now - _agnes_last_video_request)
+    if wait_seconds > 0:
+        raise HTTPException(status_code=429,
+            detail=f"Agnes free video limit: wait about {int(wait_seconds)} seconds before another generation.")
+    _agnes_last_video_request = now
     payload = {
         "model": AGNES_VIDEO_MODEL,
         "prompt": request.prompt,
