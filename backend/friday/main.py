@@ -447,9 +447,9 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
             "provider": "agnes",
             "model": AGNES_VIDEO_MODEL,
             "video_id": request.video_id,
-            "status": data.get("status", "unknown"),
+            "status": str(data.get("status", "unknown")).lower(),
             "url": data.get("url"),
-            "error": data.get("message") if data.get("status") == "failed" else None,
+            "error": (data.get("error") or data.get("message")) if str(data.get("status", "")).lower() in {"failed", "error", "cancelled"} else None,
         }
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
