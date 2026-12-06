@@ -35,11 +35,11 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/auth/login",
 }
 _AUTH_PATHS = {
     "/agents", "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
@@ -460,70 +460,91 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
         raise HTTPException(status_code=502, detail="Could not retrieve Agnes video status.") from exc
 
 
-# Leonardo AI video generation (Production API; billed separately from web-app subscription)
-LEONARDO_API_BASE = "https://cloud.leonardo.ai/api/rest"
-LEONARDO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "veo-3.1-fast-generate-001")
+# CogVideoX-Flash video generation through Zhipu's official API.
+# This is the free Flash model; never silently fall back to a paid model.
+ZHIPU_API_BASE = os.getenv("ZHIPU_API_BASE", "https://open.bigmodel.cn/api/paas/v4").rstrip("/")
+COGVIDEOX_MODEL = "cogvideox-flash"
 
-class LeonardoCreate(BaseModel):
-    prompt: str = Field(min_length=20, max_length=9000)
-    duration: int = Field(default=8, ge=4, le=8)
-    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9)$")
-    audio: bool = True
+class CogVideoXCreateRequest(BaseModel):
+    prompt: str = Field(min_length=10, max_length=512)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9|1:1)$")
+    image_url: str | None = Field(default=None, max_length=2000)
 
-class LeonardoStatus(BaseModel):
-    generation_id: str = Field(min_length=1, max_length=200)
+class CogVideoXStatusRequest(BaseModel):
+    task_id: str = Field(min_length=1, max_length=200)
 
-@app.get("/trading/video/leonardo/provider")
-async def leonardo_provider():
-    return {"provider":"leonardo","configured":bool(os.getenv("LEONARDO_API_KEY")),
-            "model":LEONARDO_MODEL,"billing":"separate_api_credits"}
+@app.get("/trading/video/cogvideox/provider")
+async def cogvideox_provider():
+    return {
+        "provider": "zhipu",
+        "configured": bool(os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")),
+        "model": COGVIDEOX_MODEL,
+        "billing_mode": "free_flash_model_only",
+        "base_url": ZHIPU_API_BASE,
+    }
 
-@app.post("/trading/video/leonardo/create")
-async def leonardo_create(request: LeonardoCreate):
-    key=os.getenv("LEONARDO_API_KEY")
-    if not key:
-        raise HTTPException(status_code=503, detail="Add LEONARDO_API_KEY in Render Environment.")
-    width,height=(720,1280) if request.aspect_ratio=="9:16" else (1280,720)
-    payload={"model":LEONARDO_MODEL,"public":False,"parameters":{
-        "prompt":request.prompt,"duration":request.duration,"motion_has_audio":request.audio,
-        "quantity":1,"width":width,"height":height}}
+@app.post("/trading/video/cogvideox/create")
+async def cogvideox_create(request: CogVideoXCreateRequest):
+    api_key = os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503,
+            detail="CogVideoX is not configured. Add ZHIPU_API_KEY in Render Environment.")
+    size = {"9:16": "720x1280", "16:9": "1280x720", "1:1": "1024x1024"}[request.aspect_ratio]
+    payload = {"model": COGVIDEOX_MODEL, "prompt": request.prompt, "size": size, "fps": 30}
+    if request.image_url:
+        payload["image_url"] = request.image_url
     try:
-        async with httpx.AsyncClient(timeout=45) as client:
-            r=await client.post(f"{LEONARDO_API_BASE}/v2/generations",json=payload,
-                headers={"Authorization":f"Bearer {key}","Accept":"application/json","Content-Type":"application/json"})
-        if r.status_code==401: raise HTTPException(status_code=502,detail="Leonardo API key rejected.")
-        if r.status_code==402: raise HTTPException(status_code=402,detail="Leonardo API credits insufficient. Add API credits first.")
-        if r.status_code==429: raise HTTPException(status_code=429,detail="Leonardo API rate limit reached.")
-        r.raise_for_status()
-        data=r.json(); gen=data.get("generation") or data.get("data") or data
-        gid=gen.get("generationId") or gen.get("generation_id") or gen.get("id")
-        if not gid: raise HTTPException(status_code=502,detail="Leonardo response did not contain a generation ID.")
-        return {"provider":"leonardo","model":LEONARDO_MODEL,"generation_id":str(gid),"status":"queued"}
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.post(
+                f"{ZHIPU_API_BASE}/videos/generations",
+                json=payload,
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
+        if response.status_code == 401:
+            raise HTTPException(status_code=502, detail="Zhipu API key rejected. Check ZHIPU_API_KEY in Render.")
+        if response.status_code == 429:
+            raise HTTPException(status_code=429, detail="CogVideoX free API rate limit reached. Try again later.")
+        if response.status_code == 402:
+            raise HTTPException(status_code=402, detail="Provider reports insufficient balance. Stop here; no paid fallback is enabled.")
+        response.raise_for_status()
+        data = response.json()
+        task_id = data.get("id") or data.get("task_id")
+        if not task_id:
+            raise HTTPException(status_code=502, detail="CogVideoX response did not contain a task ID.")
+        return {"provider": "zhipu", "model": COGVIDEOX_MODEL, "task_id": str(task_id),
+                "status": str(data.get("task_status") or "PROCESSING").lower(), "size": size}
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=502,detail=f"Leonardo create failed (HTTP {exc.response.status_code}).") from exc
+        logger.warning("CogVideoX create failed HTTP %s", exc.response.status_code)
+        raise HTTPException(status_code=502, detail=f"CogVideoX request failed (HTTP {exc.response.status_code}).") from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502,detail="Could not connect to Leonardo API.") from exc
+        raise HTTPException(status_code=502, detail="Could not connect to Zhipu CogVideoX API.") from exc
 
-@app.post("/trading/video/leonardo/status")
-async def leonardo_status(request: LeonardoStatus):
-    key=os.getenv("LEONARDO_API_KEY")
-    if not key: raise HTTPException(status_code=503,detail="Add LEONARDO_API_KEY in Render Environment.")
+@app.post("/trading/video/cogvideox/status")
+async def cogvideox_status(request: CogVideoXStatusRequest):
+    api_key = os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Add ZHIPU_API_KEY in Render Environment.")
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
-            r=await client.get(f"{LEONARDO_API_BASE}/v2/generations/{request.generation_id}",
-                headers={"Authorization":f"Bearer {key}","Accept":"application/json"})
-        r.raise_for_status(); data=r.json(); gen=data.get("generation") or data.get("data") or data
-        status=str(gen.get("status") or gen.get("state") or "processing").lower()
-        url=gen.get("videoUrl") or gen.get("video_url") or gen.get("url")
-        if not url:
-            videos=gen.get("videos") or gen.get("generatedVideos") or []
-            if videos and isinstance(videos[0],dict): url=videos[0].get("url") or videos[0].get("videoUrl")
-        return {"provider":"leonardo","generation_id":request.generation_id,"status":status,
-                "url":url,"error":gen.get("error") if status in {"failed","error","cancelled"} else None}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                f"{ZHIPU_API_BASE}/async-result/{request.task_id}",
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
+        response.raise_for_status()
+        data = response.json()
+        raw_status = str(data.get("task_status") or data.get("status") or "PROCESSING").upper()
+        results = data.get("video_result") or []
+        video_url = results[0].get("url") if results and isinstance(results[0], dict) else data.get("url")
+        return {
+            "provider": "zhipu", "model": COGVIDEOX_MODEL, "task_id": request.task_id,
+            "status": {"SUCCESS": "completed", "FAIL": "failed"}.get(raw_status, raw_status.lower()),
+            "url": video_url,
+            "error": data.get("error") or data.get("message") if raw_status == "FAIL" else None,
+        }
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=502,detail=f"Leonardo status failed (HTTP {exc.response.status_code}).") from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502,detail="Could not retrieve Leonardo status.") from exc
+        raise HTTPException(status_code=502, detail=f"CogVideoX status check failed (HTTP {exc.response.status_code}).") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve CogVideoX task status.") from exc
 
 
 MARKET_SOURCE_DOMAINS = [
