@@ -159,10 +159,23 @@ agnesGenerate.addEventListener('click',async()=>{
   const provider=await check.json();
   if(!check.ok)throw Error(provider.detail||'Agnes provider check failed');
   if(!provider.configured)throw Error('Agnes API key Render par configure nahi mili. Render Environment mein AGNES_API_KEY check karo.');
-  agnesResults.textContent='Agnes free Flash request submit ho rahi hai…';
-  const created=await secureFetch(base+'/trading/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,seconds,aspect_ratio:'9:16'})});
-  const job=await created.json();
-  if(!created.ok)throw Error(job.detail||'Video request failed');
+  let created,job;
+  const retryWaits=[65000,130000];
+  for(let attempt=0;attempt<=retryWaits.length;attempt++){
+   agnesResults.textContent='Agnes free Flash request submit ho rahi hai… ('+(attempt+1)+'/'+(retryWaits.length+1)+')';
+   created=await secureFetch(base+'/trading/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,seconds,aspect_ratio:'9:16'})});
+   job=await created.json();
+   if(created.ok)break;
+   const message=String(job.detail||'Video request failed');
+   const queueFull=created.status===503&&/queue is full|temporarily unavailable|video_queue_full/i.test(message);
+   if(!queueFull||attempt===retryWaits.length)throw Error(message);
+   const waitMs=retryWaits[attempt];
+   const waitSeconds=Math.ceil(waitMs/1000);
+   for(let left=waitSeconds;left>0;left--){
+    agnesResults.textContent='Agnes free queue busy hai. Automatic retry '+(attempt+1)+'/'+retryWaits.length+' · '+left+' sec wait. Button dabane ki zarurat nahi.';
+    await new Promise(resolve=>setTimeout(resolve,1000));
+   }
+  }
   agnesResults.textContent='Video queued · ID: '+job.video_id+'. Generation status check ho raha hai…';
   let finished=false;
   for(let attempt=0;attempt<45;attempt++){
