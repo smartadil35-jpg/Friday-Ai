@@ -35,11 +35,11 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/auth/login",
 }
 _AUTH_PATHS = {
     "/agents", "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
