@@ -165,18 +165,18 @@ agnesGenerate.addEventListener('click',async()=>{
   if(!created.ok)throw Error(job.detail||'Video request failed');
   agnesResults.textContent='Video queued · ID: '+job.video_id+'. Generation status check ho raha hai…';
   let finished=false;
-  for(let attempt=0;attempt<90;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,2000));
+  for(let attempt=0;attempt<45;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,8000));
    const poll=await secureFetch(base+'/trading/video/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video_id:job.video_id})});
    const state=await poll.json();
    if(!poll.ok)throw Error(state.detail||'Status check failed');
-   if(state.status==='completed'&&state.url){
+   if(['completed','succeeded','success','done'].includes(String(state.status||'').toLowerCase())&&state.url){
     agnesResults.replaceChildren();
     const done=document.createElement('p');done.textContent='✅ Video ready · '+job.seconds_requested+' seconds · 720P · 9:16';
     const link=document.createElement('a');link.href=state.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open / download generated video';
     agnesResults.append(done,link);finished=true;break;
    }
-   if(state.status==='failed')throw Error(state.error||'Agnes video generation failed.');
+   if(['failed','error','cancelled'].includes(String(state.status||'').toLowerCase()))throw Error(state.error||'Agnes video generation failed.');
    agnesResults.textContent='Video generation: '+(state.status||'processing')+' · checking again…';
   }
   if(!finished)agnesResults.textContent='Video abhi processing mein hai. Job ID: '+job.video_id+'. Dobara Generate mat dabana; baad mein status check karenge.';
