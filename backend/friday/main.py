@@ -460,6 +460,72 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
         raise HTTPException(status_code=502, detail="Could not retrieve Agnes video status.") from exc
 
 
+# Leonardo AI video generation (Production API; billed separately from web-app subscription)
+LEONARDO_API_BASE = "https://cloud.leonardo.ai/api/rest"
+LEONARDO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "veo-3.1-fast-generate-001")
+
+class LeonardoCreate(BaseModel):
+    prompt: str = Field(min_length=20, max_length=9000)
+    duration: int = Field(default=8, ge=4, le=8)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9)$")
+    audio: bool = True
+
+class LeonardoStatus(BaseModel):
+    generation_id: str = Field(min_length=1, max_length=200)
+
+@app.get("/trading/video/leonardo/provider")
+async def leonardo_provider():
+    return {"provider":"leonardo","configured":bool(os.getenv("LEONARDO_API_KEY")),
+            "model":LEONARDO_MODEL,"billing":"separate_api_credits"}
+
+@app.post("/trading/video/leonardo/create")
+async def leonardo_create(request: LeonardoCreate):
+    key=os.getenv("LEONARDO_API_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail="Add LEONARDO_API_KEY in Render Environment.")
+    width,height=(720,1280) if request.aspect_ratio=="9:16" else (1280,720)
+    payload={"model":LEONARDO_MODEL,"public":False,"parameters":{
+        "prompt":request.prompt,"duration":request.duration,"motion_has_audio":request.audio,
+        "quantity":1,"width":width,"height":height}}
+    try:
+        async with httpx.AsyncClient(timeout=45) as client:
+            r=await client.post(f"{LEONARDO_API_BASE}/v2/generations",json=payload,
+                headers={"Authorization":f"Bearer {key}","Accept":"application/json","Content-Type":"application/json"})
+        if r.status_code==401: raise HTTPException(status_code=502,detail="Leonardo API key rejected.")
+        if r.status_code==402: raise HTTPException(status_code=402,detail="Leonardo API credits insufficient. Add API credits first.")
+        if r.status_code==429: raise HTTPException(status_code=429,detail="Leonardo API rate limit reached.")
+        r.raise_for_status()
+        data=r.json(); gen=data.get("generation") or data.get("data") or data
+        gid=gen.get("generationId") or gen.get("generation_id") or gen.get("id")
+        if not gid: raise HTTPException(status_code=502,detail="Leonardo response did not contain a generation ID.")
+        return {"provider":"leonardo","model":LEONARDO_MODEL,"generation_id":str(gid),"status":"queued"}
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502,detail=f"Leonardo create failed (HTTP {exc.response.status_code}).") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502,detail="Could not connect to Leonardo API.") from exc
+
+@app.post("/trading/video/leonardo/status")
+async def leonardo_status(request: LeonardoStatus):
+    key=os.getenv("LEONARDO_API_KEY")
+    if not key: raise HTTPException(status_code=503,detail="Add LEONARDO_API_KEY in Render Environment.")
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            r=await client.get(f"{LEONARDO_API_BASE}/v2/generations/{request.generation_id}",
+                headers={"Authorization":f"Bearer {key}","Accept":"application/json"})
+        r.raise_for_status(); data=r.json(); gen=data.get("generation") or data.get("data") or data
+        status=str(gen.get("status") or gen.get("state") or "processing").lower()
+        url=gen.get("videoUrl") or gen.get("video_url") or gen.get("url")
+        if not url:
+            videos=gen.get("videos") or gen.get("generatedVideos") or []
+            if videos and isinstance(videos[0],dict): url=videos[0].get("url") or videos[0].get("videoUrl")
+        return {"provider":"leonardo","generation_id":request.generation_id,"status":status,
+                "url":url,"error":gen.get("error") if status in {"failed","error","cancelled"} else None}
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502,detail=f"Leonardo status failed (HTTP {exc.response.status_code}).") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502,detail="Could not retrieve Leonardo status.") from exc
+
+
 MARKET_SOURCE_DOMAINS = [
     "reuters.com", "cnbc.com", "cnbctv18.com", "moneycontrol.com",
     "economictimes.indiatimes.com", "livemint.com", "business-standard.com",
