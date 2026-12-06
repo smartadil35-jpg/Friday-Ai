@@ -62,6 +62,16 @@ button{border:0;border-radius:999px;padding:15px 24px;font-size:16px;font-weight
 <button id="agnesGenerate" type="button">✨ Generate 9:16 video · Agnes Flash</button>
 <div class="researchresults" id="agnesResults" aria-live="polite">Provider connection will be checked after FRIDAY login. Generation uses the Agnes free Flash quota; promotions and limits may change.</div>
 </section>
+<section class="researchbox" aria-label="Leonardo AI video generator">
+<strong>🎬 LEONARDO AI VIDEO GENERATOR</strong>
+<label for="leonardoPrompt">VIDEO PROMPT</label>
+<textarea id="leonardoPrompt" maxlength="9000" style="width:100%;min-height:110px;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477;font:inherit" placeholder="Ultra-realistic cinematic Indian trader entering a luxury party..."></textarea>
+<label for="leonardoDuration">CLIP LENGTH</label><select id="leonardoDuration"><option value="8">8 seconds</option><option value="6">6 seconds</option><option value="4">4 seconds</option></select>
+<label for="leonardoRatio">ASPECT RATIO</label><select id="leonardoRatio"><option value="9:16">9:16 · Shorts/Reels</option><option value="16:9">16:9 · YouTube</option></select>
+<label style="display:flex;align-items:center;gap:8px"><input id="leonardoAudio" type="checkbox" checked style="width:auto"> Native audio (if supported)</label>
+<button id="leonardoGenerate" type="button">✨ Generate with Leonardo AI</button>
+<div class="researchresults" id="leonardoResults">Requires a Leonardo Production API key and separate API credits. Web subscription tokens are not API credits.</div>
+</section>
 <section class="researchbox" aria-label="Multi-agent task runner">
 <label for="agentTask">FRIDAY MULTI-AGENT WORKFLOW · research → specialist</label>
 <textarea id="agentTask" maxlength="12000" placeholder="e.g. Research latest sources and create a YouTube Shorts script" style="width:100%;min-height:90px;padding:11px;border-radius:9px;background:#0a1425;color:#eef4ff;border:1px solid #355477;font:inherit"></textarea>
@@ -195,6 +205,37 @@ agnesGenerate.addEventListener('click',async()=>{
   if(!finished)agnesResults.textContent='Video abhi processing mein hai. Job ID: '+job.video_id+'. Dobara Generate mat dabana; baad mein status check karenge.';
  }catch(e){agnesResults.textContent='Agnes error: '+(e.message||'Please try again.')}
  finally{agnesGenerate.disabled=false;agnesGenerate.textContent='✨ Generate 9:16 video · Agnes Flash'}
+});
+const leonardoGenerate=document.querySelector('#leonardoGenerate'),leonardoResults=document.querySelector('#leonardoResults');
+leonardoGenerate.addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){leonardoResults.textContent='Pehle FRIDAY server URL save karo.';return}
+ if(!sessionStorage.getItem(authTokenKey)){showLogin();leonardoResults.textContent='Pehle FRIDAY mein login karo.';return}
+ const prompt=document.querySelector('#leonardoPrompt').value.trim();
+ if(prompt.length<20){leonardoResults.textContent='Prompt kam se kam 20 characters ka hona chahiye.';return}
+ const duration=Number(document.querySelector('#leonardoDuration').value),aspect_ratio=document.querySelector('#leonardoRatio').value,audio=document.querySelector('#leonardoAudio').checked;
+ leonardoGenerate.disabled=true;leonardoGenerate.textContent='Submitting…';
+ try{
+  const chk=await secureFetch(base+'/trading/video/leonardo/provider'),pd=await chk.json();
+  if(!chk.ok)throw Error(pd.detail||'Provider check failed');
+  if(!pd.configured)throw Error('Render Environment mein LEONARDO_API_KEY add karo.');
+  const res=await secureFetch(base+'/trading/video/leonardo/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,duration,aspect_ratio,audio})});
+  const job=await res.json();if(!res.ok)throw Error(job.detail||'Generation request failed');
+  leonardoResults.textContent='Job submitted: '+job.generation_id+' · Processing…';
+  for(let i=0;i<45;i++){
+   await new Promise(r=>setTimeout(r,8000));
+   const poll=await secureFetch(base+'/trading/video/leonardo/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({generation_id:job.generation_id})});
+   const s=await poll.json();if(!poll.ok)throw Error(s.detail||'Status check failed');
+   if(s.url&&['completed','complete','succeeded','success','finished','done'].includes(String(s.status).toLowerCase())){
+    leonardoResults.replaceChildren();const p=document.createElement('p');p.textContent='✅ Video ready · '+duration+' seconds';
+    const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open / download video';leonardoResults.append(p,a);return;
+   }
+   if(['failed','error','cancelled'].includes(String(s.status).toLowerCase()))throw Error(s.error||'Leonardo generation failed.');
+   leonardoResults.textContent='Status: '+(s.status||'processing')+' · checking…';
+  }
+  leonardoResults.textContent='Still processing. Job ID: '+job.generation_id+'. Do not submit again.';
+ }catch(e){leonardoResults.textContent='Leonardo error: '+(e.message||'Try again.')}
+ finally{leonardoGenerate.disabled=false;leonardoGenerate.textContent='✨ Generate with Leonardo AI'}
 });
 const agentRun=document.querySelector('#agentRun');
 const agentResults=document.querySelector('#agentResults');
