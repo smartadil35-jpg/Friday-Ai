@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private var selectedUri: android.net.Uri? = null
     private var transformer: Transformer? = null
+    private lateinit var trimStart: EditText
+    private lateinit var trimEnd: EditText
     private val permissions = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         status.text = if (hasPermission()) "Gallery access ready. Bolo: Friday latest video edit karo." else "Gallery permission required."
@@ -53,6 +56,10 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 36) }
         status = TextView(this).apply { text = "FRIDAY VIDEO STUDIO"; textSize = 20f }
         layout.addView(status)
+        trimStart = EditText(this).apply { hint = "Trim start (seconds), e.g. 0"; setText("0"); inputType = 2 }
+        trimEnd = EditText(this).apply { hint = "Trim end (seconds), blank = full video"; inputType = 2 }
+        layout.addView(trimStart)
+        layout.addView(trimEnd)
         layout.addView(Button(this).apply { text = "Allow Gallery access"; setOnClickListener { permissionRequest.launch(permissions) } })
         layout.addView(Button(this).apply { text = "Speak to FRIDAY"; setOnClickListener { listen() } })
         layout.addView(Button(this).apply { text = "Find latest video"; setOnClickListener { findLatestVideo() } })
@@ -97,16 +104,29 @@ class MainActivity : AppCompatActivity() {
                     val values = ContentValues().apply {
                         put(MediaStore.Video.Media.DISPLAY_NAME, "FRIDAY_${System.currentTimeMillis()}.mp4")
                         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FRIDAY")
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FRIDAY")
+                            put(MediaStore.Video.Media.IS_PENDING, 1)
+                        }
                     }
                     val outputUri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                         ?: throw IllegalStateException("Gallery output could not be created")
-                    contentResolver.openOutputStream(outputUri)?.use { out -> FileInputStream(tempFile).use { input -> input.copyTo(out) } }
-                        ?: throw IllegalStateException("Gallery output stream unavailable")
-                    tempFile.delete()
-                    status.text = "Export complete! FRIDAY folder mein saved. YouTube upload abhi connect karna baaki hai."
+                    try {
+                        contentResolver.openOutputStream(outputUri)?.use { out -> FileInputStream(tempFile).use { input -> input.copyTo(out) } }
+                            ?: throw IllegalStateException("Gallery output stream unavailable")
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                            contentResolver.update(outputUri, ready, null, null)
+                        }
+                        tempFile.delete()
+                        status.text = "Export complete! Movies/FRIDAY folder mein saved. YouTube upload setup abhi baaki hai."
+                    } catch (saveError: Exception) {
+                        contentResolver.delete(outputUri, null, null)
+                        throw saveError
+                    }
                 } catch (e: Exception) {
-                    status.text = "Export ready, but Gallery save failed: ${e.message}"
+                    tempFile.delete()
+                    status.text = "Gallery save failed: ${e.message}"
                 }
             }
             override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -116,7 +136,26 @@ class MainActivity : AppCompatActivity() {
         }
         transformer = Transformer.Builder(this).addListener(listener).build()
         try {
-            transformer?.start(EditedMediaItem.Builder(MediaItem.fromUri(uri)).build(), tempFile.absolutePath)
+            val startMs = (trimStart.text.toString().toLongOrNull() ?: 0L).coerceAtLeast(0L) * 1000L
+            val endSeconds = trimEnd.text.toString().toLongOrNull()
+            val mediaBuilder = MediaItem.Builder().setUri(uri)
+            if (endSeconds != null && endSeconds > 0L) {
+                val endMs = endSeconds * 1000L
+                require(endMs > startMs) { "Trim end, trim start se bada hona chahiye." }
+                mediaBuilder.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs)
+                        .build()
+                )
+            } else if (startMs > 0L) {
+                mediaBuilder.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs)
+                        .build()
+                )
+            }
+            transformer?.start(EditedMediaItem.Builder(mediaBuilder.build()).build(), tempFile.absolutePath)
         } catch (e: Exception) {
             status.text = "Export start failed: ${e.message}"
             tempFile.delete()
