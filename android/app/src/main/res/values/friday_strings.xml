@@ -1,0 +1,3 @@
+<resources>
+    <string name="friday_accessibility_description">Optional Friday voice navigation. Provides Back, Home and Recent Apps actions only when the user enables and requests them.</string>
+</resources>
