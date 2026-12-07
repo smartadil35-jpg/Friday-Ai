@@ -1,9 +1,7 @@
 package com.friday.videostudio
 
-import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -18,7 +16,6 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
@@ -37,17 +34,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var languageSpinner: Spinner
     private val languageLabels = listOf("Hinglish", "Hindi", "Urdu", "English")
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
-    private val permissions = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        status.text = if (hasPermission()) "Gallery access ready. Bolo: Friday latest video edit karo." else "Gallery permission required."
-    }
     private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
         when {
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> findLatestVideo()
+            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> chooseVideo()
             listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
             else -> status.text = "Command samajh nahi aayi. Try YouTube, camera, settings, latest video, export."
         }
@@ -73,12 +66,11 @@ class MainActivity : AppCompatActivity() {
         layout.addView(languageSpinner)
         layout.addView(trimStart)
         layout.addView(trimEnd)
-        layout.addView(Button(this).apply { text = "Allow Gallery access"; setOnClickListener { permissionRequest.launch(permissions) } })
         layout.addView(Button(this).apply { text = "Speak to FRIDAY"; setOnClickListener { listen() } })
         layout.addView(Button(this).apply { text = "Open YouTube"; setOnClickListener { openApp("com.google.android.youtube") } })
         layout.addView(Button(this).apply { text = "Open Camera"; setOnClickListener { openCamera() } })
         layout.addView(Button(this).apply { text = "Open Phone Settings"; setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } })
-        layout.addView(Button(this).apply { text = "Find latest video"; setOnClickListener { findLatestVideo() } })
+        layout.addView(Button(this).apply { text = "Choose video from Gallery"; setOnClickListener { chooseVideo() } })
         layout.addView(Button(this).apply { text = "Choose video"; setOnClickListener { chooseVideo() } })
         layout.addView(Button(this).apply { text = "Export selected video to Gallery"; setOnClickListener { exportSelectedVideo() } })
         setContentView(layout)
@@ -96,7 +88,6 @@ class MainActivity : AppCompatActivity() {
             .onFailure { status.text = "Camera app open nahi ho paya." }
     }
 
-    private fun hasPermission() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     private fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -106,16 +97,6 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[languageSpinner.selectedItemPosition] + ": open YouTube, find latest video, or export")
         }
         speechRequest.launch(intent)
-    }
-    private fun findLatestVideo() {
-        if (!hasPermission()) { permissionRequest.launch(permissions); return }
-        val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.SIZE)
-        val item = contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, projection, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")?.use { c ->
-            if (!c.moveToFirst()) null else Triple(c.getLong(0), c.getString(1), c.getLong(2))
-        }
-        if (item == null) { status.text = "Gallery mein video nahi mili."; return }
-        selectedUri = android.content.ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, item.first)
-        status.text = "Latest video selected: " + item.second + "\nSize: " + (item.third / 1048576) + " MB\nExport button dabao ya bolo: Friday export karo."
     }
     private fun chooseVideo() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "video/*"; addCategory(Intent.CATEGORY_OPENABLE); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }
