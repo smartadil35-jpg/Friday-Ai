@@ -42,13 +42,9 @@ class MainActivity : AppCompatActivity() {
             phrase.contains("youtube") -> openApp("com.google.android.youtube")
             phrase.contains("camera") || phrase.contains("कैमरा") -> openCamera()
             phrase.contains("settings") || phrase.contains("सेटिंग") -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            phrase.contains("accessibility") || phrase.contains("navigation enable") -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            phrase.contains("back") || phrase.contains("पीछे") -> runNavigation("back")
-            phrase.contains("home") || phrase.contains("होम") -> runNavigation("home")
-            phrase.contains("recent") -> runNavigation("recent")
             phrase.contains("latest") || phrase.contains("nayi") || phrase.contains("gallery") || phrase.contains("गैलरी") -> findLatestVideo()
             phrase.contains("export") || phrase.contains("edit") || phrase.contains("save") -> exportSelectedVideo()
-            else -> status.text = "Try: open YouTube, camera, settings, back, home, latest video, export."
+            else -> status.text = "Try: open YouTube, camera, settings, latest video, export."
         }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -72,10 +68,6 @@ class MainActivity : AppCompatActivity() {
         layout.addView(Button(this).apply { text = "Open YouTube"; setOnClickListener { openApp("com.google.android.youtube") } })
         layout.addView(Button(this).apply { text = "Open Camera"; setOnClickListener { openCamera() } })
         layout.addView(Button(this).apply { text = "Open Phone Settings"; setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } })
-        layout.addView(Button(this).apply { text = "Enable Friday navigation"; setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
-        layout.addView(Button(this).apply { text = "Back"; setOnClickListener { runNavigation("back") } })
-        layout.addView(Button(this).apply { text = "Home"; setOnClickListener { runNavigation("home") } })
-        layout.addView(Button(this).apply { text = "Recent apps"; setOnClickListener { runNavigation("recent") } })
         layout.addView(Button(this).apply { text = "Find latest video"; setOnClickListener { findLatestVideo() } })
         layout.addView(Button(this).apply { text = "Choose video"; setOnClickListener { chooseVideo() } })
         layout.addView(Button(this).apply { text = "Export selected video to Gallery"; setOnClickListener { exportSelectedVideo() } })
@@ -92,20 +84,6 @@ class MainActivity : AppCompatActivity() {
     private fun openCamera() {
         runCatching { startActivity(Intent("android.media.action.IMAGE_CAPTURE")) }
             .onFailure { status.text = "Camera app open nahi ho paya." }
-    }
-
-    private fun runNavigation(action: String) {
-        val service = FridayAccessibilityService.instance
-        if (service == null) {
-            status.text = "Pehle Enable Friday navigation dabao, phir Accessibility settings mein Friday ON karo."
-            return
-        }
-        when (action) {
-            "back" -> service.goBack()
-            "home" -> service.goHome()
-            "recent" -> service.showRecents()
-        }
-        status.text = "Friday command: $action"
     }
 
     private fun hasPermission() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
