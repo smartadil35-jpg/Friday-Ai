@@ -13,6 +13,8 @@ import android.speech.SpeechRecognizer
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -32,6 +34,9 @@ class MainActivity : AppCompatActivity() {
     private var transformer: Transformer? = null
     private lateinit var trimStart: EditText
     private lateinit var trimEnd: EditText
+    private lateinit var languageSpinner: Spinner
+    private val languageLabels = listOf("Hinglish", "Hindi", "Urdu", "English")
+    private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val permissions = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         status.text = if (hasPermission()) "Gallery access ready. Bolo: Friday latest video edit karo." else "Gallery permission required."
@@ -39,12 +44,12 @@ class MainActivity : AppCompatActivity() {
     private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
         when {
-            phrase.contains("youtube") -> openApp("com.google.android.youtube")
-            phrase.contains("camera") || phrase.contains("कैमरा") -> openCamera()
-            phrase.contains("settings") || phrase.contains("सेटिंग") -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            phrase.contains("latest") || phrase.contains("nayi") || phrase.contains("gallery") || phrase.contains("गैलरी") -> findLatestVideo()
-            phrase.contains("export") || phrase.contains("edit") || phrase.contains("save") -> exportSelectedVideo()
-            else -> status.text = "Try: open YouTube, camera, settings, latest video, export."
+            listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
+            listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
+            listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> findLatestVideo()
+            listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
+            else -> status.text = "Command samajh nahi aayi. Try YouTube, camera, settings, latest video, export."
         }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -61,6 +66,11 @@ class MainActivity : AppCompatActivity() {
         layout.addView(status)
         trimStart = EditText(this).apply { hint = "Trim start (seconds), e.g. 0"; setText("0"); inputType = 2 }
         trimEnd = EditText(this).apply { hint = "Trim end (seconds), blank = full video"; inputType = 2 }
+        languageSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageLabels)
+        }
+        layout.addView(TextView(this).apply { text = "Voice language" })
+        layout.addView(languageSpinner)
         layout.addView(trimStart)
         layout.addView(trimEnd)
         layout.addView(Button(this).apply { text = "Allow Gallery access"; setOnClickListener { permissionRequest.launch(permissions) } })
@@ -91,8 +101,9 @@ class MainActivity : AppCompatActivity() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Bolo: latest video dhoondo ya export karo")
+            val selectedLocale = languageLocales.getOrElse(languageSpinner.selectedItemPosition) { "hi-IN" }
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[languageSpinner.selectedItemPosition] + ": open YouTube, find latest video, or export")
         }
         speechRequest.launch(intent)
     }
