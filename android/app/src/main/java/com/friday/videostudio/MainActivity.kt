@@ -231,9 +231,9 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Camera permission already granted. Say: Friday, flashlight on.", Toast.LENGTH_LONG).show()
             }
         })
-        phoneCard.addView(actionButton("Enable FRIDAY device control") {
+        phoneCard.addView(actionButton("Enable FRIDAY screen & device control") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            status.text = "Accessibility settings kholo, FRIDAY select karke service ON karo."
+            status.text = "FRIDAY service enable karo. Screen labels sirf explicit Read screen/Tap command par access hote hain; sensitive actions blocked hain."
         })
         phoneCard.addView(actionButton("Home / Back / Recents controls") {
             val service = FridayAccessibilityService.instance
