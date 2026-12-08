@@ -437,7 +437,7 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
-                "https://apihub.agnes-ai.com/agnesapi",
+                f"{AGNES_BASE_URL.rsplit('/', 1)[0]}/agnesapi",
                 params={"video_id": request.video_id, "model_name": AGNES_VIDEO_MODEL},
                 headers={"Authorization": f"Bearer {api_key}"},
             )
