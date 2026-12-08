@@ -163,6 +163,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Opening camera.")
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } ->
                 openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Opening settings.")
+            listOf("home", "होम", "گھر").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.HOME, "Going home.")
+            listOf("back", "पीछे", "واپس").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.BACK, "Going back.")
+            listOf("recent apps", "recents", "हाल के ऐप", "حالیہ ایپس").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.RECENTS, "Opening recent apps.")
+            listOf("notifications", "notification", "नोटिफिकेशन", "اطلاعات").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.NOTIFICATIONS, "Opening notifications.")
+            listOf("quick settings", "क्विक सेटिंग", "فوری ترتیبات").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.QUICK_SETTINGS, "Opening quick settings.")
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
                 say("FRIDAY listening stopped.")
                 stopSelf()
