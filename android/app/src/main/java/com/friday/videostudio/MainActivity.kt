@@ -206,6 +206,7 @@ class MainActivity : AppCompatActivity() {
             status.text = "FRIDAY listening stopped."
         })
         voiceCard.addView(actionButton("🎙  Speak to FRIDAY") { listen() })
+        voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
         content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
@@ -213,6 +214,13 @@ class MainActivity : AppCompatActivity() {
         phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
         phoneCard.addView(actionButton("Open Camera") { openCamera() })
         phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        phoneCard.addView(actionButton("Grant camera permission for flashlight") {
+            if (Build.VERSION.SDK_INT >= 23 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), 4102)
+            } else {
+                Toast.makeText(this, "Camera permission already granted. Say: Friday, flashlight on.", Toast.LENGTH_LONG).show()
+            }
+        })
         phoneCard.addView(actionButton("Enable FRIDAY device control") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
             status.text = "Accessibility settings kholo, FRIDAY select karke service ON karo."
@@ -225,13 +233,17 @@ class MainActivity : AppCompatActivity() {
             } else {
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Device controls")
-                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings")) { _, which ->
+                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu")) { _, which ->
                         val ok = when (which) {
                             0 -> service.goHome()
                             1 -> service.goBack()
                             2 -> service.showRecents()
                             3 -> service.showNotifications()
-                            else -> service.showQuickSettings()
+                            4 -> service.showQuickSettings()
+                            5 -> service.lockScreen()
+                            6 -> service.scrollDown()
+                            7 -> service.scrollUp()
+                            else -> service.showPowerDialog()
                         }
                         status.text = if (ok) "Device action sent." else "Android ne action allow nahi kiya."
                     }.show()
