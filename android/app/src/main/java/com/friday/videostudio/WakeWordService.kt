@@ -195,8 +195,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 deviceAction(AccessibilityServiceAction.NOTIFICATIONS, "Opening notifications.")
             listOf("quick settings", "क्विक सेटिंग", "فوری ترتیبات").any { phrase.contains(it) } ->
                 deviceAction(AccessibilityServiceAction.QUICK_SETTINGS, "Opening quick settings.")
-            Regex("""(?:call|dial|phone|कॉल|फोन)\\s+([+0-9][0-9 -]{5,})""").find(phrase) != null -> {
-                val number = Regex("""(?:call|dial|phone|कॉल|फोन)\\s+([+0-9][0-9 -]{5,})""")
+            Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""").find(phrase) != null -> {
+                val number = Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""")
                     .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
                 openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Dialer opened. Review the number and tap call yourself.")
             }
