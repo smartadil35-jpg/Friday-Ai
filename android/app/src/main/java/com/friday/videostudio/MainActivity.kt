@@ -213,6 +213,30 @@ class MainActivity : AppCompatActivity() {
         phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
         phoneCard.addView(actionButton("Open Camera") { openCamera() })
         phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        phoneCard.addView(actionButton("Enable FRIDAY device control") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            status.text = "Accessibility settings kholo, FRIDAY select karke service ON karo."
+        })
+        phoneCard.addView(actionButton("Home / Back / Recents controls") {
+            val service = FridayAccessibilityService.instance
+            if (service == null) {
+                status.text = "Pehle Accessibility settings mein FRIDAY Device Control enable karo."
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } else {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Device controls")
+                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings")) { _, which ->
+                        val ok = when (which) {
+                            0 -> service.goHome()
+                            1 -> service.goBack()
+                            2 -> service.showRecents()
+                            3 -> service.showNotifications()
+                            else -> service.showQuickSettings()
+                        }
+                        status.text = if (ok) "Device action sent." else "Android ne action allow nahi kiya."
+                    }.show()
+            }
+        })
         content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val studioCard = panel()
@@ -235,6 +259,7 @@ class MainActivity : AppCompatActivity() {
         }
         studioCard.addView(trimStart)
         studioCard.addView(trimEnd)
+        studioCard.addView(actionButton("✨ AI VIDEO GENERATOR (Agnes)") { FridayVideoGenerator.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
         content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
