@@ -12,6 +12,8 @@ import android.provider.MediaStore
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Button
+import android.graphics.Color
+import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ArrayAdapter
@@ -63,14 +65,129 @@ class MainActivity : AppCompatActivity() {
         status.text = "Video selected. Ab Export video dabao."
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun panel(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.rgb(15, 25, 43))
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), Color.rgb(30, 115, 145))
+        }
+    }
+
+    private fun sectionTitle(label: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 12f
+        setTextColor(Color.rgb(75, 215, 235))
+        letterSpacing = 0.12f
+        setPadding(0, dp(4), 0, dp(10))
+    }
+
+    private fun actionButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.rgb(19, 55, 78))
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), Color.rgb(42, 155, 180))
+        }
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        setOnClickListener { onClick() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 36) }
-        status = TextView(this).apply { text = "FRIDAY VIDEO STUDIO"; textSize = 20f }
-        layout.addView(status)
-        layout.addView(HologramView(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 270))
-        trimStart = EditText(this).apply { hint = "Trim start (seconds), e.g. 0"; setText("0"); inputType = 2 }
-        trimEnd = EditText(this).apply { hint = "Trim end (seconds), blank = full video"; inputType = 2 }
+        window.statusBarColor = Color.rgb(5, 11, 22)
+        window.navigationBarColor = Color.rgb(5, 11, 22)
+        window.decorView.systemUiVisibility = 0
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(5, 11, 22))
+        }
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(22), dp(18), dp(28))
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        brand.addView(TextView(this).apply {
+            text = "F R I D A Y"
+            textSize = 25f
+            letterSpacing = 0.16f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        brand.addView(TextView(this).apply {
+            text = "PERSONAL AI • CONTROL CENTER"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(Color.rgb(105, 171, 195))
+        })
+        top.addView(brand)
+        top.addView(TextView(this).apply {
+            text = "● READY"
+            textSize = 11f
+            setTextColor(Color.rgb(89, 235, 178))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(13, 48, 43)); cornerRadius = dp(30).toFloat()
+                setStroke(dp(1), Color.rgb(42, 145, 115))
+            }
+        })
+        content.addView(top)
+        content.addView(TextView(this).apply {
+            text = "Your assistant. Your commands."
+            textSize = 14f
+            setTextColor(Color.rgb(155, 177, 197))
+            setPadding(0, dp(8), 0, dp(18))
+        })
+
+        val visualCard = panel()
+        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(210)))
+        visualCard.addView(TextView(this).apply {
+            text = "FRIDAY CORE"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.18f
+            setTextColor(Color.rgb(93, 222, 242))
+            setPadding(0, dp(8), 0, dp(2))
+        })
+        visualCard.addView(TextView(this).apply {
+            text = "Voice interface • Local owner protection"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(145, 169, 190))
+        })
+        content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        val statusCard = panel()
+        statusCard.addView(sectionTitle("SYSTEM STATUS"))
+        status = TextView(this).apply {
+            text = "FRIDAY is standing by. Set your owner passphrase to activate protected listening."
+            textSize = 13f
+            setTextColor(Color.rgb(220, 235, 245))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        statusCard.addView(status)
+        content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        val voiceCard = panel()
+        voiceCard.addView(sectionTitle("VOICE & SECURITY"))
+        voiceCard.addView(TextView(this).apply {
+            text = "Choose your language"
+            textSize = 12f
+            setTextColor(Color.rgb(170, 192, 210))
+        })
         languageSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageLabels)
             setSelection(voicePrefs.getInt("language_index", 0).coerceIn(languageLabels.indices))
@@ -81,24 +198,56 @@ class MainActivity : AppCompatActivity() {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
         }
-        layout.addView(TextView(this).apply { text = "Voice language (Hinglish / Hindi / Urdu / English)" })
-        layout.addView(languageSpinner)
-        layout.addView(trimStart)
-        layout.addView(trimEnd)
-        layout.addView(Button(this).apply { text = "Set / Change owner passphrase"; setOnClickListener { showOwnerPassphraseDialog() } })
-        layout.addView(Button(this).apply { text = "Start FRIDAY background listening"; setOnClickListener { startFridayListening() } })
-        layout.addView(Button(this).apply { text = "Stop FRIDAY listening"; setOnClickListener {
-            stopService(Intent(this@MainActivity, WakeWordService::class.java))
+        voiceCard.addView(languageSpinner)
+        voiceCard.addView(actionButton("Set / Change owner passphrase") { showOwnerPassphraseDialog() })
+        voiceCard.addView(actionButton("▶  Start background listening") { startFridayListening() })
+        voiceCard.addView(actionButton("■  Stop listening") {
+            stopService(Intent(this, WakeWordService::class.java))
             status.text = "FRIDAY listening stopped."
-        } })
-        layout.addView(Button(this).apply { text = "Speak to FRIDAY"; setOnClickListener { listen() } })
-        layout.addView(Button(this).apply { text = "Open YouTube"; setOnClickListener { openApp("com.google.android.youtube") } })
-        layout.addView(Button(this).apply { text = "Open Camera"; setOnClickListener { openCamera() } })
-        layout.addView(Button(this).apply { text = "Open Phone Settings"; setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } })
-        layout.addView(Button(this).apply { text = "Choose video from Gallery"; setOnClickListener { chooseVideo() } })
-        layout.addView(Button(this).apply { text = "Choose video"; setOnClickListener { chooseVideo() } })
-        layout.addView(Button(this).apply { text = "Export selected video to Gallery"; setOnClickListener { exportSelectedVideo() } })
-        setContentView(layout)
+        })
+        voiceCard.addView(actionButton("🎙  Speak to FRIDAY") { listen() })
+        content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        val phoneCard = panel()
+        phoneCard.addView(sectionTitle("PHONE SHORTCUTS"))
+        phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
+        phoneCard.addView(actionButton("Open Camera") { openCamera() })
+        phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        val studioCard = panel()
+        studioCard.addView(sectionTitle("VIDEO STUDIO"))
+        studioCard.addView(actionButton("Choose video from Gallery") { chooseVideo() })
+        trimStart = EditText(this).apply {
+            hint = "Trim start (seconds), e.g. 0"
+            setText("0")
+            inputType = 2
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(125, 150, 170))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 145, 170))
+        }
+        trimEnd = EditText(this).apply {
+            hint = "Trim end (seconds), blank = full video"
+            inputType = 2
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(125, 150, 170))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 145, 170))
+        }
+        studioCard.addView(trimStart)
+        studioCard.addView(trimEnd)
+        studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
+        content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        content.addView(TextView(this).apply {
+            text = "FRIDAY • Built for your commands"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(87, 121, 146))
+            setPadding(0, dp(8), 0, dp(12))
+        })
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        setContentView(root)
     }
 
     private fun startFridayListening() {
