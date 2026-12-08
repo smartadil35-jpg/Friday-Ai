@@ -90,13 +90,13 @@ object FridayVideoGenerator {
                         var resultUrl: String? = null
                         var state = "queued"
                         var error: String? = null
-                        repeat(54) {
+                        for (attempt in 0 until 54) {
                             Thread.sleep(10000)
                             val stateJson = post("$base/trading/video/status", JSONObject().put("video_id", id), token)
                             state = stateJson.optString("status", "unknown").lowercase()
                             resultUrl = stateJson.optString("url").takeIf { value -> value.startsWith("https://") || value.startsWith("http://") }
                             error = stateJson.optString("error").takeIf { value -> value.isNotBlank() && value != "null" }
-                            if (resultUrl != null || state in listOf("failed", "error", "cancelled")) return@repeat
+                            if (resultUrl != null || state in listOf("failed", "error", "cancelled")) break
                         }
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
