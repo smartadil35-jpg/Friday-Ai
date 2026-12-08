@@ -222,12 +222,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("FRIDAY listening stopped.")
                 stopSelf()
             }
-            else -> say(when (languageIndex) {
-                1 -> "यह command अभी उपलब्ध नहीं है।"
-                2 -> "یہ command ابھی دستیاب نہیں ہے۔"
-                3 -> "Command not recognized yet."
-                else -> "Ye command abhi available nahi hai."
-            })
+            else -> {
+                if (FridayAiSession.isReady()) {
+                    say("Ek second, main check karta hoon.")
+                    FridayAiSession.ask(phrase) { answer ->
+                        android.os.Handler(mainLooper).post { say(answer) }
+                    }
+                } else say(when (languageIndex) {
+                    1 -> "यह command अभी उपलब्ध नहीं है। AI Brain login ke liye FRIDAY app खोलें।"
+                    2 -> "یہ حکم ابھی دستیاب نہیں۔ AI Brain login کے لیے FRIDAY app کھولیں۔"
+                    3 -> "That command is not available locally. Sign in to FRIDAY AI Brain in the app."
+                    else -> "Ye command local list mein nahi hai. AI Brain ke liye FRIDAY app mein login karo."
+                })
+            }
         }
     }
 
