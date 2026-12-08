@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 36, 28, 36) }
         status = TextView(this).apply { text = "FRIDAY VIDEO STUDIO"; textSize = 20f }
         layout.addView(status)
+        layout.addView(HologramView(this), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 270))
         trimStart = EditText(this).apply { hint = "Trim start (seconds), e.g. 0"; setText("0"); inputType = 2 }
         trimEnd = EditText(this).apply { hint = "Trim end (seconds), blank = full video"; inputType = 2 }
         languageSpinner = Spinner(this).apply {
