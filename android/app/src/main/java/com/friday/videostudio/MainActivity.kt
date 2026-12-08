@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trimEnd: EditText
     private lateinit var languageSpinner: Spinner
     private lateinit var muteOriginalAudio: android.widget.Switch
+    private lateinit var outputQuality: Spinner
+    private lateinit var outputAspect: Spinner
     private val languageLabels = listOf("Hinglish", "Hindi", "Urdu", "English")
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
@@ -285,6 +287,22 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.rgb(220, 235, 245))
         }
         studioCard.addView(muteOriginalAudio)
+        outputQuality = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Original resolution", "Export 720p", "Export 480p"))
+        }
+        outputAspect = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Keep original aspect ratio", "Shorts 9:16 (centre crop)", "YouTube 16:9 (centre crop)", "Square 1:1 (centre crop)"))
+        }
+        studioCard.addView(TextView(this).apply {
+            text = "OUTPUT QUALITY"; setTextColor(Color.rgb(170, 192, 210)); textSize = 12f
+        })
+        studioCard.addView(outputQuality)
+        studioCard.addView(TextView(this).apply {
+            text = "OUTPUT FORMAT"; setTextColor(Color.rgb(170, 192, 210)); textSize = 12f
+        })
+        studioCard.addView(outputAspect)
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✨ AI VIDEO GENERATOR (Agnes)") { FridayVideoGenerator.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
@@ -385,6 +403,7 @@ class MainActivity : AppCompatActivity() {
         }.onFailure { status.text = "No compatible video player found: ${it.message}" }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun exportSelectedVideo() {
         val uri = selectedUri
         if (uri == null) { status.text = "Pehle Gallery se video select karo."; return }
@@ -448,9 +467,30 @@ class MainActivity : AppCompatActivity() {
                         .build()
                 )
             }
-            val edited = EditedMediaItem.Builder(mediaBuilder.build())
+            val videoEffects = mutableListOf<androidx.media3.common.Effect>()
+            val aspectValue = when (outputAspect.selectedItemPosition) {
+                1 -> 9f / 16f
+                2 -> 16f / 9f
+                3 -> 1f
+                else -> null
+            }
+            if (aspectValue != null) {
+                videoEffects.add(androidx.media3.effect.Presentation.createForAspectRatio(
+                    aspectValue, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                ))
+            }
+            val targetHeight = when (outputQuality.selectedItemPosition) {
+                1 -> 720
+                2 -> 480
+                else -> 0
+            }
+            if (targetHeight > 0) videoEffects.add(androidx.media3.effect.Presentation.createForHeight(targetHeight))
+            val editedBuilder = EditedMediaItem.Builder(mediaBuilder.build())
                 .setRemoveAudio(muteOriginalAudio.isChecked)
-                .build()
+            if (videoEffects.isNotEmpty()) {
+                editedBuilder.setEffects(androidx.media3.transformer.Effects(emptyList(), videoEffects))
+            }
+            val edited = editedBuilder.build()
             transformer?.start(edited, tempFile.absolutePath)
         } catch (e: Exception) {
             status.text = "Export start failed: ${e.message}"
