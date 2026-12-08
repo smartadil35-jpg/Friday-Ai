@@ -9,7 +9,7 @@ Build a capable, modular personal AI assistant that can coordinate specialist ag
 There is no fixed maximum number of specialist agents. Add a specialist when it has a distinct responsibility, clear inputs/outputs, tests, and a permission boundary. The orchestrator should select only the agents needed for a task; do not start every agent for every request.
 
 ## Core architecture
-1. **User interface** — mobile-first web/PWA now; native Android app later.
+1. **User interface** — web/PWA dashboard plus native Android app for voice, supported device actions and local media workflows.
 2. **Conversation gateway** — speech/text input, language detection, session context.
 3. **Orchestrator** — decomposes tasks, chooses specialists, tracks progress, resolves dependencies.
 4. **Specialist agents** — isolated task roles with typed input/output contracts.
@@ -53,9 +53,11 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 
 ## Android reality
 - A web app cannot power on a fully switched-off phone.
-- Always-on wake-word listening while locked/backgrounded requires a native Android implementation, foreground service, explicit microphone permission, battery-policy handling and device/OEM compatibility testing.
-- Friday cannot bypass Android permissions or perform arbitrary actions.
-- Start with tap-to-talk; add background features only where Android permits them.
+- Native FRIDAY uses an Android microphone foreground service and SpeechRecognizer for a wake phrase. Android 14+ foreground-service start rules, battery optimisation, OEM firmware and user force-stop can interrupt background listening; it is not guaranteed to listen at all times.
+- The stored owner phrase is a salted PBKDF2 check, not a speaker voiceprint. Do not describe it as biometric identity.
+- The opted-in Accessibility Service performs only explicit global navigation and scroll actions. It does not inspect screen content or tap arbitrary third-party UI.
+- Camera permission is requested for flashlight control; microphone permission is requested for voice.
+- Device actions remain within Android's permission model; the assistant does not bypass the lock screen, OS security or app safeguards.
 
 ## Build phases
 ### Phase 1 — Reliable foundation
@@ -83,14 +85,16 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - Logs without secrets or unnecessary personal data.
 - Honest status: planned, implemented, tested, blocked, or failed.
 
-## Current status (2026-12-05)
-- Mobile PWA: implemented with tap-to-talk browser speech APIs, backend URL setting, and trading research/script UI.
-- AI backend: implemented with server-side OpenRouter configuration and free-only model candidate routing; live quota/fallback behavior still depends on provider availability and must be tested in deployment.
-- Specialist roles: eight prompt profiles are implemented; they are not eight independent autonomous services.
-- Orchestration: a bounded deterministic planner and sequential specialist hand-off endpoint `POST /orchestrate` are implemented. Current plans are limited to one or two specialists; the endpoint stops and reports partial failure rather than silently switching to a paid provider.
-- Tests: automated backend tests cover planner selection, hand-off context, and safe stop-on-failure. See GitHub Actions for the latest run.
-- Trading workflow: recent-source lookup and script generation are implemented. Video rendering remains a silent caption-led prototype; automated narration, animation generation, quality review, and YouTube upload are not implemented.
-- Not implemented: authentication/user accounts, persistent task queue/state, independent autonomous agent processes, native Android integration, always-on wake word, and neural voice.
-- Deployment: GitHub Actions success confirms tests/build workflows only; it does not prove the Render service or external model provider is currently healthy.
+## Current status (2026-12-08)
+- Mobile PWA: existing dashboard remains available for agent/workflow and server settings. It is separate from the native Android app.
+- Backend: authenticated chat, bounded specialist orchestration, live research routes and provider adapters are implemented. External provider health/quotas depend on deployment configuration and live service status.
+- Specialist roles: eight prompt profiles exist; they are not eight independent autonomous services.
+- Orchestration: deterministic plans and sequential specialist hand-off are implemented with stop-on-failure; no automatic paid-model fallback.
+- Native Android app v0.7.0: wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll actions.
+- Native device actions: supported app launches, Home/Back/Recents/Notifications/Quick Settings/Lock Screen/Power Menu/scroll, volume, time, battery status, flashlight (camera permission), and dialer launch for a phone number.
+- Native Video Studio: gallery selection, preview, trim start/end, remove original audio, output resolution selection, aspect-ratio crop, MP4 export. AI video can submit to Agnes Flash or CogVideoX Flash, poll provider status, and save completed clips to Movies/FRIDAY.
+- CI: GitHub Actions compiles debug APKs. The latest release build must be checked by commit SHA; compilation does not prove real-device behavior or provider availability.
+- Not implemented: speaker biometric verification, arbitrary third-party UI reading/clicking, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish).
+- User setup still required: enable Accessibility and microphone/camera permissions as needed; configure Render login, LLM provider and either Agnes or CogVideoX provider secret. Never place API keys in this public repository.
 
-Keep the distinction between implemented, tested, and live-deployed features explicit in all status reporting.
+Keep the distinction between implemented, CI-compiled, device-tested, and live-deployed features explicit in all status reporting.
