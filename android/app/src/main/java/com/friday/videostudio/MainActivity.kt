@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.AdapterView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
@@ -37,6 +38,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var languageSpinner: Spinner
     private val languageLabels = listOf("Hinglish", "Hindi", "Urdu", "English")
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
+    private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
+
     private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
         when {
@@ -65,15 +68,22 @@ class MainActivity : AppCompatActivity() {
         trimEnd = EditText(this).apply { hint = "Trim end (seconds), blank = full video"; inputType = 2 }
         languageSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageLabels)
+            setSelection(voicePrefs.getInt("language_index", 0).coerceIn(languageLabels.indices))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    voicePrefs.edit().putInt("language_index", position).apply()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
         }
-        layout.addView(TextView(this).apply { text = "Voice language" })
+        layout.addView(TextView(this).apply { text = "Voice language (Hinglish / Hindi / Urdu / English)" })
         layout.addView(languageSpinner)
         layout.addView(trimStart)
         layout.addView(trimEnd)
         layout.addView(Button(this).apply { text = "Start FRIDAY background listening"; setOnClickListener {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, WakeWordService::class.java))
-                status.text = "Background listener started. Say Friday, then open Instagram or YouTube."
+                status.text = "Background listener started. Say Friday, then your command."
             } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
         } })
         layout.addView(Button(this).apply { text = "Stop FRIDAY listening"; setOnClickListener {
@@ -90,7 +100,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(layout)
     }
 
- 
     private fun openApp(packageName: String) {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch == null) status.text = "App installed nahi hai."
@@ -104,18 +113,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
+        val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            val selectedLocale = languageLocales.getOrElse(languageSpinner.selectedItemPosition) { "hi-IN" }
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLocale)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[languageSpinner.selectedItemPosition] + ": open YouTube, find latest video, or export")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
         }
         speechRequest.launch(intent)
     }
+
     private fun chooseVideo() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "video/*"; addCategory(Intent.CATEGORY_OPENABLE); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            type = "video/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
         picker.launch(intent)
     }
+
     private fun exportSelectedVideo() {
         val uri = selectedUri
         if (uri == null) { status.text = "Pehle Gallery se video select karo."; return }
