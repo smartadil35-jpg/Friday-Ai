@@ -19,9 +19,20 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var ready = false
     private var commandMode = false
     private var restarting = false
+    private var languageTag = "hi-IN"
+
+    private val languageIndex: Int
+        get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
+
+    private fun selectedLocale(): String = when (languageIndex) {
+        2 -> "ur-PK"
+        3 -> "en-IN"
+        else -> "hi-IN"
+    }
 
     override fun onCreate() {
         super.onCreate()
+        languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel("friday_voice", "FRIDAY voice assistant", NotificationManager.IMPORTANCE_LOW)
@@ -31,7 +42,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         ready = status == TextToSpeech.SUCCESS
-        tts?.language = Locale("en", "IN")
+        if (ready) {
+            val result = tts?.setLanguage(Locale.forLanguageTag(languageTag))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.language = Locale("en", "IN")
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -60,7 +76,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) { restart() }
             override fun onResults(results: android.os.Bundle?) {
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.lowercase(Locale.ROOT).orEmpty()
+                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
                 handle(phrase)
                 restart()
             }
@@ -71,35 +88,67 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (restarting || speech == null) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 2)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
         runCatching { speech?.startListening(intent) }.onFailure { restart() }
     }
 
     private fun handle(phrase: String) {
+        if (phrase.isBlank()) return
+        val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         if (!commandMode) {
-            if (phrase.contains("friday") || phrase.contains("फ्राइडे")) {
-                commandMode = true
-                say("Yes boss, I'm here.")
+            val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
+            commandMode = true
+            val inlineCommand = phrase.substringAfter(wakeWord).trim().trim(',', '.', ' ')
+            if (inlineCommand.isNotBlank()) {
+                commandMode = false
+                runCommand(inlineCommand)
+            } else {
+                say(when (languageIndex) {
+                    1 -> "जी, बताइए।"
+                    2 -> "جی باس، بتائیے۔"
+                    3 -> "Yes boss, I'm here."
+                    else -> "Haan boss, bolo."
+                })
             }
             return
         }
         commandMode = false
+        runCommand(phrase)
+    }
+
+    private fun runCommand(phrase: String) {
         when {
-            phrase.contains("instagram") || phrase.contains("reel") || phrase.contains("रील") -> openApp("com.instagram.android", "Opening Instagram.")
-            phrase.contains("youtube") || phrase.contains("यूट्यूब") -> openApp("com.google.android.youtube", "Opening YouTube.")
-            phrase.contains("camera") || phrase.contains("कैमरा") -> openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Opening camera.")
-            phrase.contains("settings") || phrase.contains("सेटिंग") -> openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Opening settings.")
-            else -> say("Command not recognized.")
+            listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
+                openApp("com.instagram.android", "Opening Instagram.")
+            listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
+                openApp("com.google.android.youtube", "Opening YouTube.")
+            listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } ->
+                openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Opening camera.")
+            listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } ->
+                openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Opening settings.")
+            listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
+                say("FRIDAY listening stopped.")
+                stopSelf()
+            }
+            else -> say(when (languageIndex) {
+                1 -> "यह command अभी उपलब्ध नहीं है।"
+                2 -> "یہ command ابھی دستیاب نہیں ہے۔"
+                3 -> "Command not recognized yet."
+                else -> "Ye command abhi available nahi hai."
+            })
         }
     }
 
     private fun openApp(pkg: String, reply: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent == null) say("App not installed.")
-        else { say(reply); runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) } }
+        else {
+            say(reply)
+            runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
+        }
     }
 
     private fun openIntent(intent: Intent, reply: String) {
