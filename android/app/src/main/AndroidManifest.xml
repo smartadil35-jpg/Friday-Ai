@@ -1,8 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
 <application android:allowBackup="false" android:label="FRIDAY" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme">
 <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 <service android:name=".WakeWordService" android:exported="false" android:foregroundServiceType="microphone"/>
-<service android:name=".FridayAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">\n<intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>\n<meta-data android:name="android.accessibilityservice" android:resource="@xml/friday_accessibility_config"/>\n</service>\n</application></manifest>
+<service android:name=".FridayAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+<intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+<meta-data android:name="android.accessibilityservice" android:resource="@xml/friday_accessibility_config"/>
+</service>
+</application></manifest>
