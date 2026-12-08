@@ -2,6 +2,9 @@ package com.friday.videostudio
 
 import android.content.ContentValues
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -66,6 +69,16 @@ class MainActivity : AppCompatActivity() {
         layout.addView(languageSpinner)
         layout.addView(trimStart)
         layout.addView(trimEnd)
+        layout.addView(Button(this).apply { text = "Start FRIDAY background listening"; setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, WakeWordService::class.java))
+                status.text = "Background listener started. Say Friday, then open Instagram or YouTube."
+            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
+        } })
+        layout.addView(Button(this).apply { text = "Stop FRIDAY listening"; setOnClickListener {
+            stopService(Intent(this@MainActivity, WakeWordService::class.java))
+            status.text = "FRIDAY listening stopped."
+        } })
         layout.addView(Button(this).apply { text = "Speak to FRIDAY"; setOnClickListener { listen() } })
         layout.addView(Button(this).apply { text = "Open YouTube"; setOnClickListener { openApp("com.google.android.youtube") } })
         layout.addView(Button(this).apply { text = "Open Camera"; setOnClickListener { openCamera() } })
