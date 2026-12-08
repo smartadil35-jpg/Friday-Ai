@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trimStart: EditText
     private lateinit var trimEnd: EditText
     private lateinit var languageSpinner: Spinner
+    private lateinit var muteOriginalAudio: android.widget.Switch
     private val languageLabels = listOf("Hinglish", "Hindi", "Urdu", "English")
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
@@ -62,7 +63,14 @@ class MainActivity : AppCompatActivity() {
         val uri = result.data?.data ?: return@registerForActivityResult
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         selectedUri = uri
-        status.text = "Video selected. Ab Export video dabao."
+        val durationText = runCatching {
+            val retriever = android.media.MediaMetadataRetriever()
+            retriever.setDataSource(this, uri)
+            val millis = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            retriever.release()
+            if (millis > 0) " • ${millis / 1000}s" else ""
+        }.getOrDefault("")
+        status.text = "Video selected$durationText. Preview ya export kar sakte ho."
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -271,6 +279,13 @@ class MainActivity : AppCompatActivity() {
         }
         studioCard.addView(trimStart)
         studioCard.addView(trimEnd)
+        muteOriginalAudio = android.widget.Switch(this).apply {
+            text = "Mute original video audio"
+            isChecked = false
+            setTextColor(Color.rgb(220, 235, 245))
+        }
+        studioCard.addView(muteOriginalAudio)
+        studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✨ AI VIDEO GENERATOR (Agnes)") { FridayVideoGenerator.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
         content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
@@ -355,6 +370,21 @@ class MainActivity : AppCompatActivity() {
         picker.launch(intent)
     }
 
+    private fun previewSelectedVideo() {
+        val uri = selectedUri
+        if (uri == null) {
+            status.text = "Pehle Gallery se video select karo."
+            return
+        }
+        runCatching {
+            val preview = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "video/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(preview)
+        }.onFailure { status.text = "No compatible video player found: ${it.message}" }
+    }
+
     private fun exportSelectedVideo() {
         val uri = selectedUri
         if (uri == null) { status.text = "Pehle Gallery se video select karo."; return }
@@ -418,7 +448,10 @@ class MainActivity : AppCompatActivity() {
                         .build()
                 )
             }
-            transformer?.start(EditedMediaItem.Builder(mediaBuilder.build()).build(), tempFile.absolutePath)
+            val edited = EditedMediaItem.Builder(mediaBuilder.build())
+                .setRemoveAudio(muteOriginalAudio.isChecked)
+                .build()
+            transformer?.start(edited, tempFile.absolutePath)
         } catch (e: Exception) {
             status.text = "Export start failed: ${e.message}"
             tempFile.delete()
