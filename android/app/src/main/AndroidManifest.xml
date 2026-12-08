@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:allowBackup="false" android:label="FRIDAY" android:theme="@style/AppTheme">
+    <application android:allowBackup="false" android:label="FRIDAY" android:icon="@drawable/friday_icon" android:roundIcon="@drawable/friday_icon" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
