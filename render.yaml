@@ -25,3 +25,7 @@ services:
         sync: false
       - key: FRIDAY_AUTH_SECRET
         sync: false
+      - key: AGNES_API_KEY
+        sync: false
+      - key: AGNES_BASE_URL
+        value: https://apihub.agnes-ai.com/v1
