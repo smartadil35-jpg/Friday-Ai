@@ -15,6 +15,16 @@ import java.util.Locale
 import android.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import android.Manifest
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.content.IntentFilter
+import android.net.Uri
+import java.text.SimpleDateFormat
+import java.util.Date
+import androidx.core.content.ContextCompat
 
 class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var speech: SpeechRecognizer? = null
@@ -155,6 +165,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun runCommand(phrase: String) {
         when {
+            listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
+                openApp("com.whatsapp", "Opening WhatsApp.")
+            listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
+                openApp("com.google.android.chrome", "Opening Chrome.")
+            listOf("maps", "map", "नक्शा", "گوگل میپس").any { phrase.contains(it) } ->
+                openApp("com.google.android.apps.maps", "Opening Maps.")
+            listOf("gmail", "जीमेल", "جی میل").any { phrase.contains(it) } ->
+                openApp("com.google.android.gm", "Opening Gmail.")
+            listOf("telegram", "टेलीग्राम", "ٹیلیگرام").any { phrase.contains(it) } ->
+                openApp("org.telegram.messenger", "Opening Telegram.")
+            listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
+                openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
@@ -173,6 +195,29 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 deviceAction(AccessibilityServiceAction.NOTIFICATIONS, "Opening notifications.")
             listOf("quick settings", "क्विक सेटिंग", "فوری ترتیبات").any { phrase.contains(it) } ->
                 deviceAction(AccessibilityServiceAction.QUICK_SETTINGS, "Opening quick settings.")
+            Regex("""(?:call|dial|phone|कॉल|फोन)\\s+([+0-9][0-9 -]{5,})""").find(phrase) != null -> {
+                val number = Regex("""(?:call|dial|phone|कॉल|फोन)\\s+([+0-9][0-9 -]{5,})""")
+                    .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
+                openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Dialer opened. Review the number and tap call yourself.")
+            }
+            listOf("flashlight on", "torch on", "टॉर्च चालू", "لائٹ آن").any { phrase.contains(it) } ->
+                setFlashlight(true)
+            listOf("flashlight off", "torch off", "टॉर्च बंद", "لائٹ بند").any { phrase.contains(it) } ->
+                setFlashlight(false)
+            listOf("volume up", "आवाज बढ़ाओ", "آواز بڑھاؤ").any { phrase.contains(it) } -> adjustVolume(AudioManager.ADJUST_RAISE)
+            listOf("volume down", "आवाज कम", "آواز کم").any { phrase.contains(it) } -> adjustVolume(AudioManager.ADJUST_LOWER)
+            listOf("mute volume", "mute sound", "म्यूट", "آواز بند").any { phrase.contains(it) } -> adjustVolume(AudioManager.ADJUST_MUTE)
+            listOf("what time", "time now", "समय क्या", "وقت کیا").any { phrase.contains(it) } ->
+                say("Abhi " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()) + " baj rahe hain.")
+            listOf("battery", "battery status", "बैटरी", "بیٹری").any { phrase.contains(it) } -> sayBattery()
+            listOf("lock screen", "lock phone", "फोन लॉक", "موبائل لاک").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.LOCK, "Phone lock requested.")
+            listOf("scroll down", "नीचे स्क्रॉल", "نیچے اسکرول").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.SCROLL_DOWN, "Scrolling down.")
+            listOf("scroll up", "ऊपर स्क्रॉल", "اوپر اسکرول").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.SCROLL_UP, "Scrolling up.")
+            listOf("power menu", "power options", "पावर मेन्यू").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.POWER, "Opening power menu.")
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
                 say("FRIDAY listening stopped.")
                 stopSelf()
@@ -186,7 +231,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
+    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, LOCK, SCROLL_DOWN, SCROLL_UP, POWER }
 
     private fun deviceAction(action: AccessibilityServiceAction, reply: String) {
         val service = FridayAccessibilityService.instance
@@ -203,8 +248,41 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             AccessibilityServiceAction.RECENTS -> service.showRecents()
             AccessibilityServiceAction.NOTIFICATIONS -> service.showNotifications()
             AccessibilityServiceAction.QUICK_SETTINGS -> service.showQuickSettings()
+            AccessibilityServiceAction.LOCK -> service.lockScreen()
+            AccessibilityServiceAction.SCROLL_DOWN -> service.scrollDown()
+            AccessibilityServiceAction.SCROLL_UP -> service.scrollUp()
+            AccessibilityServiceAction.POWER -> service.showPowerDialog()
         }
         say(if (success) reply else "Android ne ye action allow nahi kiya.")
+    }
+
+    private fun adjustVolume(direction: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        say("Volume updated.")
+    }
+
+    private fun sayBattery() {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+        say(if (percent >= 0) "Battery $percent percent." else "Battery status unavailable.")
+    }
+
+    private fun setFlashlight(enabled: Boolean) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            say("Flashlight permission nahi hai. FRIDAY app kholo aur camera permission allow karo.")
+            return
+        }
+        runCatching {
+            val camera = getSystemService(CAMERA_SERVICE) as CameraManager
+            val id = camera.cameraIdList.firstOrNull { cameraId ->
+                camera.getCameraCharacteristics(cameraId).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: throw IllegalStateException("Flashlight not available")
+            camera.setTorchMode(id, enabled)
+            say(if (enabled) "Flashlight on." else "Flashlight off.")
+        }.onFailure { say("Flashlight control failed.") }
     }
 
     private fun openApp(pkg: String, reply: String) {
