@@ -67,18 +67,20 @@ object FridayBrain {
                                 textSize = 16f
                                 setPadding(32, 20, 32, 20)
                             }
-                            val speech = TextToSpeech(context) { state ->
+                            var speaker: TextToSpeech? = null
+                            speaker = TextToSpeech(context) { state ->
                                 if (state == TextToSpeech.SUCCESS) {
-                                    speechLanguage(speechRef = null)
+                                    speaker?.language = Locale("en", "IN")
                                 }
                             }
-                            AlertDialog.Builder(context).setTitle("FRIDAY • $model")
+                            val replyDialog = AlertDialog.Builder(context).setTitle("FRIDAY • $model")
                                 .setView(ScrollView(context).apply { addView(replyView) })
                                 .setNegativeButton("Close", null)
                                 .setPositiveButton("Speak") { _, _ ->
-                                    speech.setLanguage(Locale("en", "IN"))
-                                    speech.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "friday_answer")
-                                }.show()
+                                    speaker?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "friday_answer")
+                                }.create()
+                            replyDialog.setOnDismissListener { speaker?.stop(); speaker?.shutdown() }
+                            replyDialog.show()
                         }
                     } catch (e: Exception) {
                         (context as? android.app.Activity)?.runOnUiThread {
@@ -95,8 +97,6 @@ object FridayBrain {
     }
 
     private fun postModelLabel(answer: String): String = "AI reply"
-
-    private fun speechLanguage(speechRef: TextToSpeech?) { /* Initialized only when Speak is pressed. */ }
 
     private fun post(endpoint: String, body: JSONObject, token: String?): JSONObject {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
