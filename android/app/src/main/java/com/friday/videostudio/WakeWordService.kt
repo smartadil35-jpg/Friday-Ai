@@ -176,6 +176,27 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
+
+    private fun deviceAction(action: AccessibilityServiceAction, reply: String) {
+        val service = FridayAccessibilityService.instance
+        if (service == null) {
+            say("Please enable FRIDAY accessibility service in Android settings first.")
+            val intent = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            return
+        }
+        val success = when (action) {
+            AccessibilityServiceAction.HOME -> service.goHome()
+            AccessibilityServiceAction.BACK -> service.goBack()
+            AccessibilityServiceAction.RECENTS -> service.showRecents()
+            AccessibilityServiceAction.NOTIFICATIONS -> service.showNotifications()
+            AccessibilityServiceAction.QUICK_SETTINGS -> service.showQuickSettings()
+        }
+        say(if (success) reply else "Android ne ye action allow nahi kiya.")
+    }
+
     private fun openApp(pkg: String, reply: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent == null) say("App not installed.")
