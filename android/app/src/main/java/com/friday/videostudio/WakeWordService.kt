@@ -33,6 +33,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var commandMode = false
     private var authenticationMode = false
     private var restarting = false
+    private var listening = false
     private var languageTag = "hi-IN"
 
     private val languageIndex: Int
@@ -88,8 +89,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
-            override fun onError(error: Int) { restart() }
+            override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
+                listening = false
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
                 handle(phrase)
@@ -99,14 +101,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun listen() {
-        if (restarting || speech == null) return
+        if (restarting || listening || speech == null) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
-        runCatching { speech?.startListening(intent) }.onFailure { restart() }
+        listening = true
+        runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
     private fun handle(phrase: String) {
@@ -361,6 +364,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        listening = false
         speech?.destroy()
         speech = null
         tts?.shutdown()
