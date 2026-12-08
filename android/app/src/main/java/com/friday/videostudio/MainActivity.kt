@@ -17,6 +17,11 @@ import android.widget.LinearLayout
 import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
+import android.util.Base64
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import android.widget.AdapterView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -80,12 +85,8 @@ class MainActivity : AppCompatActivity() {
         layout.addView(languageSpinner)
         layout.addView(trimStart)
         layout.addView(trimEnd)
-        layout.addView(Button(this).apply { text = "Start FRIDAY background listening"; setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, WakeWordService::class.java))
-                status.text = "Background listener started. Say Friday, then your command."
-            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
-        } })
+        layout.addView(Button(this).apply { text = "Set / Change owner passphrase"; setOnClickListener { showOwnerPassphraseDialog() } })
+        layout.addView(Button(this).apply { text = "Start FRIDAY background listening"; setOnClickListener { startFridayListening() } })
         layout.addView(Button(this).apply { text = "Stop FRIDAY listening"; setOnClickListener {
             stopService(Intent(this@MainActivity, WakeWordService::class.java))
             status.text = "FRIDAY listening stopped."
@@ -98,6 +99,43 @@ class MainActivity : AppCompatActivity() {
         layout.addView(Button(this).apply { text = "Choose video"; setOnClickListener { chooseVideo() } })
         layout.addView(Button(this).apply { text = "Export selected video to Gallery"; setOnClickListener { exportSelectedVideo() } })
         setContentView(layout)
+    }
+
+    private fun startFridayListening() {
+        if (voicePrefs.getString("owner_hash", null).isNullOrBlank()) {
+            Toast.makeText(this, "Pehle owner passphrase set karo.", Toast.LENGTH_LONG).show()
+            showOwnerPassphraseDialog()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+            status.text = "Protection active: Friday, private passphrase, then command."
+        } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
+    }
+
+    private fun showOwnerPassphraseDialog() {
+        val field = EditText(this).apply { hint = "Private phrase (minimum 8 characters)"; inputType = 0x00000081 }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY owner passphrase")
+            .setMessage("Secret phrase set karo. Ye phrase-lock hai, asli voice biometric nahi; koi phrase sun kar copy kar sakta hai.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val secret = field.text.toString().trim()
+                if (secret.length < 8) {
+                    Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
+                } else {
+                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+                    val spec = PBEKeySpec(secret.toCharArray(), salt, 120000, 256)
+                    val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+                    voicePrefs.edit()
+                        .putString("owner_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                        .putString("owner_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
+                        .apply()
+                    spec.clearPassword()
+                    Toast.makeText(this, "Passphrase saved locally.", Toast.LENGTH_LONG).show()
+                }
+            }.show()
     }
 
     private fun openApp(packageName: String) {
