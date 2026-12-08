@@ -1,14 +1,17 @@
 package com.friday.videostudio
 
 import android.accessibilityservice.AccessibilityService
-import android.view.accessibility.AccessibilityEvent
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.os.Build
+import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Optional, user-enabled voice navigation helper.
- * It does not inspect screen text, capture the display, or click arbitrary controls.
+ * Optional, owner-enabled FRIDAY navigation helper.
+ * It reads the active accessibility tree only in response to explicit local voice actions.
+ * No screen text is stored or sent to the FRIDAY server by this service.
  */
 class FridayAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -42,6 +45,77 @@ class FridayAccessibilityService : AccessibilityService() {
         val path = Path().apply { moveTo(x, startY); lineTo(x, endY) }
         val stroke = GestureDescription.StrokeDescription(path, 0, 450)
         return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+    }
+
+    fun clickVisibleLabel(label: String): Boolean {
+        val targetText = label.trim()
+        if (targetText.isBlank()) return false
+        val sensitiveActions = listOf(
+            "send", "pay", "purchase", "buy", "delete", "remove", "transfer",
+            "publish", "upload", "submit", "confirm", "approve", "allow", "subscribe",
+            "place order", "book now", "call now"
+        )
+        if (sensitiveActions.any { targetText.contains(it, ignoreCase = true) }) return false
+        val root = rootInActiveWindow ?: return false
+        val target = findNodeByText(root, targetText) ?: return false
+        var node: AccessibilityNodeInfo? = target
+        repeat(5) {
+            if (node == null) return false
+            val current = node!!
+            if (current.isClickable && current.isEnabled) return current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            node = current.parent
+        }
+        return false
+    }
+
+    fun setTextInFocusedField(value: String): Boolean {
+        if (value.isBlank() || value.length > 240) return false
+        val root = rootInActiveWindow ?: return false
+        var field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (field == null) field = findFirstEditable(root)
+        if (field == null || field.isPassword || !field.isEnabled) return false
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        }
+        return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun readVisibleText(): String {
+        val root = rootInActiveWindow ?: return "No readable app screen is active."
+        val parts = linkedSetOf<String>()
+        collectVisibleText(root, parts)
+        val result = parts.joinToString(". ")
+        return if (result.isBlank()) "No visible text found." else result.take(900)
+    }
+
+    private fun findNodeByText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        if (text.contains(target, ignoreCase = true) || description.contains(target, ignoreCase = true)) return node
+        for (index in 0 until node.childCount) {
+            val found = findNodeByText(node.getChild(index), target)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findFirstEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isEditable && node.isEnabled && !node.isPassword) return node
+        for (index in 0 until node.childCount) {
+            val found = findFirstEditable(node.getChild(index))
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun collectVisibleText(node: AccessibilityNodeInfo?, parts: MutableSet<String>) {
+        if (node == null || node.isPassword) return
+        node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        for (index in 0 until node.childCount) collectVisibleText(node.getChild(index), parts)
     }
 
     companion object {
