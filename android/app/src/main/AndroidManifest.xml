@@ -1,8 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.CAMERA"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+<queries>
+<package android:name="com.google.android.youtube"/>
+<package android:name="com.google.android.apps.maps"/>
+<package android:name="com.google.android.chrome"/>
+<package android:name="com.whatsapp"/>
+<package android:name="com.instagram.android"/>
+<package android:name="org.telegram.messenger"/>
+<package android:name="com.google.android.gm"/>
+<package android:name="com.android.vending"/>
+</queries>
 <application android:allowBackup="false" android:label="FRIDAY" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme">
 <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 <service android:name=".WakeWordService" android:exported="false" android:foregroundServiceType="microphone"/>
