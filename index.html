@@ -41,7 +41,7 @@ label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight
 <div class="grid2 insight-grid"><section class="panel insight-card"><div class="panelhead"><strong>✦ TODAY'S INSIGHT</strong></div><p>You're most productive in your focus hours. Try scheduling your most important tasks during this time.</p><div class="insight-wave">⌁⌁⌁⌁⌁</div></section><section class="panel focus-mode"><div class="panelhead"><strong>◉ FOCUS MODE</strong></div><p>Block distractions and get things done.</p><button class="wide" id="focusToggle">▶ Start Focus</button><small id="focusStatus">Ready for a focused session</small></section></div>
 <section class="panel quick-panel"><div class="panelhead"><strong>FRIDAY QUICK ACCESS</strong><span class="eyebrow">YOUR AI TOOLS</span></div><div class="quick-links"><button data-target="tradingPanel">📈 Research</button><button data-target="videoPanel">🎬 Video Studio</button><button data-target="agentsPanel">🤖 Agents</button><button data-target="settingsPanel">⚙ Settings</button></div></section>
 <section class="panel" id="tradingPanel"><div class="panelhead"><strong>📈 TRADING RESEARCH</strong><span class="eyebrow">RESEARCH → SCRIPT</span></div><label for="researchMarket">MARKET</label><select id="researchMarket"><option value="gold">Gold · India 22K/24K + global XAU</option><option value="nasdaq">NASDAQ · index + US stocks</option></select><label for="researchTopic">TOPIC OR STOCK</label><input id="researchTopic" maxlength="240" placeholder="Gold price, NVIDIA, Apple, Tesla"><button class="secondary wide" id="researchBtn" type="button">🔎 Find trusted news sources</button><button class="wide" id="scriptBtn" type="button">✍️ Create Hindi Shorts script</button><button class="wide" id="autoCreateBtn" type="button">⚡ Auto-create researched Shorts package</button><div class="researchresults" id="researchResults" aria-live="polite">Search recent, dated market news from trusted sources.</div></section>
-<section class="panel" id="videoPanel"><div class="panelhead"><strong>🎬 AI VIDEO STUDIO</strong><span class="eyebrow">CREATE CLIPS</span></div><div class="muted">Create video clips using a connected provider.</div><label for="agnesPrompt">AGNES VIDEO PROMPT</label><textarea id="agnesPrompt" maxlength="3000" rows="3" placeholder="A cinematic close-up of gold bars in a modern trading studio, glowing market chart, smooth camera movement, natural lighting."></textarea><label for="agnesSeconds">CLIP LENGTH</label><select id="agnesSeconds"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="12">12 seconds</option></select><button id="agnesGenerate" type="button" class="wide">✨ Generate video · Agnes Flash</button><div class="researchresults" id="agnesResults" aria-live="polite">Provider connection checked after login.</div><div class="section-divider"></div><label for="cogPrompt">COGVIDEOX PROMPT</label><textarea id="cogPrompt" maxlength="512" rows="3" placeholder="A professional gold trader studying a glowing chart in a cinematic studio."></textarea><label for="cogRatio">VIDEO FORMAT</label><select id="cogRatio"><option value="9:16">9:16 · Shorts/Reels</option><option value="16:9">16:9 · YouTube</option><option value="1:1">1:1 · Square</option></select><button id="cogGenerate" type="button" class="wide">✨ Generate video · CogVideoX</button><div class="researchresults" id="cogResults" aria-live="polite">Zhipu API key required. Provider availability must be verified.</div><a id="renderWorkflow" href="https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/render-trading-short.yml" target="_blank" rel="noopener noreferrer" class="workflow-link">Open video renderer workflow</a></section>
+<section class="panel" id="videoPanel"><div class="panelhead"><strong>🎬 FRIDAY VIDEO STUDIO</strong><span class="eyebrow">AGNES · AI CLIPS</span></div><p class="muted">Ek prompt se Shorts (9:16), YouTube landscape (16:9), ya dono ke clips banao. Agnes Flash abhi har request mein 4–12 second ka raw clip banata hai; full video ke liye scenes, voiceover, captions aur editing ka next stage zaroori hai.</p><label for="agnesPrompt">VIDEO IDEA / SCENE</label><textarea id="agnesPrompt" maxlength="3000" rows="4" placeholder="Example: A cinematic gold market studio, glowing gold bars, animated price chart, smooth camera movement, realistic lighting."></textarea><label for="agnesSeconds">EACH CLIP LENGTH</label><select id="agnesSeconds"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="12" selected>12 seconds (maximum)</option></select><label for="agnesFormat">OUTPUT FORMAT</label><select id="agnesFormat"><option value="both" selected>Both · Shorts + YouTube landscape</option><option value="9:16">Shorts / Reels · 9:16</option><option value="16:9">YouTube landscape · 16:9</option></select><button id="agnesGenerate" type="button" class="wide">✨ Generate AI video clip(s)</button><div class="researchresults" id="agnesResults" aria-live="polite">Login ke baad Agnes API key aur connection check hoga.</div><a id="renderWorkflow" href="https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/render-trading-short.yml" target="_blank" rel="noopener noreferrer" class="workflow-link">Open caption + Hindi voice renderer workflow</a></section>
 <section class="panel" id="agentsPanel"><div class="panelhead"><strong>🤖 MULTI-AGENT WORKSPACE</strong><span class="eyebrow">PLAN · EXECUTE</span></div><label for="agentTask">WHAT SHOULD FRIDAY DO?</label><textarea id="agentTask" maxlength="12000" rows="3" placeholder="Research latest market news and create a YouTube Shorts package…"></textarea><button id="agentRun" type="button" class="wide">Run multi-agent task</button><div class="researchresults" id="agentResults" aria-live="polite">Research → script → specialist agents.</div></section>
 <section class="panel settings-card" id="settingsPanel"><div class="panelhead"><strong>⚙ FRIDAY SETTINGS</strong></div><label for="voiceSelect">FRIDAY VOICE</label><select id="voiceSelect"><option value="">Best available female Hindi voice</option></select><label for="backendUrl">SERVER URL</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary wide" id="saveBackend">Save server</button><small id="backendStatus" class="muted">Local demo mode · Add your deployed backend URL.</small><label for="loginUsername">USERNAME</label><input id="loginUsername" autocomplete="username" maxlength="120" placeholder="Your login username"><label for="loginPassword">PASSWORD</label><input id="loginPassword" type="password" autocomplete="current-password" maxlength="256" placeholder="Your private password"><button id="loginBtn" type="button" class="wide">Login securely</button><button id="logoutBtn" class="secondary wide" type="button">Logout</button><button id="logoutButton" class="secondary wide" type="button">Log out</button><small id="loginStatus" class="muted">Login required for AI and research features.</small></section>
 <footer class="hint">FRIDAY AI · THINK · PLAN · CREATE</footer></main>
@@ -124,55 +124,71 @@ document.querySelector('#researchBtn').addEventListener('click',async()=>{
 });
 const agnesGenerate=document.querySelector('#agnesGenerate');
 const agnesResults=document.querySelector('#agnesResults');
+const waitForAgnes=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function generateAgnesClip(base,prompt,seconds,aspectRatio,label){
+ let response=await secureFetch(base+'/trading/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,seconds,aspect_ratio:aspectRatio})});
+ let data=await response.json();
+ if(!response.ok){
+  const message=String(data.detail||'Agnes video request failed');
+  const match=message.match(/wait about (\d+) seconds/i);
+  if(response.status===429&&match){
+   let left=Math.max(5,Number(match[1])+3);
+   while(left>0){agnesResults.textContent=label+': Agnes cooldown · '+left+' sec remaining…';await waitForAgnes(1000);left--;}
+   response=await secureFetch(base+'/trading/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,seconds,aspect_ratio:aspectRatio})});
+   data=await response.json();
+  }else if(response.status===503&&/queue is full|temporarily unavailable|video_queue_full/i.test(message)){
+   throw Error('Agnes free queue abhi full hai. Thodi der baad isi format ko retry karna; koi paid model use nahi hua.');
+  }else throw Error(message);
+ }
+ if(!response.ok)throw Error(data.detail||'Agnes video submission failed');
+ const videoId=data.video_id;
+ if(!videoId)throw Error('Agnes ne video ID return nahi ki.');
+ for(let attempt=0;attempt<54;attempt++){
+  await waitForAgnes(10000);
+  const poll=await secureFetch(base+'/trading/video/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video_id:videoId})});
+  const state=await poll.json();
+  if(!poll.ok)throw Error(state.detail||'Agnes status check failed');
+  const status=String(state.status||'').toLowerCase();
+  if(['completed','succeeded','success','done'].includes(status)&&state.url)return {label,videoId,url:state.url,seconds,aspectRatio};
+  if(['failed','error','cancelled'].includes(status))throw Error(state.error||'Agnes generation failed for '+label);
+  agnesResults.textContent=label+' clip processing · '+(state.status||'waiting')+'…';
+ }
+ return {label,videoId,seconds,aspectRatio,pending:true};
+}
 agnesGenerate.addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
  if(!base){agnesResults.textContent='Pehle FRIDAY AI server URL save karo.';return}
  if(!sessionStorage.getItem(authTokenKey)){showLogin();agnesResults.textContent='Pehle FRIDAY mein login karo.';return}
  const prompt=document.querySelector('#agnesPrompt').value.trim();
  const seconds=Number(document.querySelector('#agnesSeconds').value);
- if(prompt.length<20){agnesResults.textContent='Prompt kam se kam 20 characters ka hona chahiye.';return}
+ const format=document.querySelector('#agnesFormat').value;
+ if(prompt.length<20){agnesResults.textContent='Video idea kam se kam 20 characters ka hona chahiye.';return}
  agnesGenerate.disabled=true;agnesGenerate.textContent='Checking Agnes…';
  try{
   const check=await secureFetch(base+'/trading/video/provider');
   const provider=await check.json();
   if(!check.ok)throw Error(provider.detail||'Agnes provider check failed');
-  if(!provider.configured)throw Error('Agnes API key Render par configure nahi mili. Render Environment mein AGNES_API_KEY check karo.');
-  let created,job;
-  const retryWaits=[65000,130000];
-  for(let attempt=0;attempt<=retryWaits.length;attempt++){
-   agnesResults.textContent='Agnes free Flash request submit ho rahi hai… ('+(attempt+1)+'/'+(retryWaits.length+1)+')';
-   created=await secureFetch(base+'/trading/video/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,seconds,aspect_ratio:'9:16'})});
-   job=await created.json();
-   if(created.ok)break;
-   const message=String(job.detail||'Video request failed');
-   const queueFull=created.status===503&&/queue is full|temporarily unavailable|video_queue_full/i.test(message);
-   if(!queueFull||attempt===retryWaits.length)throw Error(message);
-   const waitMs=retryWaits[attempt];
-   const waitSeconds=Math.ceil(waitMs/1000);
-   for(let left=waitSeconds;left>0;left--){
-    agnesResults.textContent='Agnes free queue busy hai. Automatic retry '+(attempt+1)+'/'+retryWaits.length+' · '+left+' sec wait. Button dabane ki zarurat nahi.';
-    await new Promise(resolve=>setTimeout(resolve,1000));
-   }
+  if(!provider.configured)throw Error('AGNES_API_KEY Render par configure nahi mili. Render Environment mein key add karo; key chat ya GitHub mein paste mat karna.');
+  const formats=format==='both'?['9:16','16:9']:[format];
+  const results=[];
+  for(let i=0;i<formats.length;i++){
+   const ratio=formats[i],label=ratio==='9:16'?'Shorts 9:16':'YouTube landscape 16:9';
+   agnesResults.textContent=(i+1)+'/'+formats.length+' · '+label+' clip submit ho raha hai…';
+   const result=await generateAgnesClip(base,prompt,seconds,ratio,label);
+   results.push(result);
   }
-  agnesResults.textContent='Video queued · ID: '+job.video_id+'. Generation status check ho raha hai…';
-  let finished=false;
-  for(let attempt=0;attempt<45;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,8000));
-   const poll=await secureFetch(base+'/trading/video/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({video_id:job.video_id})});
-   const state=await poll.json();
-   if(!poll.ok)throw Error(state.detail||'Status check failed');
-   if(['completed','succeeded','success','done'].includes(String(state.status||'').toLowerCase())&&state.url){
-    agnesResults.replaceChildren();
-    const done=document.createElement('p');done.textContent='✅ Video ready · '+job.seconds_requested+' seconds · 720P · 9:16';
-    const link=document.createElement('a');link.href=state.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open / download generated video';
-    agnesResults.append(done,link);finished=true;break;
-   }
-   if(['failed','error','cancelled'].includes(String(state.status||'').toLowerCase()))throw Error(state.error||'Agnes video generation failed.');
-   agnesResults.textContent='Video generation: '+(state.status||'processing')+' · checking again…';
+  agnesResults.replaceChildren();
+  const intro=document.createElement('p');
+  intro.textContent='AI scene clip result(s). Ye raw clips hain, complete edited long-form videos nahi.';
+  agnesResults.append(intro);
+  for(const item of results){
+   const row=document.createElement('p');
+   row.textContent=item.label+' · '+item.seconds+' sec · '+(item.pending?'Still processing · Job ID: '+item.videoId:'720P ready');
+   agnesResults.append(row);
+   if(item.url){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open / download '+item.label;link.style.display='block';agnesResults.append(link);}
   }
-  if(!finished)agnesResults.textContent='Video abhi processing mein hai. Job ID: '+job.video_id+'. Dobara Generate mat dabana; baad mein status check karenge.';
- }catch(e){agnesResults.textContent='Agnes error: '+(e.message||'Please try again.')}
- finally{agnesGenerate.disabled=false;agnesGenerate.textContent='✨ Generate 9:16 video · Agnes Flash'}
+ }catch(e){const error=document.createElement('p');error.textContent='Video generation: '+(e.message||'Please try again.');agnesResults.append(error);}
+ finally{agnesGenerate.disabled=false;agnesGenerate.textContent='✨ Generate AI video clip(s)';}
 });
 const cogGenerate=document.querySelector('#cogGenerate'),cogResults=document.querySelector('#cogResults');
 cogGenerate.addEventListener('click',async()=>{
