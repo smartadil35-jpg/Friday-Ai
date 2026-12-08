@@ -18,6 +18,7 @@ object FridayBrain {
 
     fun show(context: Context) {
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
+        val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(34, 8, 34, 8)
@@ -26,9 +27,11 @@ object FridayBrain {
             EditText(context).apply { this.hint = hint; inputType = type; textSize = 14f }
         val server = input("FRIDAY backend URL (https://...)",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI).apply {
-            setText(prefs.getString("server_url", ""))
+            setText(prefs.getString("server_url", videoPrefs.getString("server_url", "")))
         }
-        val username = input("FRIDAY login username").apply { setText(prefs.getString("username", "")) }
+        val username = input("FRIDAY login username").apply {
+            setText(prefs.getString("username", videoPrefs.getString("username", "")))
+        }
         val password = input("FRIDAY login password",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val prompt = input("Ask FRIDAY anything…").apply { minLines = 3; maxLines = 6; gravity = Gravity.TOP }
@@ -48,6 +51,7 @@ object FridayBrain {
                     return@setOnClickListener
                 }
                 prefs.edit().putString("server_url", base).putString("username", user).apply()
+                videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY is thinking…")
                     .setMessage("Secure login aur AI response request ho rahi hai.").setCancelable(false).create()
@@ -58,9 +62,9 @@ object FridayBrain {
                             JSONObject().put("username", user).put("password", pass), null)
                             .getString("access_token")
                         FridayAiSession.setSession(base, token)
-                        val answer = post("$base/chat", JSONObject().put("message", question), token)
-                            .optString("reply", "FRIDAY ne empty response diya.")
-                        val model = postModelLabel(answer)
+                        val chat = post("$base/chat", JSONObject().put("message", question), token)
+                        val answer = chat.optString("reply", "FRIDAY ne empty response diya.")
+                        val model = chat.optString("model", "AI reply")
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             val replyView = TextView(context).apply {
@@ -69,10 +73,16 @@ object FridayBrain {
                                 setPadding(32, 20, 32, 20)
                             }
                             var speaker: TextToSpeech? = null
+                            val languageIndex = context.getSharedPreferences("friday_voice", Context.MODE_PRIVATE)
+                                .getInt("language_index", 0)
+                            val ttsTag = when (languageIndex) {
+                                1 -> "hi-IN"
+                                2 -> "ur-PK"
+                                3 -> "en-IN"
+                                else -> "hi-IN"
+                            }
                             speaker = TextToSpeech(context) { state ->
-                                if (state == TextToSpeech.SUCCESS) {
-                                    speaker?.language = Locale("en", "IN")
-                                }
+                                if (state == TextToSpeech.SUCCESS) speaker?.language = Locale.forLanguageTag(ttsTag)
                             }
                             val replyDialog = AlertDialog.Builder(context).setTitle("FRIDAY • $model")
                                 .setView(ScrollView(context).apply { addView(replyView) })
@@ -96,8 +106,6 @@ object FridayBrain {
         }
         dialog.show()
     }
-
-    private fun postModelLabel(answer: String): String = "AI reply"
 
     private fun post(endpoint: String, body: JSONObject, token: String?): JSONObject {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
