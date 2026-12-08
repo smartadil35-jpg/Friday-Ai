@@ -21,9 +21,11 @@ class FridayAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun goBack() { performGlobalAction(GLOBAL_ACTION_BACK) }
-    fun goHome() { performGlobalAction(GLOBAL_ACTION_HOME) }
-    fun showRecents() { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+    fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun showRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+    fun showNotifications(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+    fun showQuickSettings(): Boolean = performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
 
     companion object {
         @Volatile var instance: FridayAccessibilityService? = null
