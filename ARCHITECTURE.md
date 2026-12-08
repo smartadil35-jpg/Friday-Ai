@@ -55,7 +55,7 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - A web app cannot power on a fully switched-off phone.
 - Native FRIDAY uses an Android microphone foreground service and SpeechRecognizer for a wake phrase. Android 14+ foreground-service start rules, battery optimisation, OEM firmware and user force-stop can interrupt background listening; it is not guaranteed to listen at all times.
 - The stored owner phrase is a salted PBKDF2 check, not a speaker voiceprint. Do not describe it as biometric identity.
-- The opted-in Accessibility Service performs only explicit global navigation and scroll actions. It does not inspect screen content or tap arbitrary third-party UI.
+- The opted-in Accessibility Service performs only explicit navigation, scroll and user-requested visible-label interactions. The service inspects the active accessibility tree only on explicit read/tap/type commands; it does not continuously collect screen content. Sensitive controls are blocked from auto-tap.
 - Camera permission is requested for flashlight control; microphone permission is requested for voice.
 - Device actions remain within Android's permission model; the assistant does not bypass the lock screen, OS security or app safeguards.
 
@@ -90,11 +90,11 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - Backend: authenticated chat, bounded specialist orchestration, live research routes and provider adapters are implemented. External provider health/quotas depend on deployment configuration and live service status.
 - Specialist roles: eight prompt profiles exist; they are not eight independent autonomous services.
 - Orchestration: deterministic plans and sequential specialist hand-off are implemented with stop-on-failure; no automatic paid-model fallback.
-- Native Android app v0.7.0: wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll actions.
+- Native Android app v0.8.0: wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll, explicit read-screen, tap-by-visible-label and non-password text-entry actions.
 - Native device actions: supported app launches, Home/Back/Recents/Notifications/Quick Settings/Lock Screen/Power Menu/scroll, volume, time, battery status, flashlight (camera permission), and dialer launch for a phone number.
 - Native Video Studio: gallery selection, preview, trim start/end, remove original audio, output resolution selection, aspect-ratio crop, MP4 export. AI video can submit to Agnes Flash or CogVideoX Flash, poll provider status, and save completed clips to Movies/FRIDAY.
 - CI: GitHub Actions compiles debug APKs. The latest release build must be checked by commit SHA; compilation does not prove real-device behavior or provider availability.
-- Not implemented: speaker biometric verification, arbitrary third-party UI reading/clicking, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish).
+- Not implemented: speaker biometric verification, unrestricted third-party UI control, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish).
 - User setup still required: enable Accessibility and microphone/camera permissions as needed; configure Render login, LLM provider and either Agnes or CogVideoX provider secret. Never place API keys in this public repository.
 
 Keep the distinction between implemented, CI-compiled, device-tested, and live-deployed features explicit in all status reporting.
