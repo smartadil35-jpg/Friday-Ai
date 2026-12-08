@@ -195,6 +195,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 deviceAction(AccessibilityServiceAction.NOTIFICATIONS, "Opening notifications.")
             listOf("quick settings", "क्विक सेटिंग", "فوری ترتیبات").any { phrase.contains(it) } ->
                 deviceAction(AccessibilityServiceAction.QUICK_SETTINGS, "Opening quick settings.")
+            phrase.startsWith("tap ") || phrase.startsWith("click ") || phrase.startsWith("press ") ->
+                clickScreenLabel(phrase.substringAfter(" ").trim())
+            phrase.startsWith("type ") || phrase.startsWith("write ") ->
+                typeScreenText(phrase.substringAfter(" ").trim())
+            listOf("read screen", "read this screen", "what is on screen", "screen par kya hai", "स्क्रीन पढ़ो", "اسکرین پڑھو").any { phrase.contains(it) } ->
+                readScreenText()
             Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""").find(phrase) != null -> {
                 val number = Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""")
                     .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
@@ -236,6 +242,42 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 })
             }
         }
+    }
+
+    private fun clickScreenLabel(label: String) {
+        val service = FridayAccessibilityService.instance
+        if (service == null) {
+            say("Pehle FRIDAY device control accessibility setting enable karo.")
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        if (label.isBlank()) {
+            say("Button ka naam bolo. Example: tap Search.")
+            return
+        }
+        val clicked = service.clickVisibleLabel(label)
+        say(if (clicked) "Tapped $label." else "Ye button nahi mila ya action sensitive hai. Send, pay, delete, allow, upload aur publish main voice se nahi tap karta. Screen par khud confirm karo.")
+    }
+
+    private fun typeScreenText(value: String) {
+        val service = FridayAccessibilityService.instance
+        if (service == null) {
+            say("Pehle FRIDAY device control accessibility setting enable karo.")
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        val done = service.setTextInFocusedField(value)
+        say(if (done) "Text field mein likh diya. Send ya submit tum khud check karke karna." else "Focused normal text field nahi mila. Password fields mein voice typing block hai.")
+    }
+
+    private fun readScreenText() {
+        val service = FridayAccessibilityService.instance
+        if (service == null) {
+            say("Pehle FRIDAY device control accessibility setting enable karo.")
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        say(service.readVisibleText())
     }
 
     private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, LOCK, SCROLL_DOWN, SCROLL_UP, POWER }
