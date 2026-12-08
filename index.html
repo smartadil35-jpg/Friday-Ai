@@ -191,7 +191,7 @@ agnesGenerate.addEventListener('click',async()=>{
  finally{agnesGenerate.disabled=false;agnesGenerate.textContent='✨ Generate AI video clip(s)';}
 });
 const cogGenerate=document.querySelector('#cogGenerate'),cogResults=document.querySelector('#cogResults');
-cogGenerate.addEventListener('click',async()=>{
+if(cogGenerate&&cogResults){cogGenerate.addEventListener('click',async()=>{
  const base=localStorage.getItem('friday_backend_url');
  if(!base){cogResults.textContent='Pehle FRIDAY server URL save karo.';return}
  if(!sessionStorage.getItem(authTokenKey)){showLogin();cogResults.textContent='Pehle FRIDAY mein login karo.';return}
@@ -221,7 +221,7 @@ cogGenerate.addEventListener('click',async()=>{
   cogResults.textContent='Video abhi processing mein hai. Task ID: '+job.task_id+'. Dobara Generate mat dabana; baad mein status check karna.';
  }catch(e){cogResults.textContent='CogVideoX error: '+(e.message||'Try again later.')}
  finally{cogGenerate.disabled=false;cogGenerate.textContent='✨ Generate free video · CogVideoX'}
-});
+});}
 const agentRun=document.querySelector('#agentRun');
 const agentResults=document.querySelector('#agentResults');
 agentRun.addEventListener('click',async()=>{
