@@ -57,6 +57,7 @@ object FridayBrain {
                         val token = post("$base/auth/login",
                             JSONObject().put("username", user).put("password", pass), null)
                             .getString("access_token")
+                        FridayAiSession.setSession(base, token)
                         val answer = post("$base/chat", JSONObject().put("message", question), token)
                             .optString("reply", "FRIDAY ne empty response diya.")
                         val model = postModelLabel(answer)
