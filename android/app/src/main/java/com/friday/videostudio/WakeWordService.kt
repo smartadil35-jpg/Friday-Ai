@@ -36,8 +36,23 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var listening = false
     private var languageTag = "hi-IN"
     private var mediaPlaybackActive = false
-    private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
     private var audioManager: AudioManager? = null
+    private val mediaMonitor = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mediaMonitorTask = object : Runnable {
+        override fun run() {
+            val playing = if (Build.VERSION.SDK_INT >= 21) audioManager?.isMusicActive == true else false
+            if (playing != mediaPlaybackActive) {
+                mediaPlaybackActive = playing
+                if (playing) {
+                    listening = false
+                    speech?.cancel()
+                } else if (speech != null) {
+                    restart()
+                }
+            }
+            if (speech != null) mediaMonitor.postDelayed(this, 500)
+        }
+    }
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -52,31 +67,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
-        if (Build.VERSION.SDK_INT >= 26) {
-            audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-            playbackCallback = object : AudioManager.AudioPlaybackCallback() {
-                override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>) {
-                    val mediaNowPlaying = configs.any { config ->
-                        config.isActive && (config.audioAttributes.usage == android.media.AudioAttributes.USAGE_MEDIA ||
-                            config.audioAttributes.usage == android.media.AudioAttributes.USAGE_GAME)
-                    }
-                    if (mediaNowPlaying == mediaPlaybackActive) return
-                    mediaPlaybackActive = mediaNowPlaying
-                    if (mediaPlaybackActive) {
-                        restarting = false
-                        listening = false
-                        speech?.cancel()
-                    } else if (speech != null) {
-                        restart()
-                    }
-                }
-            }
-            audioManager?.registerAudioPlaybackCallback(playbackCallback, android.os.Handler(mainLooper))
-        }
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel("friday_voice", "FRIDAY voice assistant", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        mediaMonitor.post(mediaMonitorTask)
     }
 
     override fun onInit(status: Int) {
@@ -391,8 +383,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         listening = false
         speech?.destroy()
         speech = null
-        if (Build.VERSION.SDK_INT >= 26) playbackCallback?.let { audioManager?.unregisterAudioPlaybackCallback(it) }
-        playbackCallback = null
+        mediaMonitor.removeCallbacks(mediaMonitorTask)
         audioManager = null
         tts?.shutdown()
         tts = null
