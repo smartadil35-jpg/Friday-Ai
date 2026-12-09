@@ -92,9 +92,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
+                val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.map { it.trim().lowercase(Locale.ROOT) }
+                    ?.filter { it.isNotBlank() }
+                    .orEmpty()
+                handleAlternatives(alternatives)
                 restart()
             }
         })
@@ -105,11 +107,49 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            // Android 14+ providers may automatically detect language changes mid-conversation.
+            if (Build.VERSION.SDK_INT >= 34) {
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putStringArrayListExtra(
+                    "android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
+                    arrayListOf("hi-IN", "en-IN", "ur-PK")
+                )
+            }
         }
         listening = true
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
+    }
+
+    private fun handleAlternatives(alternatives: List<String>) {
+        if (alternatives.isEmpty()) {
+            if (authenticationMode) say("Awaaz clear nahi aayi. Dobara dheere se boliye.")
+            return
+        }
+        // Android speech services can return several hypotheses. Check all of them
+        // instead of trusting only the first transcription.
+        if (authenticationMode) {
+            if (alternatives.any { verifyOwnerPhrase(it) }) {
+                authenticationMode = false
+                commandMode = true
+                say(when (languageIndex) {
+                    1 -> "पहचान phrase सही है। अब command बताइए।"
+                    2 -> "پاس فریز درست ہے۔ اب حکم بتائیں۔"
+                    3 -> "Passphrase accepted. Give your command."
+                    else -> "Phrase sahi hai boss. Ab command bolo."
+                })
+            } else {
+                // Keep the owner prompt active so one imperfect transcription does not
+                // immediately lock out the owner; retry on the next recognition cycle.
+                say("Phrase samajh nahi aaya. Ek baar phir saaf boliye.")
+            }
+            return
+        }
+        val phrase = alternatives.first()
+        handle(phrase)
     }
 
     private fun handle(phrase: String) {
