@@ -35,6 +35,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
+    private var mediaPlaybackActive = false
+    private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
+    private var audioManager: AudioManager? = null
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -49,6 +52,27 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
+        if (Build.VERSION.SDK_INT >= 26) {
+            audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+            playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+                override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>) {
+                    val mediaNowPlaying = configs.any { config ->
+                        config.isActive && (config.audioAttributes.usage == android.media.AudioAttributes.USAGE_MEDIA ||
+                            config.audioAttributes.usage == android.media.AudioAttributes.USAGE_GAME)
+                    }
+                    if (mediaNowPlaying == mediaPlaybackActive) return
+                    mediaPlaybackActive = mediaNowPlaying
+                    if (mediaPlaybackActive) {
+                        restarting = false
+                        listening = false
+                        speech?.cancel()
+                    } else if (speech != null) {
+                        restart()
+                    }
+                }
+            }
+            audioManager?.registerAudioPlaybackCallback(playbackCallback, android.os.Handler(mainLooper))
+        }
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel("friday_voice", "FRIDAY voice assistant", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -367,6 +391,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         listening = false
         speech?.destroy()
         speech = null
+        if (Build.VERSION.SDK_INT >= 26) playbackCallback?.let { audioManager?.unregisterAudioPlaybackCallback(it) }
+        playbackCallback = null
+        audioManager = null
         tts?.shutdown()
         tts = null
         super.onDestroy()
