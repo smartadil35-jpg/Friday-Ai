@@ -1,6 +1,10 @@
 name: Build FRIDAY Android APK
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-friday-apk.yml'
   push:
     paths:
       - 'android/**'
