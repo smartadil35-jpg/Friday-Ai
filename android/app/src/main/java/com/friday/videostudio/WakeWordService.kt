@@ -68,7 +68,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        mediaMonitor.post(mediaMonitorTask)
     }
 
     override fun onInit(status: Int) {
@@ -91,6 +90,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         else startForeground(42, note)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { stopSelf(); return START_NOT_STICKY }
         if (speech == null) createRecognizer()
+        mediaMonitor.removeCallbacks(mediaMonitorTask)
+        mediaMonitor.post(mediaMonitorTask)
         listen()
         return START_STICKY
     }
