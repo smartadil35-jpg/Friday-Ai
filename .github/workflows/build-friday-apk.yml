@@ -32,7 +32,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/friday-release.jks"
           echo "FRIDAY_KEYSTORE_PATH=$RUNNER_TEMP/friday-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
-        if: ${{ secrets.FRIDAY_KEYSTORE_BASE64 != '' && secrets.FRIDAY_KEYSTORE_PASSWORD != '' && secrets.FRIDAY_KEY_ALIAS != '' }}
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
         working-directory: android
         env:
           FRIDAY_KEYSTORE_PATH: ${{ runner.temp }}/friday-release.jks
@@ -46,7 +46,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Upload signed release APK
-        if: ${{ secrets.FRIDAY_KEYSTORE_BASE64 != '' && secrets.FRIDAY_KEYSTORE_PASSWORD != '' && secrets.FRIDAY_KEY_ALIAS != '' }}
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: FRIDAY-Android-release-signed
