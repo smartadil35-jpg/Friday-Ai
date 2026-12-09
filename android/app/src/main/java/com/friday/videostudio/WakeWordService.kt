@@ -35,6 +35,24 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
+    private var mediaPlaybackActive = false
+    private var audioManager: AudioManager? = null
+    private val mediaMonitor = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mediaMonitorTask = object : Runnable {
+        override fun run() {
+            val playing = if (Build.VERSION.SDK_INT >= 21) audioManager?.isMusicActive == true else false
+            if (playing != mediaPlaybackActive) {
+                mediaPlaybackActive = playing
+                if (playing) {
+                    listening = false
+                    speech?.cancel()
+                } else if (speech != null) {
+                    restart()
+                }
+            }
+            if (speech != null) mediaMonitor.postDelayed(this, 500)
+        }
+    }
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -49,10 +67,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel("friday_voice", "FRIDAY voice assistant", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
     }
 
     override fun onInit(status: Int) {
@@ -75,6 +90,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         else startForeground(42, note)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { stopSelf(); return START_NOT_STICKY }
         if (speech == null) createRecognizer()
+        mediaMonitor.removeCallbacks(mediaMonitorTask)
+        mediaMonitor.post(mediaMonitorTask)
         listen()
         return START_STICKY
     }
@@ -367,6 +384,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         listening = false
         speech?.destroy()
         speech = null
+        mediaMonitor.removeCallbacks(mediaMonitorTask)
+        audioManager = null
         tts?.shutdown()
         tts = null
         super.onDestroy()
