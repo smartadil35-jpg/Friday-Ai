@@ -41,8 +41,8 @@ object FridayVideoGenerator {
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Agnes Flash 720P", "CogVideoX Flash"))
-            setSelection(prefs.getInt("provider", 0).coerceIn(0, 1))
+                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)"))
+            setSelection(prefs.getInt("provider", 0).coerceIn(0, 2))
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -55,7 +55,7 @@ object FridayVideoGenerator {
         layout.addView(server); layout.addView(username); layout.addView(password)
         layout.addView(TextView(context).apply { text = "VIDEO MODEL"; setPadding(0, 8, 0, 0) })
         layout.addView(provider); layout.addView(prompt)
-        layout.addView(TextView(context).apply { text = "Clip length (Agnes)"; setPadding(0, 8, 0, 0) })
+        layout.addView(TextView(context).apply { text = "Clip length (Agnes / KIE minimum 6 seconds)"; setPadding(0, 8, 0, 0) })
         layout.addView(seconds)
         layout.addView(TextView(context).apply { text = "Aspect ratio"; setPadding(0, 8, 0, 0) })
         layout.addView(ratio)
@@ -90,18 +90,29 @@ object FridayVideoGenerator {
                             JSONObject().put("username", user).put("password", pass), null)
                             .getString("access_token")
                         val agnes = providerIndex == 0
-                        val createPath = if (agnes) "/trading/video/create" else "/trading/video/cogvideox/create"
+                        val cogVideoX = providerIndex == 1
+                        val kie = providerIndex == 2
+                        val createPath = when {
+                            agnes -> "/trading/video/create"
+                            cogVideoX -> "/trading/video/cogvideox/create"
+                            else -> "/trading/video/kie/create"
+                        }
                         val createBody = JSONObject().put("prompt", description).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
+                        if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
                         val job = post("$base$createPath", createBody, token)
                         val id = job.optString(if (agnes) "video_id" else "task_id")
                         if (id.isBlank() || id == "null") throw IllegalStateException("Provider did not return a job ID.")
-                        val statusPath = if (agnes) "/trading/video/status" else "/trading/video/cogvideox/status"
+                        val statusPath = when {
+                            agnes -> "/trading/video/status"
+                            cogVideoX -> "/trading/video/cogvideox/status"
+                            else -> "/trading/video/kie/status"
+                        }
                         val idField = if (agnes) "video_id" else "task_id"
                         var resultUrl: String? = null
                         var state = "queued"
                         var error: String? = null
-                        for (attempt in 0 until 54) {
+                        for (attempt in 0 until 90) {
                             Thread.sleep(10000)
                             val stateJson = post("$base$statusPath", JSONObject().put(idField, id), token)
                             state = stateJson.optString("status", "unknown").lowercase(Locale.ROOT)
@@ -112,7 +123,7 @@ object FridayVideoGenerator {
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             if (resultUrl != null) {
-                                val modelName = if (agnes) "Agnes Flash" else "CogVideoX Flash"
+                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; else -> "KIE Grok Imagine 480p" }
                                 AlertDialog.Builder(context).setTitle("Video ready!")
                                     .setMessage("$modelName video ready. Save it to Movies/FRIDAY or open the provider link?")
                                     .setPositiveButton("Save to Gallery") { _, _ -> downloadToGallery(context, resultUrl!!) }
