@@ -21,3 +21,15 @@ Speech recognition may be processed by the browser/device provider. This starter
 1. Mobile PWA voice prototype.
 2. Native Android app with explicit permissions and a foreground service for supported use cases.
 3. Optional AI backend and task-specific agents, with confirmation before sensitive actions.
+
+
+## Connect FRIDAY to the OpenAI API
+
+The backend supports a dedicated OpenAI API key. In the Render service, add these environment variables:
+
+- `OPENAI_API_KEY`: your OpenAI API key (secret; keep it only in Render).
+- `OPENAI_MODEL`: optional model ID available to your API project (defaults to `gpt-6.2-astra`).
+
+When `OPENAI_API_KEY` is set, it takes precedence over the generic `FRIDAY_LLM_*` provider settings. If it is absent, the existing OpenRouter-compatible configuration remains active. Redeploy the backend after changing environment variables.
+
+Check `/health` for `ai_configured: true`, then sign in to FRIDAY and test a chat request. This confirms configuration only; a successful chat request is needed to verify the key, model access, and billing. OpenAI API usage is billed separately from ChatGPT subscriptions. Never put the API key in the Android app, GitHub, or a public webpage.
