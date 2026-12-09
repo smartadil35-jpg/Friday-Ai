@@ -81,9 +81,10 @@ class MainActivity : AppCompatActivity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
         background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.rgb(15, 25, 43))
+            orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+            colors = intArrayOf(Color.rgb(7, 22, 39), Color.rgb(10, 38, 55), Color.rgb(8, 18, 34))
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.rgb(30, 115, 145))
+            setStroke(dp(1), Color.rgb(0, 190, 220))
         }
     }
 
@@ -101,9 +102,10 @@ class MainActivity : AppCompatActivity() {
         textSize = 14f
         setTextColor(Color.WHITE)
         background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.rgb(19, 55, 78))
+            orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
+            colors = intArrayOf(Color.rgb(9, 65, 91), Color.rgb(7, 34, 58))
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(42, 155, 180))
+            setStroke(dp(1), Color.rgb(0, 205, 230))
         }
         setPadding(dp(10), dp(8), dp(10), dp(8))
         setOnClickListener { onClick() }
@@ -117,7 +119,10 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(5, 11, 22))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(2, 8, 19), Color.rgb(5, 20, 34), Color.rgb(2, 7, 17))
+            )
         }
         val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply {
@@ -138,14 +143,14 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
-            text = "PERSONAL AI • CONTROL CENTER"
+            text = "STARK-STYLE PERSONAL AI • CONTROL DECK"
             textSize = 10f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
         })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● READY"
+            text = "● SYSTEM ONLINE"
             textSize = 11f
             setTextColor(Color.rgb(89, 235, 178))
             setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -156,16 +161,17 @@ class MainActivity : AppCompatActivity() {
         })
         content.addView(top)
         content.addView(TextView(this).apply {
-            text = "Your assistant. Your commands."
-            textSize = 14f
-            setTextColor(Color.rgb(155, 177, 197))
-            setPadding(0, dp(8), 0, dp(18))
+            text = "NEURAL INTERFACE  /  VOICE • DEVICE • CREATION"
+            textSize = 10f
+            letterSpacing = 0.08f
+            setTextColor(Color.rgb(76, 203, 224))
+            setPadding(0, dp(8), 0, dp(14))
         })
 
         val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(210)))
+        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(246)))
         visualCard.addView(TextView(this).apply {
-            text = "FRIDAY CORE"
+            text = "◈  FRIDAY NEURAL CORE  ◈"
             textSize = 12f
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
@@ -173,12 +179,44 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(2))
         })
         visualCard.addView(TextView(this).apply {
-            text = "Voice interface • Local owner protection"
+            text = "VOICE LINK  •  OWNER PHRASE LOCK  •  DEVICE BRIDGE"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(145, 169, 190))
         })
-        content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        val telemetry = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun telemetryCell(value: String, caption: String): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(5, 27, 43))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(0, 112, 145))
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = value
+                textSize = 15f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(80, 230, 248))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = caption
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(130, 175, 194))
+            })
+        }
+        telemetry.addView(telemetryCell("04", "LANGUAGES"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        telemetry.addView(telemetryCell("VOICE", "INTERFACE"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        telemetry.addView(telemetryCell("LOCAL", "SECURITY"), LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(telemetry, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val statusCard = panel()
         statusCard.addView(sectionTitle("SYSTEM STATUS"))
@@ -215,7 +253,7 @@ class MainActivity : AppCompatActivity() {
             stopService(Intent(this, WakeWordService::class.java))
             status.text = "FRIDAY listening stopped."
         })
-        voiceCard.addView(actionButton("🎙  Speak to FRIDAY") { listen() })
+        voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
         voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
         content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
@@ -304,12 +342,12 @@ class MainActivity : AppCompatActivity() {
         })
         studioCard.addView(outputAspect)
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
-        studioCard.addView(actionButton("✨ AI VIDEO GENERATOR (Agnes)") { FridayVideoGenerator.show(this) })
+        studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
         content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         content.addView(TextView(this).apply {
-            text = "FRIDAY • Built for your commands"
+            text = "F R I D A Y   //   SYSTEMS READY"
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(87, 121, 146))
