@@ -5,7 +5,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.friday.videostudio.v2"
+        applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
         versionCode = 12
