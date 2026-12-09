@@ -8,8 +8,35 @@ android {
         applicationId = "com.friday.videostudio.v2"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.2"
+        versionCode = 12
+        versionName = "0.9.3"
+    }
+
+    // Release signing is enabled only in CI when the private signing secrets
+    // are supplied. Debug builds continue to work without signing secrets.
+    val releaseStorePath = System.getenv("FRIDAY_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("FRIDAY_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("FRIDAY_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("FRIDAY_KEY_PASSWORD") ?: releaseStorePassword
+    if (!releaseStorePath.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {
