@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.8.0
+## Implemented in version 0.9.0
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service.
@@ -23,7 +23,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Trim start/end, mute original audio, export at original/720p/480p resolution.
 - Keep original ratio or centre-crop to Shorts 9:16, YouTube 16:9 or Square 1:1.
 - Export MP4 to Movies/FRIDAY.
-- AI video generation through configured Agnes Flash 720P or CogVideoX Flash endpoints; poll status and save completed MP4 to Movies/FRIDAY.
+- AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. KIE Grok Imagine uses 480p by default and a 6-second minimum; check KIE credits before generating.
 
 ## Required setup
 
@@ -32,7 +32,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 3. Tap **Enable FRIDAY screen & device control**, then enable FRIDAY in Android Accessibility settings. Review the access description before switching it on.
 4. Grant camera permission only if using the flashlight feature.
 5. Open **Ask FRIDAY AI Brain** and enter the HTTPS Render backend URL plus FRIDAY login. Password is used for login and is not saved by the app. Server URL and username are saved locally for convenience.
-6. For AI chat, configure the backend login variables and an LLM provider key on the backend. For AI video, configure either `AGNES_API_KEY` or `ZHIPU_API_KEY`/`BIGMODEL_API_KEY` on the backend. Provider queues, quota, cost and availability are controlled by providers; no automatic paid-model fallback exists.
+6. For AI chat, configure the backend login variables and an LLM provider key on the backend. For AI video, configure `AGNES_API_KEY`, `ZHIPU_API_KEY`/`BIGMODEL_API_KEY`, or `KIE_API_KEY` on the backend. KIE free trial credits are limited; Grok Imagine 480p is priced per second after trial credits. Provider queues, quota, cost and availability are controlled by providers; no automatic paid-model fallback exists.
 
 ## Safety and limitations
 
