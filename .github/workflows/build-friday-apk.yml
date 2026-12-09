@@ -21,6 +21,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Confirm release signing configuration
+        run: |
+          if [ "$FRIDAY_SIGNING_CONFIGURED" = "true" ]; then echo "Release signing secrets detected"; else echo "Release signing secrets missing"; fi
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
