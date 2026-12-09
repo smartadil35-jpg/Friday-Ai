@@ -1,5 +1,6 @@
 """FRIDAY API: provider-compatible chat and trading content endpoints."""
 import os
+import json
 import logging
 import time
 from collections import defaultdict, deque
@@ -35,11 +36,11 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/trading/video/kie/create", "/auth/login",
 }
 _AUTH_PATHS = {
     "/agents", "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
@@ -545,6 +546,133 @@ async def cogvideox_status(request: CogVideoXStatusRequest):
         raise HTTPException(status_code=502, detail=f"CogVideoX status check failed (HTTP {exc.response.status_code}).") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve CogVideoX task status.") from exc
+
+
+
+# KIE video adapter: Grok Imagine text-to-video. API key stays server-side.
+KIE_API_BASE = "https://api.kie.ai/api/v1"
+KIE_VIDEO_MODEL = "grok-imagine/text-to-video"
+
+
+class KieVideoCreateRequest(BaseModel):
+    prompt: str = Field(min_length=20, max_length=3000)
+    seconds: int = Field(default=6, ge=6, le=30)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9|1:1)$")
+    resolution: str = Field(default="480p", pattern="^(480p|720p)$")
+
+
+class KieVideoStatusRequest(BaseModel):
+    task_id: str = Field(min_length=1, max_length=200)
+
+
+@app.get("/trading/video/kie/provider")
+async def kie_video_provider():
+    return {
+        "provider": "kie",
+        "configured": bool(os.getenv("KIE_API_KEY")),
+        "model": KIE_VIDEO_MODEL,
+        "free_trial_note": "Account credits and model pricing are controlled by KIE; verify balance before generation.",
+        "default_resolution": "480p",
+    }
+
+
+@app.post("/trading/video/kie/create")
+async def kie_video_create(request: KieVideoCreateRequest):
+    api_key = os.getenv("KIE_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503,
+            detail="KIE is not configured. Add KIE_API_KEY in Render Environment.")
+    payload = {
+        "model": KIE_VIDEO_MODEL,
+        "input": {
+            "prompt": request.prompt,
+            "aspect_ratio": request.aspect_ratio,
+            "mode": "normal",
+            "duration": str(request.seconds),
+            "resolution": request.resolution,
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.post(
+                f"{KIE_API_BASE}/jobs/createTask",
+                json=payload,
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            )
+        # KIE can return HTTP 200 with an application-level error code.
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
+        if response.status_code >= 400:
+            if response.status_code == 401:
+                raise HTTPException(status_code=502, detail="KIE rejected the API key. Check KIE_API_KEY in Render.")
+            raise HTTPException(status_code=502, detail=f"KIE task creation failed (HTTP {response.status_code}).")
+        code = data.get("code", 200)
+        if code != 200:
+            msg = str(data.get("msg") or "KIE rejected the request.")
+            if code == 401:
+                raise HTTPException(status_code=502, detail="KIE rejected the API key. Check KIE_API_KEY in Render.")
+            if code == 429:
+                raise HTTPException(status_code=429, detail="KIE rate limit reached. Wait before retrying.")
+            raise HTTPException(status_code=502, detail=f"KIE rejected video request ({code}): {msg[:250]}")
+        task_id = (data.get("data") or {}).get("taskId")
+        if not task_id:
+            raise HTTPException(status_code=502, detail="KIE response did not contain a task ID.")
+        return {
+            "provider": "kie", "model": KIE_VIDEO_MODEL,
+            "task_id": str(task_id), "status": "waiting",
+            "seconds_requested": request.seconds, "resolution": request.resolution,
+            "message": "KIE accepted the video task. Poll /trading/video/kie/status.",
+        }
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="KIE submission timed out. Check KIE task logs before retrying to avoid duplicate jobs.") from exc
+    except httpx.HTTPError as exc:
+        logger.warning("KIE create connection error: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Could not connect to KIE video API.") from exc
+
+
+@app.post("/trading/video/kie/status")
+async def kie_video_status(request: KieVideoStatusRequest):
+    api_key = os.getenv("KIE_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Add KIE_API_KEY in Render Environment.")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                f"{KIE_API_BASE}/jobs/recordInfo",
+                params={"taskId": request.task_id},
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
+        if response.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"KIE status check failed (HTTP {response.status_code}).")
+        data = response.json()
+        code = data.get("code", 200)
+        if code != 200:
+            raise HTTPException(status_code=502, detail=f"KIE status query failed ({code}): {str(data.get('msg') or '')[:200]}")
+        record = data.get("data") or {}
+        state = str(record.get("state") or "waiting").lower()
+        video_url = None
+        raw_result = record.get("resultJson")
+        if raw_result:
+            try:
+                result_data = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
+                urls = result_data.get("resultUrls") or result_data.get("result_urls") or []
+                if urls and isinstance(urls[0], str):
+                    video_url = urls[0]
+            except (ValueError, AttributeError, TypeError):
+                logger.warning("KIE task result JSON was not parseable")
+        return {
+            "provider": "kie", "model": KIE_VIDEO_MODEL,
+            "task_id": request.task_id,
+            "status": {"success": "completed", "fail": "failed"}.get(state, state),
+            "url": video_url,
+            "error": (record.get("failMsg") or record.get("failCode")) if state == "fail" else None,
+            "progress": record.get("progress"),
+            "credits_consumed": record.get("creditsConsumed"),
+        }
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve KIE video task status.") from exc
 
 
 MARKET_SOURCE_DOMAINS = [
