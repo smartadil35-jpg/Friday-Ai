@@ -112,10 +112,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 sendBroadcast(Intent(FRIDAY_AUDIO_LEVEL_ACTION).putExtra("level", level))
             }
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() {
+                sendBroadcast(Intent(FRIDAY_AUDIO_LEVEL_ACTION).putExtra("level", 0f))
+            }
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) {
+                sendBroadcast(Intent(FRIDAY_AUDIO_LEVEL_ACTION).putExtra("level", 0f))
                 listening = false
                 val delay = when (error) {
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1400L
@@ -131,6 +134,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 restart(delay)
             }
             override fun onResults(results: android.os.Bundle?) {
+                sendBroadcast(Intent(FRIDAY_AUDIO_LEVEL_ACTION).putExtra("level", 0f))
                 listening = false
                 val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.map { it.trim() }
