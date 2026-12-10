@@ -109,7 +109,6 @@ class HologramView(context: Context) : View(context) {
         paint.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.BOLD)
         canvas.drawText("F", cx, cy + base * 0.11f, paint)
         paint.textSize = 10.5f
-        paint.letterSpacing = 0.12f
         paint.color = 0xFFFF8BDD.toInt()
         canvas.drawText(if (listening) "FRIDAY  /  LISTENING" else "FRIDAY  /  NEURAL CORE", cx, h * 0.88f, paint)
 
