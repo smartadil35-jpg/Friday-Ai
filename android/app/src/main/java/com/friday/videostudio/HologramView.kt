@@ -1,6 +1,8 @@
 package com.friday.videostudio
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -13,6 +15,7 @@ import kotlin.math.sin
 /** Animated pink neural HUD inspired by the user's hologram reference. */
 class HologramView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val artwork: Bitmap? by lazy { BitmapFactory.decodeResource(resources, R.drawable.friday_hologram_pink) }
     private var phase = 0f
     private var listening = false
     private var audioLevel = 0f
@@ -40,6 +43,15 @@ class HologramView(context: Context) : View(context) {
         val energy = (pulse * 0.55f + audioLevel * 0.45f) * response
 
         canvas.drawColor(0xFF03020A.toInt())
+        artwork?.let { bitmap ->
+            val scale = maxOf(w / bitmap.width.toFloat(), h / bitmap.height.toFloat())
+            val dw = bitmap.width * scale
+            val dh = bitmap.height * scale
+            paint.style = Paint.Style.FILL
+            paint.alpha = 205
+            canvas.drawBitmap(bitmap, null, RectF(cx - dw / 2f, cy - dh / 2f, cx + dw / 2f, cy + dh / 2f), paint)
+            paint.alpha = 255
+        }
         paint.style = Paint.Style.FILL
         paint.shader = RadialGradient(cx, cy, base * 2.25f,
             intArrayOf(0x553A0A35, 0x223B0731, 0x00000000),
