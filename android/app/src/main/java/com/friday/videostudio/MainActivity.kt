@@ -36,6 +36,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var appRoot: android.widget.FrameLayout
     private var hologramView: HologramView? = null
+    private var audioReceiverRegistered = false
+    private val audioLevelReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            hologramView?.setAudioLevel(intent?.getFloatExtra("level", 0f) ?: 0f)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this, audioLevelReceiver,
+            android.content.IntentFilter("com.friday.videostudio.FRIDAY_AUDIO_LEVEL"),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        audioReceiverRegistered = true
+    }
+
+    override fun onStop() {
+        if (audioReceiverRegistered) {
+            unregisterReceiver(audioLevelReceiver)
+            audioReceiverRegistered = false
+        }
+        super.onStop()
+    }
     private var selectedUri: android.net.Uri? = null
     private var transformer: Transformer? = null
     private lateinit var trimStart: EditText
