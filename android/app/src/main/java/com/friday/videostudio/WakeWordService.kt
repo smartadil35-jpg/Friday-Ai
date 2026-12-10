@@ -12,9 +12,6 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import java.util.Locale
-import android.util.Base64
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
@@ -31,7 +28,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ready = false
     private var commandMode = false
-    private var authenticationMode = false
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
@@ -116,22 +112,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     ?.map { it.trim() }
                     ?.filter { it.isNotBlank() }.orEmpty()
 
-                if (authenticationMode) {
-                    // Never treat a misheard phrase as a final password attempt.
-                    // Check every recognition alternative and keep the auth session open on mismatch.
-                    val matched = phrases.firstOrNull { verifyOwnerPhrase(it) }
-                    if (matched != null) {
-                        handle(matched)
-                        restart(1800L)
-                    } else {
-                        say("I could not recognize that. Please say your owner passphrase again.")
-                        restart(2800L)
-                    }
-                } else {
-                    handle(phrases.firstOrNull().orEmpty())
-                    // The wake-word response must finish before the passphrase listener starts.
-                    restart(if (authenticationMode) 2600L else 900L)
-                }
+                handle(phrases.firstOrNull().orEmpty())
+                restart(if (commandMode) 900L else 900L)
             }
         })
     }
@@ -140,8 +122,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (restarting || listening || speech == null) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (authenticationMode) "en-IN" else languageTag)
-            if (authenticationMode) putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -151,65 +132,21 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun handle(phrase: String) {
         if (phrase.isBlank()) return
-        if (authenticationMode) {
-            authenticationMode = false
-            if (verifyOwnerPhrase(phrase)) {
-                commandMode = true
-                say(when (languageIndex) {
-                    1 -> "पहचान phrase सही है। अब command बताइए।"
-                    2 -> "پاس فریز درست ہے۔ اب حکم بتائیں۔"
-                    3 -> "Passphrase accepted. Give your command."
-                    else -> "Phrase sahi hai boss. Ab command bolo."
-                })
-            } else {
-                commandMode = false
-                say(when (languageIndex) {
-                    1 -> "गलत phrase। Access denied।"
-                    2 -> "غلط phrase۔ رسائی مسترد۔"
-                    3 -> "Wrong passphrase. Access denied."
-                    else -> "Galat phrase. Access denied."
-                })
-            }
-            return
-        }
-        if (commandMode) {
+service auth gate        if (commandMode) {
             commandMode = false
             runCommand(phrase)
             return
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         if (wakeWords.any { phrase.contains(it) }) {
-            authenticationMode = true
+            commandMode = true
             say(when (languageIndex) {
-                1 -> "Owner passphrase बोलिए।"
-                2 -> "اپنا owner passphrase بولیں۔"
-                3 -> "Please say your owner passphrase."
-                else -> "Apna private owner phrase bolo."
+                1 -> "जी, बोलिए।"
+                2 -> "جی، بولیں۔"
+                3 -> "Yes, I'm listening. What's the command?"
+                else -> "Haan boss, bolo kya karna hai."
             })
         }
-    }
-
-    private fun normalizeOwnerPhrase(value: String): String {
-        return value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-            .trim()
-            .replace(Regex("\\s+"), " ")
-    }
-
-    private fun verifyOwnerPhrase(candidate: String): Boolean {
-        return runCatching {
-            val prefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
-            val saltText = prefs.getString("owner_salt", null) ?: return false
-            val expectedText = prefs.getString("owner_hash", null) ?: return false
-            val normalized = normalizeOwnerPhrase(candidate)
-            if (normalized.isBlank()) return false
-            val salt = Base64.decode(saltText, Base64.NO_WRAP)
-            val expected = Base64.decode(expectedText, Base64.NO_WRAP)
-            val spec = PBEKeySpec(normalized.toCharArray(), salt, 120000, 256)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            spec.clearPassword()
-            java.security.MessageDigest.isEqual(expected, actual)
-        }.getOrDefault(false)
     }
 
     private fun runCommand(phrase: String) {
