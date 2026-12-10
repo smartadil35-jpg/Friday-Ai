@@ -79,6 +79,37 @@ class FridayAccessibilityService : AccessibilityService() {
         return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
     }
 
+    fun isYouTubeForeground(): Boolean =
+        rootInActiveWindow?.packageName?.toString() == "com.google.android.youtube"
+
+    fun clickFirstVisibleLabel(labels: List<String>): Boolean {
+        val root = rootInActiveWindow ?: return false
+        for (label in labels) {
+            val target = findNodeByExactText(root, label) ?: continue
+            var node: AccessibilityNodeInfo? = target
+            for (step in 0 until 6) {
+                val current = node ?: break
+                if (current.isClickable && current.isEnabled &&
+                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                node = current.parent
+            }
+        }
+        return false
+    }
+
+    private fun findNodeByExactText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
+        if (node == null || node.isPassword) return null
+        val wanted = target.trim()
+        val text = node.text?.toString()?.trim().orEmpty()
+        val description = node.contentDescription?.toString()?.trim().orEmpty()
+        if (text.equals(wanted, ignoreCase = true) || description.equals(wanted, ignoreCase = true)) return node
+        for (index in 0 until node.childCount) {
+            val found = findNodeByExactText(node.getChild(index), wanted)
+            if (found != null) return found
+        }
+        return null
+    }
+
     fun clickVisibleLabel(label: String): Boolean {
         val targetText = label.trim()
         if (targetText.isBlank()) return false
