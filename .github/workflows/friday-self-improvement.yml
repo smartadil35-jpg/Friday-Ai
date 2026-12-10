@@ -1,0 +1,43 @@
+name: FRIDAY Daily Self-Improvement Audit
+on:
+  schedule:
+    # 06:15 PM Asia/Kolkata (12:45 UTC) every day
+    - cron: "45 12 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/**"
+      - "tools/**"
+      - ".github/workflows/friday-self-improvement.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  quality-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest
+      - name: Run daily self-improvement audit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python tools/self_improvement_audit.py
+      - name: Save audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-self-improvement-${{ github.run_number }}
+          path: output/self-improvement-report.md
+          if-no-files-found: warn
+          retention-days: 30
