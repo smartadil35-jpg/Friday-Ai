@@ -132,7 +132,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun handle(phrase: String) {
         if (phrase.isBlank()) return
-service auth gate        if (commandMode) {
+        if (commandMode) {
             commandMode = false
             runCommand(phrase)
             return
