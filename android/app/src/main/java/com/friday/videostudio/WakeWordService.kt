@@ -158,7 +158,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
     private fun containsWakeWord(value: String): Boolean =
-        Regex("""(^|\\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\\s|$)""", RegexOption.IGNORE_CASE).containsMatchIn(value)
+        Regex("""(^|\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\s|$)""", RegexOption.IGNORE_CASE).containsMatchIn(value)
 
     private fun handle(phrase: String) {
         val clean = normalize(phrase)
@@ -171,10 +171,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        val wake = Regex("""(^|\\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\\s|$)""", RegexOption.IGNORE_CASE).find(clean)
+        val wake = Regex("""(^|\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\s|$)""", RegexOption.IGNORE_CASE).find(clean)
             ?: return
         val command = clean.substring(wake.range.last + 1)
-            .replace(Regex("""^(hey|hello|hi|please|boss|یار|भाई|جی)\\s+"""), "")
+            .replace(Regex("""^(hey|hello|hi|please|boss|یار|भाई|جی)\s+"""), "")
             .trim()
         if (command.isNotBlank()) {
             commandMode = false
