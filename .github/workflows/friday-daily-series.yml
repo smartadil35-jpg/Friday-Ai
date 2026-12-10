@@ -24,16 +24,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      FRIDAY_API_URL: \${{ secrets.FRIDAY_API_URL }}
-      FRIDAY_LOGIN_USERNAME: \${{ secrets.FRIDAY_LOGIN_USERNAME }}
-      FRIDAY_LOGIN_PASSWORD: \${{ secrets.FRIDAY_LOGIN_PASSWORD }}
-      YOUTUBE_CLIENT_ID: \${{ secrets.YOUTUBE_CLIENT_ID }}
-      YOUTUBE_CLIENT_SECRET: \${{ secrets.YOUTUBE_CLIENT_SECRET }}
-      YOUTUBE_REFRESH_TOKEN: \${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-      YOUTUBE_EXPECTED_CHANNEL_ID: \${{ vars.YOUTUBE_EXPECTED_CHANNEL_ID }}
-      FRIDAY_YOUTUBE_VISIBILITY: \${{ vars.FRIDAY_YOUTUBE_VISIBILITY || 'unlisted' }}
-      FRIDAY_ALLOW_PUBLIC_UPLOAD: \${{ vars.FRIDAY_ALLOW_PUBLIC_UPLOAD || 'false' }}
-      FRIDAY_DAILY_MARKET: \${{ inputs.market }}
+      FRIDAY_API_URL: ${{ secrets.FRIDAY_API_URL }}
+      FRIDAY_LOGIN_USERNAME: ${{ secrets.FRIDAY_LOGIN_USERNAME }}
+      FRIDAY_LOGIN_PASSWORD: ${{ secrets.FRIDAY_LOGIN_PASSWORD }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      YOUTUBE_EXPECTED_CHANNEL_ID: ${{ vars.YOUTUBE_EXPECTED_CHANNEL_ID }}
+      FRIDAY_YOUTUBE_VISIBILITY: ${{ vars.FRIDAY_YOUTUBE_VISIBILITY || 'unlisted' }}
+      FRIDAY_ALLOW_PUBLIC_UPLOAD: ${{ vars.FRIDAY_ALLOW_PUBLIC_UPLOAD || 'false' }}
+      FRIDAY_DAILY_MARKET: ${{ inputs.market }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: friday-daily-series-\${{ github.run_number }}
+          name: friday-daily-series-${{ github.run_number }}
           path: |
             output/friday_trading_short.mp4
             output/friday_thumbnail.png
