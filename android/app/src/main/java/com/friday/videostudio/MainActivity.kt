@@ -20,10 +20,6 @@ import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import android.util.Base64
-import java.security.SecureRandom
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 import android.widget.AdapterView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -75,13 +71,6 @@ class MainActivity : AppCompatActivity() {
         status.text = "Video selected$durationText. Preview ya export kar sakte ho."
     }
 
-    private fun normalizeOwnerPhrase(value: String): String {
-        return value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-            .trim()
-            .replace(Regex("\\s+"), " ")
-    }
-
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun panel(): LinearLayout = LinearLayout(this).apply {
@@ -120,6 +109,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voicePrefs.edit().remove("owner_salt").remove("owner_hash").apply()
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
         window.decorView.systemUiVisibility = 0
@@ -186,7 +176,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(2))
         })
         visualCard.addView(TextView(this).apply {
-            text = "VOICE LINK  •  OWNER PHRASE LOCK  •  DEVICE BRIDGE"
+            text = "VOICE LINK  •  HANDS-FREE COMMANDS  •  DEVICE BRIDGE"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(145, 169, 190))
@@ -222,13 +212,13 @@ class MainActivity : AppCompatActivity() {
         }
         telemetry.addView(telemetryCell("04", "LANGUAGES"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         telemetry.addView(telemetryCell("VOICE", "INTERFACE"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("LOCAL", "SECURITY"), LinearLayout.LayoutParams(0, -2, 1f))
+        telemetry.addView(telemetryCell("LIVE", "VOICE MODE"), LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(telemetry, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val statusCard = panel()
         statusCard.addView(sectionTitle("SYSTEM STATUS"))
         status = TextView(this).apply {
-            text = "FRIDAY is standing by. Set your owner passphrase to activate protected listening."
+            text = "FRIDAY is standing by. Say “Friday” to give a voice command."
             textSize = 13f
             setTextColor(Color.rgb(220, 235, 245))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -254,7 +244,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         voiceCard.addView(languageSpinner)
-        voiceCard.addView(actionButton("Set / Change owner passphrase") { showOwnerPassphraseDialog() })
         voiceCard.addView(actionButton("▶  Start background listening") { startFridayListening() })
         voiceCard.addView(actionButton("■  Stop listening") {
             stopService(Intent(this, WakeWordService::class.java))
@@ -366,40 +355,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startFridayListening() {
-        if (voicePrefs.getString("owner_hash", null).isNullOrBlank()) {
-            Toast.makeText(this, "Pehle owner passphrase set karo.", Toast.LENGTH_LONG).show()
-            showOwnerPassphraseDialog()
-            return
-        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
-            status.text = "Protection active: Friday, private passphrase, then command."
+            status.text = "Voice control active: say Friday, then your command."
         } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
-    }
-
-    private fun showOwnerPassphraseDialog() {
-        val field = EditText(this).apply { hint = "Private phrase (minimum 8 characters)"; inputType = 0x00000081 }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("FRIDAY owner passphrase")
-            .setMessage("Secret phrase set karo. Ye phrase-lock hai, asli voice biometric nahi; koi phrase sun kar copy kar sakta hai.")
-            .setView(field)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                val secret = normalizeOwnerPhrase(field.text.toString())
-                if (secret.length < 8) {
-                    Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
-                } else {
-                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-                    val spec = PBEKeySpec(secret.toCharArray(), salt, 120000, 256)
-                    val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-                    voicePrefs.edit()
-                        .putString("owner_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                        .putString("owner_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
-                        .apply()
-                    spec.clearPassword()
-                    Toast.makeText(this, "Passphrase saved locally.", Toast.LENGTH_LONG).show()
-                }
-            }.show()
     }
 
     private fun openApp(packageName: String) {
