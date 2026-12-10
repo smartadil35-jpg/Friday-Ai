@@ -75,6 +75,13 @@ class MainActivity : AppCompatActivity() {
         status.text = "Video selected$durationText. Preview ya export kar sakte ho."
     }
 
+    private fun normalizeOwnerPhrase(value: String): String {
+        return value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun panel(): LinearLayout = LinearLayout(this).apply {
@@ -378,7 +385,7 @@ class MainActivity : AppCompatActivity() {
             .setView(field)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val secret = field.text.toString().trim()
+                val secret = normalizeOwnerPhrase(field.text.toString())
                 if (secret.length < 8) {
                     Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
                 } else {
