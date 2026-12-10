@@ -104,7 +104,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) {
                 listening = false
-                restart(if (authenticationMode) 1800L else 900L)
+                restart()
             }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
@@ -113,7 +113,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     ?.filter { it.isNotBlank() }.orEmpty()
 
                 handle(phrases.firstOrNull().orEmpty())
-                restart(if (commandMode) 900L else 900L)
+                restart()
             }
         })
     }
