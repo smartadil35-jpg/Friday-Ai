@@ -109,9 +109,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
+                val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.map { it.lowercase(Locale.ROOT).trim() }
+                    ?.filter { it.isNotBlank() }.orEmpty()
+                if (authenticationMode) {
+                    val matched = phrases.firstOrNull { verifyOwnerPhrase(it) }
+                    if (matched != null) handle(matched)
+                    else handle(phrases.firstOrNull().orEmpty())
+                } else {
+                    handle(phrases.firstOrNull().orEmpty())
+                }
                 restart()
             }
         })
