@@ -35,6 +35,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var appRoot: android.widget.FrameLayout
+    private var hologramView: HologramView? = null
     private var selectedUri: android.net.Uri? = null
     private var transformer: Transformer? = null
     private lateinit var trimStart: EditText
