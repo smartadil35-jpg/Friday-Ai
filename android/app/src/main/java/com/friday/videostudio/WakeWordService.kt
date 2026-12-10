@@ -25,6 +25,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.core.content.ContextCompat
 
+private const val FRIDAY_AUDIO_LEVEL_ACTION = "com.friday.videostudio.FRIDAY_AUDIO_LEVEL"
+
 class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var speech: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -105,7 +107,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         speech?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                val level = ((rmsdB + 2.0f) / 18.0f).coerceIn(0f, 1f)
+                sendBroadcast(Intent(FRIDAY_AUDIO_LEVEL_ACTION).putExtra("level", level))
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
