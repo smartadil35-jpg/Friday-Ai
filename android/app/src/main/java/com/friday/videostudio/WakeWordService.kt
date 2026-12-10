@@ -305,7 +305,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
         val clicked = service.clickVisibleLabel(label)
-        say(if (clicked) "Tapped $label." else "Ye button nahi mila ya action sensitive hai. Send, pay, delete, allow, upload aur publish main voice se nahi tap karta. Screen par khud confirm karo.")
+        say(if (clicked) "Tapped $label." else "Ye button nahi mila ya action sensitive hai. Send, pay, delete, allow, upload aur publish main voice se tap nahi karti. Screen par khud confirm karo.")
     }
 
     private fun typeScreenText(value: String) {
