@@ -10,6 +10,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
 import java.util.Locale
 import android.Manifest
@@ -31,24 +33,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
-    private var mediaPlaybackActive = false
-    private var audioManager: AudioManager? = null
-    private val mediaMonitor = android.os.Handler(android.os.Looper.getMainLooper())
-    private val mediaMonitorTask = object : Runnable {
-        override fun run() {
-            val playing = if (Build.VERSION.SDK_INT >= 21) audioManager?.isMusicActive == true else false
-            if (playing != mediaPlaybackActive) {
-                mediaPlaybackActive = playing
-                if (playing) {
-                    listening = false
-                    speech?.cancel()
-                } else if (speech != null) {
-                    restart()
-                }
-            }
-            if (speech != null) mediaMonitor.postDelayed(this, 500)
-        }
-    }
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var speaking = false
+    private val commandTimeout = Runnable { commandMode = false }
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -63,7 +50,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
-        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
     }
 
     override fun onInit(status: Int) {
@@ -73,6 +59,30 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts?.language = Locale("en", "IN")
             }
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    speaking = true
+                }
+                override fun onDone(utteranceId: String?) {
+                    mainHandler.post {
+                        speaking = false
+                        restart(350L)
+                    }
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    mainHandler.post {
+                        speaking = false
+                        restart(500L)
+                    }
+                }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    mainHandler.post {
+                        speaking = false
+                        restart(350L)
+                    }
+                }
+            })
         }
     }
 
@@ -86,8 +96,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         else startForeground(42, note)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { stopSelf(); return START_NOT_STICKY }
         if (speech == null) createRecognizer()
-        mediaMonitor.removeCallbacks(mediaMonitorTask)
-        mediaMonitor.post(mediaMonitorTask)
         listen()
         return START_STICKY
     }
@@ -104,7 +112,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) {
                 listening = false
-                restart()
+                val delay = when (error) {
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1400L
+                    SpeechRecognizer.ERROR_NETWORK,
+                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                    SpeechRecognizer.ERROR_SERVER -> 1800L
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        say("Microphone permission nahi hai. FRIDAY app mein allow karo.")
+                        2500L
+                    }
+                    else -> 850L
+                }
+                restart(delay)
             }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
@@ -112,42 +131,69 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     ?.map { it.trim() }
                     ?.filter { it.isNotBlank() }.orEmpty()
 
-                handle(phrases.firstOrNull().orEmpty())
+                val wakeCandidate = phrases.firstOrNull { containsWakeWord(normalize(it)) }
+                handle(wakeCandidate ?: phrases.firstOrNull().orEmpty())
                 restart()
             }
         })
     }
 
     private fun listen() {
-        if (restarting || listening || speech == null) return
+        if (restarting || listening || speaking || speech == null) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         }
         listening = true
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
+    private fun normalize(value: String): String =
+        value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    private fun containsWakeWord(value: String): Boolean =
+        Regex("""(^|\\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\\s|$)""", RegexOption.IGNORE_CASE).containsMatchIn(value)
+
     private fun handle(phrase: String) {
-        if (phrase.isBlank()) return
+        val clean = normalize(phrase)
+        if (clean.isBlank()) return
+
         if (commandMode) {
             commandMode = false
-            runCommand(phrase)
+            mainHandler.removeCallbacks(commandTimeout)
+            runCommand(clean)
             return
         }
-        val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
-        if (wakeWords.any { phrase.contains(it) }) {
+
+        val wake = Regex("""(^|\\s)(friday|फ्राइडे|فرائیڈے|فریڈے)(\\s|$)""", RegexOption.IGNORE_CASE).find(clean)
+            ?: return
+        val command = clean.substring(wake.range.last + 1)
+            .replace(Regex("""^(hey|hello|hi|please|boss|یار|भाई|جی)\\s+"""), "")
+            .trim()
+        if (command.isNotBlank()) {
+            commandMode = false
+            mainHandler.removeCallbacks(commandTimeout)
+            runCommand(command)
+        } else {
             commandMode = true
+            mainHandler.removeCallbacks(commandTimeout)
+            mainHandler.postDelayed(commandTimeout, 9000L)
             say(when (languageIndex) {
                 1 -> "जी, बोलिए।"
                 2 -> "جی، بولیں۔"
-                3 -> "Yes, I'm listening. What's the command?"
-                else -> "Haan boss, bolo kya karna hai."
+                3 -> "Yes, I'm listening."
+                else -> "Ji, boliye."
             })
         }
     }
+
+    private fun hasAny(phrase: String, words: List<String>): Boolean = words.any { phrase.contains(it) }
 
     private fun runCommand(phrase: String) {
         when {
@@ -165,7 +211,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
-            listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
+            isYouTubePhrase(phrase) && hasAny(phrase, listOf("settings", "setting", "सेटिंग", "ترتیبات")) ->
+                openYouTubeSettings()
+            isYouTubePhrase(phrase) && hasAny(phrase, listOf("pause", "रोक", "روک", "وقفہ")) ->
+                controlYouTubePlayback(false, false)
+            isYouTubePhrase(phrase) && hasAny(phrase, listOf("play", "resume", "चलाओ", "چلاؤ")) ->
+                controlYouTubePlayback(true, false)
+            isYouTubePhrase(phrase) && hasAny(phrase, listOf("close", "exit", "band", "बंद", "بند")) ->
+                controlYouTubePlayback(false, true)
+            isYouTubePhrase(phrase) ->
                 openApp("com.google.android.youtube", "Opening YouTube.")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } ->
                 openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Opening camera.")
@@ -334,24 +388,93 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
     }
 
-    private fun say(value: String) {
-        if (ready) tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
+    private fun isYouTubePhrase(phrase: String): Boolean =
+        hasAny(phrase, listOf("youtube", "you tube", "यूट्यूब", "یوٹیوب"))
+
+    private fun openYouTubeSettings() {
+        val accessibility = FridayAccessibilityService.instance
+        val launch = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+        if (launch == null) {
+            say("YouTube app installed nahi hai.")
+            return
+        }
+        val alreadyOpen = accessibility?.isYouTubeForeground() == true
+        if (!alreadyOpen) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(launch) }.onFailure {
+                say("YouTube open nahi ho paya.")
+                return
+            }
+        }
+        say("YouTube settings khol raha hoon.")
+        mainHandler.postDelayed({
+            val service = FridayAccessibilityService.instance
+            val profileOpened = service?.clickFirstVisibleLabel(
+                listOf("You", "Account", "Profile", "You tab", "Your account", "आप", "खाता", "پروفائل")
+            ) == true
+            if (profileOpened) {
+                mainHandler.postDelayed({
+                    val opened = FridayAccessibilityService.instance?.clickFirstVisibleLabel(
+                        listOf("Settings", "सेटिंग", "ترتیبات")
+                    ) == true
+                    say(if (opened) "YouTube settings khul gayi." else "Profile khul gaya. Settings option screen par select karo ya bolo Friday tap Settings.")
+                }, 900L)
+            } else {
+                say("YouTube khol diya. Profile ya You tab par jaakar Settings bolo.")
+            }
+        }, if (alreadyOpen) 350L else 1500L)
     }
 
-    private fun restart(delayMs: Long = 900L) {
+    private fun controlYouTubePlayback(play: Boolean, goHome: Boolean) {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val keyCode = if (play) KeyEvent.KEYCODE_MEDIA_PLAY else KeyEvent.KEYCODE_MEDIA_PAUSE
+        runCatching {
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+        if (goHome) {
+            val service = FridayAccessibilityService.instance
+            if (service?.isYouTubeForeground() == true) {
+                service.goHome()
+                say("YouTube pause karke Home par aa gaya.")
+            } else {
+                say("Media pause command bhej diya. YouTube background mein ho sakta hai.")
+            }
+        } else {
+            say(if (play) "YouTube play command bhej diya." else "YouTube pause command bhej diya.")
+        }
+    }
+
+    private fun say(value: String) {
+        if (ready) {
+            speaking = true
+            val result = tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
+            if (result == TextToSpeech.ERROR) {
+                speaking = false
+                restart(500L)
+            }
+        } else {
+            restart(500L)
+        }
+    }
+
+    private fun restart(delayMs: Long = 850L) {
+        if (restarting) return
         restarting = true
-        android.os.Handler(mainLooper).postDelayed({
+        mainHandler.postDelayed({
             restarting = false
-            if (speech != null && !mediaPlaybackActive) listen()
+            if (speech == null) return@postDelayed
+            if (speaking) restart(500L) else listen()
         }, delayMs)
     }
 
     override fun onDestroy() {
         listening = false
+        mainHandler.removeCallbacks(commandTimeout)
+        mainHandler.removeCallbacksAndMessages(null)
         speech?.destroy()
         speech = null
-        mediaMonitor.removeCallbacks(mediaMonitorTask)
-        audioManager = null
+        speaking = false
         tts?.shutdown()
         tts = null
         super.onDestroy()
