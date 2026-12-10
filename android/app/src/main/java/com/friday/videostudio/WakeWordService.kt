@@ -119,7 +119,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 } else {
                     handle(phrases.firstOrNull().orEmpty())
                 }
-                restart()
+                restart(if (authenticationMode) 2400L else 900L)
             }
         })
     }
@@ -128,7 +128,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (restarting || listening || speech == null) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (authenticationMode) "en-IN" else languageTag)
+            if (authenticationMode) putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -388,12 +389,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (ready) tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
     }
 
-    private fun restart() {
+    private fun restart(delayMs: Long = 900L) {
         restarting = true
         android.os.Handler(mainLooper).postDelayed({
             restarting = false
-            if (speech != null) listen()
-        }, 900)
+            if (speech != null && !mediaPlaybackActive) listen()
+        }, delayMs)
     }
 
     override fun onDestroy() {
