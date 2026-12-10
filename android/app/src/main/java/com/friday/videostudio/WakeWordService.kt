@@ -176,14 +176,23 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun normalizeOwnerPhrase(value: String): String {
+        return value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
     private fun verifyOwnerPhrase(candidate: String): Boolean {
         return runCatching {
             val prefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
             val saltText = prefs.getString("owner_salt", null) ?: return false
             val expectedText = prefs.getString("owner_hash", null) ?: return false
+            val normalized = normalizeOwnerPhrase(candidate)
+            if (normalized.isBlank()) return false
             val salt = Base64.decode(saltText, Base64.NO_WRAP)
             val expected = Base64.decode(expectedText, Base64.NO_WRAP)
-            val spec = PBEKeySpec(candidate.trim().toCharArray(), salt, 120000, 256)
+            val spec = PBEKeySpec(normalized.toCharArray(), salt, 120000, 256)
             val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             spec.clearPassword()
             java.security.MessageDigest.isEqual(expected, actual)
