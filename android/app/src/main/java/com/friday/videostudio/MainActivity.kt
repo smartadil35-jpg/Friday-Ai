@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
     private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        hologramView?.setListening(false)
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
         when {
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
@@ -109,130 +110,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        voicePrefs.edit().remove("owner_salt").remove("owner_hash").apply()
-        window.statusBarColor = Color.rgb(5, 11, 22)
-        window.navigationBarColor = Color.rgb(5, 11, 22)
+        window.statusBarColor = Color.rgb(4, 3, 12)
+        window.navigationBarColor = Color.rgb(4, 3, 12)
         window.decorView.systemUiVisibility = 0
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(2, 8, 19), Color.rgb(5, 20, 34), Color.rgb(2, 7, 17))
-            )
-        }
-        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(28))
-        }
-
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        brand.addView(TextView(this).apply {
-            text = "F R I D A Y"
-            textSize = 25f
-            letterSpacing = 0.16f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-        })
-        brand.addView(TextView(this).apply {
-            text = "STARK-STYLE PERSONAL AI • CONTROL DECK"
-            textSize = 10f
-            letterSpacing = 0.12f
-            setTextColor(Color.rgb(105, 171, 195))
-        })
-        top.addView(brand)
-        top.addView(TextView(this).apply {
-            text = "● SYSTEM ONLINE"
-            textSize = 11f
-            setTextColor(Color.rgb(89, 235, 178))
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(13, 48, 43)); cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), Color.rgb(42, 145, 115))
-            }
-        })
-        content.addView(top)
-        content.addView(TextView(this).apply {
-            text = "NEURAL INTERFACE  /  VOICE • DEVICE • CREATION"
-            textSize = 10f
-            letterSpacing = 0.08f
-            setTextColor(Color.rgb(76, 203, 224))
-            setPadding(0, dp(8), 0, dp(14))
-        })
-
-        val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(246)))
-        visualCard.addView(TextView(this).apply {
-            text = "◈  FRIDAY NEURAL CORE  ◈"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            letterSpacing = 0.18f
-            setTextColor(Color.rgb(93, 222, 242))
-            setPadding(0, dp(8), 0, dp(2))
-        })
-        visualCard.addView(TextView(this).apply {
-            text = "VOICE LINK  •  HANDS-FREE COMMANDS  •  DEVICE BRIDGE"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(145, 169, 190))
-        })
-        content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        val telemetry = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        fun telemetryCell(value: String, caption: String): LinearLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(5, 27, 43))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(0, 112, 145))
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = value
-                textSize = 15f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(80, 230, 248))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = caption
-                textSize = 9f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(130, 175, 194))
-            })
-        }
-        telemetry.addView(telemetryCell("04", "LANGUAGES"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("VOICE", "INTERFACE"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("LIVE", "VOICE MODE"), LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(telemetry, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-        val statusCard = panel()
-        statusCard.addView(sectionTitle("SYSTEM STATUS"))
-        status = TextView(this).apply {
-            text = "FRIDAY is standing by. Say “Friday” to give a voice command."
-            textSize = 13f
-            setTextColor(Color.rgb(220, 235, 245))
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }
-        statusCard.addView(status)
-        content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-        val voiceCard = panel()
-        voiceCard.addView(sectionTitle("VOICE & SECURITY"))
-        voiceCard.addView(TextView(this).apply {
-            text = "Choose your language"
-            textSize = 12f
-            setTextColor(Color.rgb(170, 192, 210))
-        })
         languageSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageLabels)
             setSelection(voicePrefs.getInt("language_index", 0).coerceIn(languageLabels.indices))
@@ -243,120 +124,398 @@ class MainActivity : AppCompatActivity() {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
         }
-        voiceCard.addView(languageSpinner)
-        voiceCard.addView(actionButton("▶  Start background listening") { startFridayListening() })
-        voiceCard.addView(actionButton("■  Stop listening") {
-            stopService(Intent(this, WakeWordService::class.java))
-            status.text = "FRIDAY listening stopped."
-        })
-        voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
-        voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
-        content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
-        val phoneCard = panel()
-        phoneCard.addView(sectionTitle("PHONE SHORTCUTS"))
-        phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
-        phoneCard.addView(actionButton("Open Camera") { openCamera() })
-        phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
-        phoneCard.addView(actionButton("Grant camera permission for flashlight") {
-            if (Build.VERSION.SDK_INT >= 23 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), 4102)
-            } else {
-                Toast.makeText(this, "Camera permission already granted. Say: Friday, flashlight on.", Toast.LENGTH_LONG).show()
+        val root = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(3, 2, 10))
+        }
+        appRoot = root
+        val home = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(18))
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 75, 190))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(27, 5, 25))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(255, 48, 173))
             }
+            setOnClickListener { showDrawer(root) }
+        }
+        top.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(10) })
+
+        val brandIcon = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.friday_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        }
+        top.addView(brandIcon, LinearLayout.LayoutParams(dp(50), dp(50)).apply { marginEnd = dp(9) })
+
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            addView(TextView(this@MainActivity).apply {
+                text = "FRIDAY"
+                textSize = 20f
+                letterSpacing = 0.18f
+                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "AI ASSISTANT"
+                textSize = 9f
+                letterSpacing = 0.28f
+                setTextColor(Color.rgb(255, 105, 205))
+            })
+        }
+        top.addView(brandText)
+        top.addView(TextView(this).apply {
+            text = "●"
+            textSize = 15f
+            setTextColor(Color.rgb(68, 240, 171))
+            setPadding(dp(8), dp(4), dp(4), dp(4))
         })
-        phoneCard.addView(actionButton("Enable FRIDAY screen & device control") {
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            status.text = "FRIDAY service enable karo. Screen labels sirf explicit Read screen/Tap command par access hote hain; sensitive actions blocked hain."
+        home.addView(top)
+
+        val subtitle = TextView(this).apply {
+            text = "NEURAL CORE  /  VOICE INTERFACE"
+            textSize = 10f
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(213, 105, 190))
+            setPadding(0, dp(14), 0, dp(8))
+        }
+        home.addView(subtitle)
+
+        hologramView = HologramView(this)
+        home.addView(hologramView, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val voiceButton = actionButton("🎙  TALK TO FRIDAY") { listen() }.apply {
+            textSize = 15f
+            background = android.graphics.drawable.GradientDrawable().apply {
+                orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
+                colors = intArrayOf(Color.rgb(105, 8, 73), Color.rgb(42, 10, 67))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(255, 55, 183))
+            }
+        }
+        home.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(54)).apply {
+            topMargin = dp(8)
         })
-        phoneCard.addView(actionButton("Home / Back / Recents controls") {
-            val service = FridayAccessibilityService.instance
-            if (service == null) {
-                status.text = "Pehle Accessibility settings mein FRIDAY Device Control enable karo."
+
+        val statusCard = panel().apply {
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(14, 5, 20))
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), Color.rgb(128, 29, 100))
+            }
+        }
+        status = TextView(this).apply {
+            text = "FRIDAY online. Say “Friday” and give your command."
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(241, 211, 237))
+        }
+        statusCard.addView(status)
+        home.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
+        val aiButton = TextView(this).apply {
+            text = "✦  OPEN FRIDAY AI BRAIN"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            letterSpacing = 0.08f
+            setTextColor(Color.rgb(255, 161, 220))
+            setPadding(0, dp(12), 0, dp(4))
+            setOnClickListener { FridayBrain.show(this@MainActivity) }
+        }
+        home.addView(aiButton)
+        root.addView(home, android.widget.FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+    }
+
+    private fun menuRow(label: String, action: String, popup: android.widget.PopupWindow, drawer: LinearLayout) {
+        val row = TextView(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(Color.rgb(246, 230, 246))
+            setPadding(dp(15), dp(13), dp(12), dp(13))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(18, 7, 24))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(94, 28, 83))
+            }
+            setOnClickListener {
+                popup.dismiss()
+                performMenuAction(action)
+            }
+        }
+        drawer.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+    }
+
+    private fun showDrawer(anchor: android.view.View) {
+        val drawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(18), dp(14), dp(22))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(16, 4, 22), Color.rgb(5, 7, 18), Color.rgb(12, 3, 18))
+            ).apply { setStroke(dp(1), Color.rgb(255, 48, 172)) }
+        }
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.friday_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(54), dp(54)))
+        head.addView(TextView(this).apply {
+            text = "FRIDAY\nAI ASSISTANT"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            letterSpacing = 0.12f
+            setPadding(dp(10), 0, 0, 0)
+        })
+        drawer.addView(head)
+        drawer.addView(TextView(this).apply {
+            text = "CONTROL CENTER  •  ALL FEATURES"
+            textSize = 9f
+            letterSpacing = 0.12f
+            setTextColor(Color.rgb(255, 91, 193))
+            setPadding(0, dp(16), 0, dp(10))
+        })
+
+        val scroll = android.widget.ScrollView(this)
+        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(items)
+        val popup = android.widget.PopupWindow(scroll, dp(310), -1, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            elevation = dp(24).toFloat()
+        }
+
+        fun group(title: String, entries: List<Pair<String, String>>) {
+            items.addView(TextView(this).apply {
+                text = title
+                textSize = 10f
+                letterSpacing = 0.18f
+                setTextColor(Color.rgb(255, 99, 198))
+                setPadding(dp(5), dp(13), 0, dp(8))
+            })
+            entries.forEach { menuRow(it.first, it.second, popup, items) }
+        }
+
+        group("FRIDAY CORE", listOf(
+            "⌂   Home" to "home",
+            "✦   Chat with FRIDAY AI" to "brain",
+            "🎙   Voice & Wake Word" to "voice",
+            "▶   Start Background Listening" to "voice_start",
+            "■   Stop Listening" to "voice_stop"
+        ))
+        group("AUTOMATION & SERIES", listOf(
+            "◷   Daily Trading Series · 3 PM–6 PM" to "series",
+            "◎   Self-Improvement Engine" to "self",
+            "▤   Projects, Agents & Workflow" to "agents",
+            "▥   Logs & Daily Reports" to "reports"
+        ))
+        group("CREATION STUDIO", listOf(
+            "▣   Video Studio / Gallery" to "studio",
+            "✧   AI Video Generator" to "ai_video",
+            "✎   Script & Shorts Creator" to "script"
+        ))
+        group("PHONE & DEVICE CONTROL", listOf(
+            "▦   Open / Control Apps" to "apps",
+            "⌘   Device Controls" to "device",
+            "⚙   Phone Settings" to "settings",
+            "♿   Accessibility Setup" to "accessibility"
+        ))
+        group("ACCOUNT & SUPPORT", listOf(
+            "◉   System Status" to "status",
+            "ⓘ   About FRIDAY" to "about"
+        ))
+
+        popup.showAtLocation(anchor, Gravity.START or Gravity.TOP, 0, 0)
+    }
+
+    private fun performMenuAction(action: String) {
+        when (action) {
+            "home" -> status.text = "FRIDAY home is ready."
+            "brain" -> FridayBrain.show(this)
+            "voice" -> showVoiceSettings()
+            "voice_start" -> startFridayListening()
+            "voice_stop" -> {
+                stopService(Intent(this, WakeWordService::class.java))
+                hologramView?.setListening(false)
+                status.text = "Background listening stopped."
+            }
+            "series" -> showDailySeriesInfo()
+            "self" -> showSelfImprovementInfo()
+            "agents" -> showInfoDialog("AI AGENTS & WORKFLOW",
+                "FRIDAY has specialist roles for Research, Coding, Creative, YouTube, Trading Education, Finance and Security. The server runs bounded workflows sequentially; each new external capability needs its own integration and permissions.")
+            "reports" -> showInfoDialog("SYSTEM REPORTS",
+                "Daily quality audit runs at 6:15 PM IST. It checks backend tests, Python compilation and workflow files, then saves a report artifact. It does not silently rewrite production code.")
+            "studio" -> showVideoStudio()
+            "ai_video" -> FridayVideoGenerator.show(this)
+            "script" -> showInfoDialog("SCRIPT & SHORTS CREATOR",
+                "Trading education series: beginner explainers, risk management, chart-reading, trading psychology and verified market news. Default output is a 20–45 second Hindi/Hinglish educational Short.")
+            "apps" -> showAppControl()
+            "device" -> showDeviceControls()
+            "settings" -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            "accessibility" -> {
+                status.text = "Enable FRIDAY Device Control in Android Accessibility settings."
                 startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } else {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("Device controls")
-                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu")) { _, which ->
-                        val ok = when (which) {
-                            0 -> service.goHome()
-                            1 -> service.goBack()
-                            2 -> service.showRecents()
-                            3 -> service.showNotifications()
-                            4 -> service.showQuickSettings()
-                            5 -> service.lockScreen()
-                            6 -> service.scrollDown()
-                            7 -> service.scrollUp()
-                            else -> service.showPowerDialog()
-                        }
-                        status.text = if (ok) "Device action sent." else "Android ne action allow nahi kiya."
-                    }.show()
             }
-        })
-        content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+            "status" -> showInfoDialog("FRIDAY STATUS",
+                "Voice, AI Brain, device shortcuts and video tools are available where Android permissions and provider setup allow them. Background wake listening can be affected by battery settings and Android restrictions.")
+            "about" -> showInfoDialog("ABOUT FRIDAY",
+                "FRIDAY is your personal AI assistant. It uses Android-approved APIs and explicit Accessibility permissions. It cannot bypass Android security or guarantee always-on listening.")
+        }
+    }
 
-        val studioCard = panel()
-        studioCard.addView(sectionTitle("VIDEO STUDIO"))
-        studioCard.addView(actionButton("Choose video from Gallery") { chooseVideo() })
+    private fun showInfoDialog(title: String, message: String) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showVoiceSettings() {
+        (languageSpinner.parent as? android.view.ViewGroup)?.removeView(languageSpinner)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(6))
+        }
+        body.addView(TextView(this).apply {
+            text = "Choose language for speech commands"
+            setTextColor(Color.WHITE)
+        })
+        body.addView(languageSpinner)
+        body.addView(actionButton("Start background listening") { startFridayListening() })
+        body.addView(actionButton("Stop background listening") {
+            stopService(Intent(this, WakeWordService::class.java))
+            hologramView?.setListening(false)
+            status.text = "Background listening stopped."
+        })
+        body.addView(actionButton("Speak to FRIDAY now") { listen() })
+        android.app.AlertDialog.Builder(this)
+            .setTitle("VOICE & WAKE WORD")
+            .setView(body)
+            .setPositiveButton("Done", null)
+            .show()
+    }
+
+    private fun showAppControl() {
+        val labels = arrayOf("YouTube", "WhatsApp", "Instagram", "Chrome", "Google Maps", "Gmail", "Telegram", "Camera", "Phone Settings")
+        val packages = arrayOf(
+            "com.google.android.youtube", "com.whatsapp", "com.instagram.android",
+            "com.android.chrome", "com.google.android.apps.maps", "com.google.android.gm",
+            "org.telegram.messenger", "", ""
+        )
+        android.app.AlertDialog.Builder(this)
+            .setTitle("OPEN APPS")
+            .setItems(labels) { _, which ->
+                when (which) {
+                    7 -> openCamera()
+                    8 -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    else -> openApp(packages[which])
+                }
+            }.show()
+    }
+
+    private fun showDeviceControls() {
+        val service = FridayAccessibilityService.instance
+        if (service == null) {
+            showInfoDialog("ACCESSIBILITY REQUIRED", "Pehle Android Accessibility settings mein FRIDAY Device Control enable karo.")
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("DEVICE CONTROLS")
+            .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu")) { _, which ->
+                val ok = when (which) {
+                    0 -> service.goHome()
+                    1 -> service.goBack()
+                    2 -> service.showRecents()
+                    3 -> service.showNotifications()
+                    4 -> service.showQuickSettings()
+                    5 -> service.lockScreen()
+                    6 -> service.scrollDown()
+                    7 -> service.scrollUp()
+                    else -> service.showPowerDialog()
+                }
+                status.text = if (ok) "Device action sent." else "Android ne action allow nahi kiya."
+            }.show()
+    }
+
+    private fun showVideoStudio() {
         trimStart = EditText(this).apply {
-            hint = "Trim start (seconds), e.g. 0"
+            hint = "Trim start (seconds)"
             setText("0")
             inputType = 2
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(125, 150, 170))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 145, 170))
         }
         trimEnd = EditText(this).apply {
-            hint = "Trim end (seconds), blank = full video"
+            hint = "Trim end (seconds), blank = full"
             inputType = 2
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(125, 150, 170))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 145, 170))
         }
-        studioCard.addView(trimStart)
-        studioCard.addView(trimEnd)
         muteOriginalAudio = android.widget.Switch(this).apply {
             text = "Mute original video audio"
-            isChecked = false
-            setTextColor(Color.rgb(220, 235, 245))
+            setTextColor(Color.WHITE)
         }
-        studioCard.addView(muteOriginalAudio)
         outputQuality = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
                 listOf("Original resolution", "Export 720p", "Export 480p"))
         }
         outputAspect = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Keep original aspect ratio", "Shorts 9:16 (centre crop)", "YouTube 16:9 (centre crop)", "Square 1:1 (centre crop)"))
+                listOf("Keep original aspect ratio", "Shorts 9:16", "YouTube 16:9", "Square 1:1"))
         }
-        studioCard.addView(TextView(this).apply {
-            text = "OUTPUT QUALITY"; setTextColor(Color.rgb(170, 192, 210)); textSize = 12f
-        })
-        studioCard.addView(outputQuality)
-        studioCard.addView(TextView(this).apply {
-            text = "OUTPUT FORMAT"; setTextColor(Color.rgb(170, 192, 210)); textSize = 12f
-        })
-        studioCard.addView(outputAspect)
-        studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
-        studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
-        studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
-        content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        body.addView(trimStart)
+        body.addView(trimEnd)
+        body.addView(muteOriginalAudio)
+        body.addView(TextView(this).apply { text = "Output resolution"; setTextColor(Color.WHITE) })
+        body.addView(outputQuality)
+        body.addView(TextView(this).apply { text = "Aspect ratio"; setTextColor(Color.WHITE) })
+        body.addView(outputAspect)
+        body.addView(actionButton("Choose video from Gallery") { chooseVideo() })
+        body.addView(actionButton("Preview selected video") { previewSelectedVideo() })
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY VIDEO STUDIO")
+            .setView(body)
+            .setPositiveButton("Export to Gallery") { _, _ -> exportSelectedVideo() }
+            .setNegativeButton("AI Video Generator") { _, _ -> FridayVideoGenerator.show(this) }
+            .setNeutralButton("Close", null)
+            .show()
+    }
 
-        content.addView(TextView(this).apply {
-            text = "F R I D A Y   //   SYSTEMS READY"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(87, 121, 146))
-            setPadding(0, dp(8), 0, dp(12))
-        })
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
-        setContentView(root)
+    private fun showDailySeriesInfo() {
+        showInfoDialog("DAILY TRADING SERIES",
+            "Daily schedule (India time):\n03:00–03:30 PM  Research & topic selection\n03:30–04:00 PM  Original Hindi/Hinglish script\n04:00–05:30 PM  Voice, motion-video render & edit\n05:30–06:00 PM  Fact-check, title, description & upload\n\nThe GitHub schedule is configured for 3:00 PM. Upload runs only when FRIDAY server login and YouTube OAuth secrets are configured. Default upload visibility is UNLISTED; set PUBLIC deliberately in repository settings.")
+    }
+
+    private fun showSelfImprovementInfo() {
+        showInfoDialog("SELF-IMPROVEMENT ENGINE",
+            "Daily at 6:15 PM IST FRIDAY runs a quality audit: backend tests, Python syntax checks, workflow validation and a report of failures/gaps. It can recommend improvements, but it will not rewrite or deploy its own production code without review.")
     }
 
     private fun startFridayListening() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+            hologramView?.setListening(true)
             status.text = "Voice control active: say Friday, then your command."
         } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
     }
@@ -380,6 +539,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
         }
+        hologramView?.setListening(true)
         speechRequest.launch(intent)
     }
 
