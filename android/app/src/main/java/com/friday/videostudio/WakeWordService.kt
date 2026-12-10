@@ -106,20 +106,32 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
-            override fun onError(error: Int) { listening = false; restart() }
+            override fun onError(error: Int) {
+                listening = false
+                restart(if (authenticationMode) 1800L else 900L)
+            }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
                 val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.map { it.lowercase(Locale.ROOT).trim() }
+                    ?.map { it.trim() }
                     ?.filter { it.isNotBlank() }.orEmpty()
+
                 if (authenticationMode) {
+                    // Never treat a misheard phrase as a final password attempt.
+                    // Check every recognition alternative and keep the auth session open on mismatch.
                     val matched = phrases.firstOrNull { verifyOwnerPhrase(it) }
-                    if (matched != null) handle(matched)
-                    else handle(phrases.firstOrNull().orEmpty())
+                    if (matched != null) {
+                        handle(matched)
+                        restart(1800L)
+                    } else {
+                        say("I could not recognize that. Please say your owner passphrase again.")
+                        restart(2800L)
+                    }
                 } else {
                     handle(phrases.firstOrNull().orEmpty())
+                    // The wake-word response must finish before the passphrase listener starts.
+                    restart(if (authenticationMode) 2600L else 900L)
                 }
-                restart(if (authenticationMode) 2400L else 900L)
             }
         })
     }
