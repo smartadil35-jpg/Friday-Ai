@@ -19,6 +19,7 @@ from .agents import (
 from .orchestration import build_task_plan
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
 from .auth import auth_configured, create_session, verify_login, verify_session
+from .youtube_controller import router as youtube_router
 
 logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
@@ -29,14 +30,14 @@ origins = [x.strip() for x in os.getenv(
 ).split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware, allow_origins=origins, allow_credentials=False,
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"]
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"]
 )
 
 # Lightweight per-process abuse guard. For multiple replicas, replace with a
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/trading/video/kie/create", "/auth/login",
+    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/trading/video/kie/create", "/auth/login", "/youtube/videos/upload", "/youtube/channel/branding",
 }
 _AUTH_PATHS = {
     "/agents", "/chat", "/orchestrate", "/trading/shorts",
@@ -51,7 +52,7 @@ _request_times = defaultdict(deque)
 async def limit_expensive_requests(request, call_next):
     if request.method == "OPTIONS":
         return await call_next(request)
-    if request.url.path in _AUTH_PATHS:
+    if (request.url.path in _AUTH_PATHS or (request.url.path.startswith("/youtube/") and request.url.path != "/youtube/oauth/callback")):
         if not auth_configured():
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=503, content={"detail": "Login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD and FRIDAY_AUTH_SECRET in the server environment."})
