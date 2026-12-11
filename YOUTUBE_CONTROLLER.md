@@ -16,6 +16,7 @@ All routes except the Google OAuth callback require the existing FRIDAY bearer s
 - `GET /youtube/oauth/start` and `GET /youtube/oauth/callback` — one-time Google OAuth connection.
 - `GET /youtube/channel` — reads the authorized channel, description, keywords, counts and uploads playlist.
 - `PATCH /youtube/channel/branding` — updates channel description, keywords, country and default language while preserving other writable branding values.
+- `POST /youtube/channel/banner` — uploads and applies a banner image using YouTube's banner flow.
 - `GET /youtube/categories?region_code=IN` — lists assignable video categories.
 - `POST /youtube/videos/upload` — resumable upload; private by default, and public upload requires an explicit confirmation field.
 - `PATCH /youtube/videos/{video_id}/metadata` — updates title, description, tags and category.
@@ -41,7 +42,7 @@ The refresh token is encrypted before being stored. A persistent volume is requi
 
 ## Important API limits
 
-- The Data API can edit channel description/keywords and upload a channel banner through the banner workflow, but it ignores channel title writes. The channel title and profile picture must be changed manually in YouTube Studio unless a supported Studio workflow is added.
+- The Data API can edit channel description/keywords and has a banner upload flow, but it ignores channel title writes. The channel title and profile picture must be changed manually in YouTube Studio unless a supported Studio workflow is added.
 - Video category is a video-level setting, not a single channel-wide category.
 - Community posts and some Studio-only controls are not exposed as a general public Data API surface.
 - Analytics requires the separate read-only Analytics OAuth scope.
