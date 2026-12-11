@@ -1,5 +1,8 @@
 package com.friday.videostudio
 
+import android.content.Context
+import android.net.Uri
+
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -60,6 +63,73 @@ object FridayAiSession {
                 }
             } catch (error: Exception) {
                 callback(null, "FRIDAY connection failed: " + (error.message ?: "network error"))
+            }
+        }
+    }
+
+    /** Stream a selected MediaStore video to FRIDAY's YouTube upload route. */
+    fun uploadVideo(
+        context: Context,
+        uri: Uri,
+        fileName: String,
+        mimeType: String,
+        metadata: JSONObject,
+        callback: (JSONObject?, String?) -> Unit
+    ) {
+        val base = serverUrl
+        val token = bearerToken
+        if (base.isNullOrBlank() || token.isNullOrBlank()) {
+            callback(null, "FRIDAY AI Brain login ready nahi hai. App mein pehle sign in karo.")
+            return
+        }
+        worker.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val boundary = "FridayBoundary" + System.currentTimeMillis().toString()
+                connection = (URL("$base/youtube/videos/upload").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 30000
+                    readTimeout = 0
+                    doOutput = true
+                    setChunkedStreamingMode(256 * 1024)
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                }
+                val safeName = fileName.replace("\"", "_").replace("\r", "_").replace("\n", "_")
+                connection.outputStream.use { output ->
+                    fun writeText(value: String) {
+                        output.write(value.toByteArray(StandardCharsets.UTF_8))
+                    }
+                    writeText("--$boundary\r\nContent-Disposition: form-data; name=\"metadata_json\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n")
+                    writeText(metadata.toString())
+                    writeText("\r\n--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $mimeType\r\n\r\n")
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Gallery video could not be opened.")
+                    input.use { source ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    writeText("\r\n--$boundary--\r\n")
+                    output.flush()
+                }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream.bufferedReader().use { it.readText() }
+                if (code == 401) {
+                    clear()
+                    callback(null, "FRIDAY login expire ho gaya. App mein dobara sign in karo.")
+                } else if (code !in 200..299) {
+                    val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                    callback(null, "YouTube upload failed: $detail")
+                } else callback(JSONObject(raw), null)
+            } catch (error: Exception) {
+                callback(null, "YouTube upload connection failed: " + (error.message ?: "network error"))
+            } finally {
+                connection?.disconnect()
             }
         }
     }
