@@ -358,12 +358,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(root)
         handleSharedVideo(intent)
+        handleVoiceAction(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleSharedVideo(intent)
+        handleVoiceAction(intent)
     }
 
     /** Import a video shared from another app directly into Movies/FRIDAY. */
@@ -416,6 +418,33 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { status.text = "Video import failed: ${error.message}" }
             }
         }.start()
+    }
+
+    private fun handleVoiceAction(sourceIntent: Intent?) {
+        if (sourceIntent?.action != FridayYoutubeController.ACTION_UPLOAD_LATEST) return
+        val permissions = if (Build.VERSION.SDK_INT >= 34) {
+            arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val hasFull = ContextCompat.checkSelfPermission(this, permissions[0]) == PackageManager.PERMISSION_GRANTED
+        val hasSelected = Build.VERSION.SDK_INT >= 34 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+        if (hasFull || hasSelected) FridayYoutubeController.uploadLatest(this)
+        else requestPermissions(permissions, FridayYoutubeController.VIDEO_PERMISSION_REQUEST)
+    }
+
+    @Deprecated("Deprecated in Android API; retained for runtime permission callback compatibility.")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != FridayYoutubeController.VIDEO_PERMISSION_REQUEST) return
+        val hasFull = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+        val hasSelected = Build.VERSION.SDK_INT >= 34 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+        if (hasFull || hasSelected) FridayYoutubeController.uploadLatest(this)
+        else Toast.makeText(this, "Gallery video permission zaroori hai.", Toast.LENGTH_LONG).show()
     }
 
     private fun startFridayListening() {
