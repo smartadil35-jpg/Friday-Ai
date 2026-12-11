@@ -29,3 +29,13 @@ services:
         sync: false
       - key: AGNES_BASE_URL
         value: https://apihub.agnes-ai.com/v1
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REDIRECT_URI
+        sync: false
+      - key: FRIDAY_YOUTUBE_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: FRIDAY_YOUTUBE_TOKEN_DB_PATH
+        value: /var/data/friday_youtube.sqlite3
