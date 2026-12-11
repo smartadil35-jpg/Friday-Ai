@@ -412,10 +412,11 @@ async def upload_video(
             raise HTTPException(status_code=502, detail="YouTube did not create a resumable upload session.")
         upload_url = init.headers["Location"]
         offset = 0
+        no_ack_retries = 0
         result: dict[str, Any] | None = None
-        await file.seek(0)
         async with httpx.AsyncClient(timeout=httpx.Timeout(connect=30, read=600, write=600, pool=30)) as client:
             while offset < total:
+                await file.seek(offset)
                 chunk = await file.read(min(_CHUNK_SIZE, total - offset))
                 if not chunk:
                     raise HTTPException(status_code=502, detail="Video upload stream ended before the full file was sent.")
@@ -436,7 +437,20 @@ async def upload_video(
                     except (ValueError, AttributeError):
                         detail = response.text
                     raise HTTPException(status_code=502, detail=f"YouTube upload failed (HTTP {response.status_code}): {str(detail)[:300]}")
-                offset = end + 1
+                acknowledged = response.headers.get("Range")
+                if not acknowledged:
+                    no_ack_retries += 1
+                    if no_ack_retries > 3:
+                        raise HTTPException(status_code=502, detail="YouTube did not acknowledge uploaded chunks; stop and check the upload before retrying.")
+                    continue
+                try:
+                    next_offset = int(acknowledged.rsplit("-", 1)[-1]) + 1
+                except ValueError as exc:
+                    raise HTTPException(status_code=502, detail="YouTube returned an invalid resumable upload offset.") from exc
+                if next_offset <= offset or next_offset > end + 1:
+                    raise HTTPException(status_code=502, detail="YouTube returned an unexpected resumable upload offset.")
+                offset = next_offset
+                no_ack_retries = 0
         if not result or not result.get("id"):
             raise HTTPException(status_code=502, detail="YouTube upload did not return a video ID.")
         return {"status": "uploaded", "video_id": result["id"], "privacy_status": metadata.privacy_status,
