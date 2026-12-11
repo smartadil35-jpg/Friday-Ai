@@ -282,7 +282,10 @@ async def update_channel_branding(request: BrandingUpdate):
     if not items:
         raise HTTPException(status_code=404, detail="No channel found.")
     channel = items[0]
-    channel_settings = dict((channel.get("brandingSettings") or {}).get("channel") or {})
+    existing = (channel.get("brandingSettings") or {}).get("channel") or {}
+    writable = ("country", "defaultLanguage", "description", "keywords",
+                "trackingAnalyticsAccountId", "unsubscribedTrailer")
+    channel_settings = {key: existing[key] for key in writable if key in existing}
     if request.description is not None:
         channel_settings["description"] = request.description
     if request.keywords is not None:
@@ -350,19 +353,8 @@ async def upload_video(
     total = file.size
     if not total or total > 20 * 1024 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Video must be between 1 byte and 20 GB for this FRIDAY upload route.")
-    start = await _google_json(
-        "POST", f"{YT_UPLOAD_API}/videos",
-        token,
-        params={"uploadType": "resumable", "part": "snippet,status"},
-        headers={
-            "Content-Type": "application/json; charset=UTF-8",
-            "X-Upload-Content-Type": file.content_type or "application/octet-stream",
-            "X-Upload-Content-Length": str(total),
-        },
-        json=_video_body(metadata),
-    )
-    # Initiation response is normally 200 with a Location header. Fetch it again
-    # using a raw request because the shared JSON helper returns only the body.
+    # Start one resumable session. Video bytes are streamed in 8 MiB chunks
+    # so FRIDAY does not load the whole video into RAM.
     try:
         async with httpx.AsyncClient(timeout=60) as client:
             init = await client.post(
