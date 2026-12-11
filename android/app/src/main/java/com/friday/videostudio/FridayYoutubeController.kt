@@ -148,7 +148,7 @@ object FridayYoutubeController {
                 MediaStore.Video.Media.DISPLAY_NAME,
                 MediaStore.Video.Media.MIME_TYPE
             )
-            val sort = "\${MediaStore.Video.Media.DATE_MODIFIED} DESC"
+            val sort = "${MediaStore.Video.Media.DATE_MODIFIED} DESC"
             val cursor = activity.contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 projection, null, null, sort
@@ -194,7 +194,7 @@ object FridayYoutubeController {
             val metadata = parseMetadata(answer, cleanName)
             Handler(Looper.getMainLooper()).post {
                 if (activity.isFinishing) return@post
-                val preview = "File: $fileName\n\nTitle: \${metadata.optString("title")}\n\nCategory: Education\nVisibility: PRIVATE\n\nFRIDAY will upload this file to the connected YouTube channel."
+                val preview = "File: $fileName\n\nTitle: ${metadata.optString("title")}\n\nCategory: Education\nVisibility: PRIVATE\n\nFRIDAY will upload this file to the connected YouTube channel."
                 AlertDialog.Builder(activity)
                     .setTitle("Confirm YouTube upload")
                     .setMessage(preview)
