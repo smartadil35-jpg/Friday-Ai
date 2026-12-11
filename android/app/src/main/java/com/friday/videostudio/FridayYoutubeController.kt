@@ -121,13 +121,21 @@ object FridayYoutubeController {
             showMessage(activity, "Pehle FRIDAY app mein AI Brain login karo. Uske baad YouTube upload kar sakte ho.")
             return
         }
-        val permission = if (Build.VERSION.SDK_INT >= 33) {
-            Manifest.permission.READ_MEDIA_VIDEO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        if (ContextCompat.checkSelfPermission(activity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(arrayOf(permission), VIDEO_PERMISSION_REQUEST)
+        val hasFullAccess = ContextCompat.checkSelfPermission(
+            activity, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val hasSelectedAccess = Build.VERSION.SDK_INT >= 34 &&
+            ContextCompat.checkSelfPermission(activity, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasFullAccess && !hasSelectedAccess) {
+            val permissions = if (Build.VERSION.SDK_INT >= 34) {
+                arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            } else if (Build.VERSION.SDK_INT >= 33) {
+                arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+            } else {
+                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            activity.requestPermissions(permissions, VIDEO_PERMISSION_REQUEST)
             return
         }
 
