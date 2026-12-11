@@ -24,6 +24,46 @@ object FridayAiSession {
         bearerToken = null
     }
 
+    /** Authenticated GET helper for FRIDAY's connected service controllers. */
+    fun get(path: String, callback: (JSONObject?, String?) -> Unit) {
+        val base = serverUrl
+        val token = bearerToken
+        if (base.isNullOrBlank() || token.isNullOrBlank()) {
+            callback(null, "FRIDAY AI Brain login ready nahi hai. App mein pehle sign in karo.")
+            return
+        }
+        if (!path.startsWith("/") || path.contains("..")) {
+            callback(null, "Invalid FRIDAY endpoint.")
+            return
+        }
+        worker.execute {
+            try {
+                val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 45000
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                try {
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                    val raw = stream.bufferedReader().use { it.readText() }
+                    if (code == 401) {
+                        clear()
+                        callback(null, "FRIDAY login expire ho gaya. App mein dobara sign in karo.")
+                    } else if (code !in 200..299) {
+                        val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                        callback(null, "Request failed: $detail")
+                    } else callback(JSONObject(raw), null)
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (error: Exception) {
+                callback(null, "FRIDAY connection failed: " + (error.message ?: "network error"))
+            }
+        }
+    }
+
     fun ask(message: String, callback: (String) -> Unit) {
         val base = serverUrl
         val token = bearerToken
