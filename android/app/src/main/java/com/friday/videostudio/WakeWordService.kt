@@ -182,6 +182,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
+            listOf("connect youtube", "youtube connect", "youtube jodo", "youtube ko connect", "यूट्यूब जोड़ो", "یوٹیوب جوڑو").any { phrase.contains(it) } ->
+                FridayYoutubeController.connect(this) { message -> say(message) }
+            listOf("youtube analytics", "channel analytics", "youtube ke views", "channel ke views", "यूट्यूब एनालिटिक्स", "چینل اینالیٹکس").any { phrase.contains(it) } ->
+                FridayYoutubeController.analytics(this) { message -> say(message) }
+            listOf("channel status", "youtube channel", "mera channel check", "my channel status", "चैनल चेक", "چینل چیک").any { phrase.contains(it) } ->
+                FridayYoutubeController.checkChannel(this) { message -> say(message) }
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
                 openApp("com.google.android.youtube", "Opening YouTube.")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } ->
