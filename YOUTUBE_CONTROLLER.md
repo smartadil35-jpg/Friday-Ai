@@ -1,6 +1,6 @@
 # FRIDAY YouTube Controller
 
-Status: backend controller routes are implemented in this feature branch; Android voice/UI hand-off and real Google OAuth verification still require configuration and device testing.
+Status: backend controller routes and Android controller menu/voice adapters are present in this feature branch. The app can start OAuth, read channel/analytics, locate the latest Gallery video, draft metadata and upload it as Private after an on-screen confirmation. Real Google OAuth, CI compilation and Vivo device testing are still pending.
 
 ## Candidate channel brand
 
@@ -19,6 +19,7 @@ All routes except the Google OAuth callback require the existing FRIDAY bearer s
 - `POST /youtube/channel/banner` — uploads and applies a banner image using YouTube's banner flow.
 - `GET /youtube/categories?region_code=IN` — lists assignable video categories.
 - `POST /youtube/videos/upload` — resumable upload; private by default, and public upload requires an explicit confirmation field.
+- Android voice command `Friday, upload latest video` — opens the app, finds the newest accessible Gallery video, asks FRIDAY AI to draft title/description/tags from the filename, shows an upload preview, and uploads as Private only after the user taps confirmation.
 - `PATCH /youtube/videos/{video_id}/metadata` — updates title, description, tags and category.
 - `POST /youtube/videos/{video_id}/visibility` — private/unlisted by default; public visibility requires explicit confirmation.
 - `POST /youtube/videos/{video_id}/thumbnail` — sets a JPEG/PNG thumbnail.
@@ -52,8 +53,8 @@ The refresh token is encrypted before being stored. A persistent volume is requi
 
 ## Current gaps before calling FRIDAY a complete controller
 
-- The native Android app still needs the YouTube setup screen and voice-command adapters for these routes.
-- Gallery's latest-video selection and multipart upload need end-to-end Android integration.
-- Banner upload and profile-picture/title Studio actions remain to be completed/handled manually.
-- Real OAuth callback, persistence, video upload and analytics need live account testing.
-- Add integration tests for the Google API error paths and upload resume/retry behavior.
+- The Android controller menu and voice adapters are written but still need a successful CI compile and real-device tests.
+- The latest-video upload relies on Android media permission; on Android 14+ a limited selected-video permission may expose only the media the user granted.
+- A banner upload endpoint is present but still needs live verification. Profile-picture and channel-title changes remain a manual YouTube Studio step.
+- Real OAuth callback, persistent-token behavior, video upload, banner update and analytics need live account testing.
+- Add automated integration tests for Google API error paths and upload resume/retry behavior.
