@@ -356,6 +356,65 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(root)
+        handleSharedVideo(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedVideo(intent)
+    }
+
+    /** Import a video shared from another app directly into Movies/FRIDAY. */
+    private fun handleSharedVideo(sourceIntent: Intent?) {
+        if (sourceIntent?.action != Intent.ACTION_SEND) return
+        val sharedUri = if (Build.VERSION.SDK_INT >= 33) {
+            sourceIntent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            sourceIntent.getParcelableExtra(Intent.EXTRA_STREAM) as? android.net.Uri
+        } ?: return
+        val mime = contentResolver.getType(sharedUri) ?: sourceIntent.type.orEmpty()
+        if (!mime.startsWith("video/")) {
+            status.text = "Shared file video nahi hai."
+            return
+        }
+        status.text = "Shared video FRIDAY Gallery mein import ho raha hai…"
+        Thread {
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "FRIDAY_SHARED_${System.currentTimeMillis()}.mp4")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FRIDAY")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                }
+                val target = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Gallery destination unavailable")
+                try {
+                    val input = contentResolver.openInputStream(sharedUri)
+                        ?: throw IllegalStateException("Shared video could not be opened")
+                    val output = contentResolver.openOutputStream(target)
+                        ?: throw IllegalStateException("Gallery output unavailable")
+                    input.use { src -> output.use { dst -> src.copyTo(dst) } }
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        contentResolver.update(target, ContentValues().apply {
+                            put(MediaStore.Video.Media.IS_PENDING, 0)
+                        }, null, null)
+                    }
+                    runOnUiThread {
+                        selectedUri = target
+                        status.text = "Video FRIDAY Gallery mein save ho gaya. Ab FRIDAY ise use kar sakta hai."
+                    }
+                } catch (error: Exception) {
+                    contentResolver.delete(target, null, null)
+                    throw error
+                }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "Video import failed: ${error.message}" }
+            }
+        }.start()
     }
 
     private fun startFridayListening() {
