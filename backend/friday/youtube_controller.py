@@ -267,6 +267,46 @@ async def youtube_channel():
     }
 
 
+@router.post("/channel/banner")
+async def update_channel_banner(file: UploadFile = File(...)):
+    """Upload and apply a channel banner using YouTube's documented two-call flow."""
+    token = await _access_token()
+    if file.content_type not in ("image/jpeg", "image/png"):
+        raise HTTPException(status_code=415, detail="Channel banner must be JPEG or PNG.")
+    raw = await file.read(6 * 1024 * 1024 + 1)
+    if len(raw) > 6 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="YouTube channel banner must be 6 MB or smaller.")
+    try:
+        async with httpx.AsyncClient(timeout=90) as client:
+            upload = await client.post(
+                f"{YT_UPLOAD_API}/channelBanners/insert",
+                params={"uploadType": "media"},
+                headers={"Authorization": f"Bearer {token}", "Content-Type": file.content_type},
+                content=raw,
+            )
+        if upload.status_code >= 400:
+            detail = upload.json().get("error", {}).get("message", upload.text[:300])
+            raise HTTPException(status_code=502, detail=f"YouTube banner upload failed: {detail}")
+        banner_url = upload.json().get("url")
+        if not banner_url:
+            raise HTTPException(status_code=502, detail="YouTube banner upload returned no URL.")
+        channel_data = await _google_json(
+            "GET", f"{YT_API}/channels", token,
+            params={"part": "id", "mine": "true"},
+        )
+        channels = channel_data.get("items") or []
+        if not channels:
+            raise HTTPException(status_code=404, detail="No authorized YouTube channel found.")
+        updated = await _google_json(
+            "PUT", f"{YT_API}/channels", token,
+            params={"part": "brandingSettings"},
+            json={"id": channels[0]["id"], "brandingSettings": {"image": {"bannerExternalUrl": banner_url}}},
+        )
+        return {"status": "submitted", "banner_url": banner_url, "channel_update": updated}
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Channel banner update failed. Check the channel in YouTube Studio before retrying.") from exc
+
+
 class BrandingUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     keywords: str | None = Field(default=None, max_length=500)
