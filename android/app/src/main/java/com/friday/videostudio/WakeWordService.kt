@@ -93,9 +93,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
+                val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.map { it.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ") }
+                    .orEmpty()
+                handle(phrases)
                 restart()
             }
         })
@@ -113,11 +114,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
-    private fun handle(phrase: String) {
+    private fun handle(phrases: List<String>) {
+        val phrase = phrases.firstOrNull().orEmpty()
         if (phrase.isBlank()) return
         if (authenticationMode) {
             authenticationMode = false
-            if (verifyOwnerPhrase(phrase)) {
+            if (phrases.any { verifyOwnerPhrase(it) }) {
                 commandMode = true
                 say(when (languageIndex) {
                     1 -> "पहचान phrase सही है। अब command बताइए।"
