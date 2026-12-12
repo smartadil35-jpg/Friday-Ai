@@ -10,7 +10,7 @@ def test_agent_registry_has_expected_specialists():
     assert {
         "general", "research", "coding", "creative", "youtube", "trading",
         "finance", "security", "video_generator", "video_editor", "website_developer",
-        "instagram_manager", "upwork_freelancer", "facebook_manager",
+        "instagram_manager", "upwork_freelancer", "facebook_manager", "x_twitter_manager",
     } <= set(AGENTS)
 
 
@@ -60,6 +60,11 @@ def test_router_selects_instagram_manager_for_instagram_content():
 
 def test_router_selects_facebook_manager_for_facebook_content():
     assert choose_agent("Prepare a Facebook Page post about stock market basics") == "facebook_manager"
+
+
+def test_router_selects_x_twitter_manager_for_x_posts_and_threads():
+    assert choose_agent("Draft an X thread about trading psychology") == "x_twitter_manager"
+    assert choose_agent("Create a Twitter post about new video editing tips") == "x_twitter_manager"
 
 
 def test_router_selects_upwork_freelancer_for_upwork_tasks():
