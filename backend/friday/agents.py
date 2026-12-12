@@ -147,6 +147,33 @@ Return: concept; scene-by-scene timeline; character/style bible; complete video-
 
 def choose_agent(message: str) -> str:
     text = message.lower()
+
+    # Explicit task targets take precedence over topic words. For example,
+    # "make an Instagram post about trading" belongs to Instagram, not the
+    # trading research agent; "make a trading video" belongs to video generation.
+    priority_rules = [
+        ("upwork_freelancer", ("upwork", "freelanc", "client proposal", "job proposal")),
+        ("video_generator", (
+            "generate video", "make a video", "create a video", "video generator",
+            "video prompt", "thumbnail prompt", "video banao", "video bana",
+            "video generate", "shorts banao", "clip banao", "reel banao"
+        )),
+        ("website_developer", (
+            "website", "web app", "landing page", "html", "css", "frontend",
+            "web developer", "website banao", "website bana", "site banao"
+        )),
+        ("instagram_manager", (
+            "instagram", "insta", "instagram post", "instagram caption",
+            "instagram reel", "insta post", "insta caption"
+        )),
+        ("facebook_manager", (
+            "facebook", "fb page", "meta page", "facebook post", "facebook caption"
+        )),
+    ]
+    for agent_id, keywords in priority_rules:
+        if any(word in text for word in keywords):
+            return agent_id
+
     trading_terms = (
         "trading", "trader", "stock market", "share market", "nifty", "sensex",
         "intraday", "options", "futures", "candlestick", "technical analysis",
@@ -156,11 +183,6 @@ def choose_agent(message: str) -> str:
         return "trading"
 
     rules = [
-        ("upwork_freelancer", ("upwork", "freelanc", "client proposal", "job proposal")),
-        ("instagram_manager", ("instagram", "insta", "reels", "reel")),
-        ("facebook_manager", ("facebook", "fb page", "meta page")),
-        ("website_developer", ("website", "web app", "landing page", "html", "css", "frontend", "web developer", "website banao", "website bana", "site banao")),
-        ("video_generator", ("generate video", "make a video", "create a video", "video generator", "video prompt", "thumbnail prompt", "video banao", "video bana", "video generate", "video banane", "shorts banao", "reel banao")),
         ("youtube", ("youtube", "thumbnail", "video idea", "views", "channel", "shorts")),
         ("coding", ("code", "python", "javascript", "bug", "github", "program", "api")),
         ("research", ("research", "compare", "latest", "source", "investigate")),
