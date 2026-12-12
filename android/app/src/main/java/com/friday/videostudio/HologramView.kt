@@ -3,6 +3,8 @@ package com.friday.videostudio
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.RectF
 import android.view.View
 import kotlin.math.sin
@@ -14,6 +16,8 @@ class HologramView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
     }
     private var phase = 0f
+    private val selectedFridayLogo: Bitmap? =
+        BitmapFactory.decodeResource(context.resources, R.drawable.friday_selected_logo)
 
     private fun drawAndroidAvatar(canvas: Canvas, cx: Float, centerY: Float) {
         val face = RectF(cx - 43f, centerY - 57f, cx + 43f, centerY + 56f)
@@ -145,8 +149,24 @@ class HologramView(context: Context) : View(context) {
         canvas.drawArc(RectF(cx-radius*1.08f, cy-radius*1.08f, cx+radius*1.08f, cy+radius*1.08f),
             phase*0.7f, 42f, false, paint)
 
-        // Female-coded android portrait in the reactive hologram core.
-        drawAndroidAvatar(canvas, cx, cy - 24f)
+        // Owner-selected female Android mark sits inside the animated pink core.
+        // The launcher icon, home header and hologram now share the same logo asset.
+        val logo = selectedFridayLogo
+        if (logo != null) {
+            val logoSize = radius * 1.72f
+            val logoRect = RectF(
+                cx - logoSize / 2f,
+                cy - logoSize / 2f,
+                cx + logoSize / 2f,
+                cy + logoSize / 2f
+            )
+            paint.style = Paint.Style.FILL
+            paint.alpha = 242
+            paint.color = 0xFFFFFFFF.toInt()
+            canvas.drawBitmap(logo, null, logoRect, paint)
+        } else {
+            drawAndroidAvatar(canvas, cx, cy - 24f)
+        }
 
         // FRIDAY brand badge beneath the holographic avatar.
         paint.style = Paint.Style.FILL
