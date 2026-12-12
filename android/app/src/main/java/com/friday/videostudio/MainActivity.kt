@@ -584,9 +584,9 @@ class MainActivity : AppCompatActivity() {
                 FridayYoutubeController.analytics(this) { announce(it) }
             listOf("channel status", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
                 FridayYoutubeController.checkChannel(this) { announce(it) }
-            listOf("channel professional", "youtube channel setup", "channel branding", "channel professional banao").any { phrase.contains(it) } ->
+            listOf("channel professional", "youtube channel setup", "channel branding", "channel professional banao", "youtube auto setup").any { phrase.contains(it) } ->
                 FridayYoutubeController.prepareBranding(this)
-            listOf("youtube controller", "youtube auto setup").any { phrase.contains(it) } ->
+            phrase.contains("youtube controller") ->
                 FridayYoutubeController.show(this)
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } -> openApp("com.whatsapp", "WhatsApp")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } -> openApp("com.google.android.chrome", "Chrome")
