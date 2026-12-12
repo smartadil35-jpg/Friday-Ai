@@ -1,6 +1,9 @@
 name: Build FRIDAY Android APK
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/friday-single-login-agent-suite
 permissions:
   contents: read
 jobs:
