@@ -7,7 +7,11 @@ from friday.agents import (
 
 
 def test_agent_registry_has_expected_specialists():
-    assert {"general", "research", "coding", "creative", "youtube", "trading", "finance", "security"} <= set(AGENTS)
+    assert {
+        "general", "research", "coding", "creative", "youtube", "trading",
+        "finance", "security", "video_generator", "website_developer",
+        "instagram_manager", "upwork_freelancer", "facebook_manager",
+    } <= set(AGENTS)
 
 
 def test_router_selects_youtube():
@@ -18,6 +22,27 @@ def test_router_selects_trading_for_channel_topics():
     assert choose_agent("Make a Hindi trading Shorts script about Nifty risk management") == "trading"
     assert choose_agent("Explain candlestick patterns") == "trading"
     assert choose_agent("Latest stock market news") == "trading"
+
+
+def test_router_selects_video_generator_for_video_creation_even_on_trading_topics():
+    assert choose_agent("Video banao about trading psychology") == "video_generator"
+    assert choose_agent("Create a 10 second video about Nifty risk management") == "video_generator"
+
+
+def test_router_selects_website_developer_for_website_requests():
+    assert choose_agent("Website banao for my trading education channel") == "website_developer"
+
+
+def test_router_selects_instagram_manager_for_instagram_content():
+    assert choose_agent("Create an Instagram post about trading psychology") == "instagram_manager"
+
+
+def test_router_selects_facebook_manager_for_facebook_content():
+    assert choose_agent("Prepare a Facebook Page post about stock market basics") == "facebook_manager"
+
+
+def test_router_selects_upwork_freelancer_for_upwork_tasks():
+    assert choose_agent("Find Upwork projects and draft client proposals") == "upwork_freelancer"
 
 
 def test_trading_shorts_prompt_uses_requested_topic_and_duration():
