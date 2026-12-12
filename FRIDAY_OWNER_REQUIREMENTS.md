@@ -50,3 +50,10 @@ This file consolidates the owner's FRIDAY requests from 11–12 December 2026. I
 - Android WorkManager is not an exact-time scheduler.
 - Leonardo Production API access/credits may be separate from the web-app subscription; never assume web credits grant API access.
 - Instagram/Facebook/Upwork/website actions require their official integrations, account permissions and approval.
+
+
+## Existing GitHub work that must be preserved and integrated
+- PR #3 (free template-based Shorts renderer) is an independent draft based on main; assess and connect its workflow to the native app only if it passes tests.
+- PR #4 → #5 → #6 → #8 → #9 is the current stacked native integration chain. These PRs are open drafts and are not merged into main.
+- PR #7 (multi-genre AI video director/editor planning) is a separate draft based on the #5 branch, not currently in the #9 dependency chain. Integrate its useful director/planning capability into the final chain without discarding the native Pro Editor work from #6.
+- Before merging, validate the full stack and resolve overlapping Android/backend files. Do not merge a downstream PR before its base changes are present.
