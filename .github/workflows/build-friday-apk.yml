@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/friday-single-login-agent-suite
+      - feat/friday-pro-video-editor
 permissions:
   contents: read
 jobs:
