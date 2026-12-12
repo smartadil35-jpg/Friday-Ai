@@ -186,7 +186,7 @@ object FridayAiSession {
                 }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val raw = stream.bufferedReader().use { it.readText() }
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code == 401) {
                     clear()
                     callback(null, "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
@@ -196,6 +196,69 @@ object FridayAiSession {
                 } else callback(JSONObject(raw), null)
             } catch (error: Exception) {
                 callback(null, "YouTube upload connection failed: " + (error.message ?: "network error"))
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
+    /** Upload an owner-selected JPEG/PNG banner to the authenticated FRIDAY YouTube endpoint. */
+    fun uploadChannelBanner(
+        context: Context,
+        uri: Uri,
+        fileName: String,
+        mimeType: String,
+        callback: (JSONObject?, String?) -> Unit
+    ) {
+        val base = serverUrl
+        val token = bearerToken
+        if (base.isNullOrBlank() || token.isNullOrBlank()) {
+            callback(null, "FRIDAY AI Brain mein ek baar sign in karo.")
+            return
+        }
+        if (mimeType !in listOf("image/jpeg", "image/png")) {
+            callback(null, "YouTube banner ke liye JPEG ya PNG image select karo.")
+            return
+        }
+        worker.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val boundary = "FridayBanner" + System.currentTimeMillis().toString()
+                connection = (URL("$base/youtube/channel/banner").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 30000
+                    readTimeout = 120000
+                    doOutput = true
+                    setChunkedStreamingMode(128 * 1024)
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                }
+                val safeName = fileName.replace("\"", "_").replace("\r", "_").replace("\n", "_")
+                connection.outputStream.use { output ->
+                    output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $mimeType\r\n\r\n".toByteArray(StandardCharsets.UTF_8))
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                        }
+                    } ?: throw IllegalStateException("Selected banner image could not be opened.")
+                    output.write("\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
+                    output.flush()
+                }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code == 401) {
+                    clear()
+                    callback(null, "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
+                } else if (code !in 200..299) {
+                    val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                    callback(null, "YouTube banner upload failed: $detail")
+                } else callback(JSONObject(raw), null)
+            } catch (error: Exception) {
+                callback(null, "YouTube banner upload connection failed: " + (error.message ?: "network error"))
             } finally {
                 connection?.disconnect()
             }

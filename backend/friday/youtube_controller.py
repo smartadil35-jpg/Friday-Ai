@@ -320,6 +320,7 @@ class BrandingUpdate(BaseModel):
     default_language: str | None = Field(default=None, max_length=20)
 
 
+@router.post("/channel/branding")
 @router.patch("/channel/branding")
 async def update_channel_branding(request: BrandingUpdate):
     token = await _access_token()

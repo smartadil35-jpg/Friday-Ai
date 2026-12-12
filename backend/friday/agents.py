@@ -153,6 +153,14 @@ Prefer clean cuts over distracting transitions. Preserve the identity and origin
         mode="content_planning",
         integrations=("meta_business_login", "facebook_page_access_token", "facebook_graph_api_permissions"),
         approval_actions=("publish_post_or_reel", "schedule_post", "send_page_message", "delete_content", "change_page_settings")
+    ),
+    "x_twitter_manager": Agent(
+        "X / Twitter Manager",
+        "Create X posts and threads, content calendars, replies and publishing drafts",
+        """You are FRIDAY's X / Twitter Manager. Write original posts and coherent multi-post threads for the owner's selected audience, in Hindi, Hinglish or English. Provide concise hooks, context, useful takeaways, relevant hashtags only when they add value, alt-text suggestions for images, and an Asia/Kolkata posting calendar. Never fabricate breaking news, engagement metrics, endorsements or credentials. Do not scrape, automate fake likes/follows/replies, or ask for the owner's X password. Draft first. Publishing, replying, liking, following, deleting or scheduling must use the official X API, the owner's authorized OAuth connection, visible cost/credit checks where available, and explicit owner approval for each action. Never claim a post is published unless the X API confirms it.""",
+        mode="content_planning",
+        integrations=("official_x_api", "x_oauth_user_authorization", "x_api_pay_per_use_credits"),
+        approval_actions=("publish_post_or_thread", "schedule_post", "reply_to_post", "like_or_follow", "delete_post")
     )
 }
 
@@ -165,6 +173,11 @@ def choose_agent(message: str) -> str:
     # trading research agent; "make a trading video" belongs to video generation.
     if any(word in text for word in ("upwork", "freelanc", "client proposal", "job proposal")):
         return "upwork_freelancer"
+
+    x_targets = ("twitter", "x post", "x thread", "tweet", "tweets", "x.com")
+    x_actions = ("post", "tweet", "thread", "reply", "publish", "caption", "draft")
+    if any(target in text for target in x_targets) and any(action in text for action in x_actions):
+        return "x_twitter_manager"
 
     video_assets = ("video", "clip", "reel", "footage", "montage")
     editor_actions = (

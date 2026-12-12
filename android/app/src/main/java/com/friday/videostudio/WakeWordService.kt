@@ -93,9 +93,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
+                val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.map { it.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ") }
+                    .orEmpty()
+                handle(phrases)
                 restart()
             }
         })
@@ -113,11 +114,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
-    private fun handle(phrase: String) {
+    private fun handle(phrases: List<String>) {
+        val phrase = phrases.firstOrNull().orEmpty()
         if (phrase.isBlank()) return
         if (authenticationMode) {
             authenticationMode = false
-            if (verifyOwnerPhrase(phrase)) {
+            if (phrases.any { verifyOwnerPhrase(it) }) {
                 commandMode = true
                 say(when (languageIndex) {
                     1 -> "पहचान phrase सही है। अब command बताइए।"
@@ -181,6 +183,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openApp("org.telegram.messenger", "Opening Telegram.")
             listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
                 openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
+            listOf("instagram", "insta", "انستا", "انسٹاگرام").any { phrase.contains(it) } &&
+                listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
+                openInstagramProfile()
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
             listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
@@ -349,6 +354,34 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             camera.setTorchMode(id, enabled)
             say(if (enabled) "Flashlight on." else "Flashlight off.")
         }.onFailure { say("Flashlight control failed.") }
+    }
+
+    /** Opens Instagram and best-effort taps the visible Profile tab only after the owner asks. */
+    private fun openInstagramProfile() {
+        val intent = packageManager.getLaunchIntentForPackage("com.instagram.android")
+        if (intent == null) {
+            say("Instagram install nahi hai.")
+            return
+        }
+        runCatching {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            say("Instagram khol raha hoon. Profile tab kholne ki koshish karta hoon.")
+            android.os.Handler(mainLooper).postDelayed({
+                val service = FridayAccessibilityService.instance
+                val tapped = service?.clickVisibleLabel("Profile") == true ||
+                    service?.clickVisibleLabel("Profile tab") == true
+                if (tapped) {
+                    android.os.Handler(mainLooper).postDelayed({
+                        val current = FridayAccessibilityService.instance
+                        if (current != null) say(current.readVisibleText())
+                        else say("Profile khul gaya.")
+                    }, 1200)
+                } else {
+                    say("Instagram khul gaya. Profile tab nahi mila; screen par Profile bolo ya khud tap karo.")
+                }
+            }, 1800)
+        }.onFailure { say("Instagram open nahi ho paya.") }
     }
 
     private fun openApp(pkg: String, reply: String) {

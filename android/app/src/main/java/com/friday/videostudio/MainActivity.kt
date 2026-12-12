@@ -10,7 +10,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.graphics.Color
 import android.view.Gravity
@@ -50,17 +52,12 @@ class MainActivity : AppCompatActivity() {
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
-    private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
-        when {
-            listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
-            listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
-            listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> chooseVideo()
-            listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
-            else -> status.text = "Command samajh nahi aayi. Try YouTube, camera, settings, latest video, export."
-        }
-    }
+    private var tapRecognizer: SpeechRecognizer? = null
+    private var tapTts: android.speech.tts.TextToSpeech? = null
+    private var tapTtsReady = false
+    private var tapVoiceDialog: android.app.AlertDialog? = null
+    private var tapVoiceDialogText: TextView? = null
+
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@registerForActivityResult
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -82,16 +79,16 @@ class MainActivity : AppCompatActivity() {
         setPadding(dp(16), dp(14), dp(16), dp(14))
         background = android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
-            colors = intArrayOf(Color.rgb(7, 22, 39), Color.rgb(10, 38, 55), Color.rgb(8, 18, 34))
+            colors = intArrayOf(Color.rgb(20, 5, 25), Color.rgb(12, 5, 21), Color.rgb(7, 5, 14))
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.rgb(0, 190, 220))
+            setStroke(dp(1), Color.rgb(255, 45, 210))
         }
     }
 
     private fun sectionTitle(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 12f
-        setTextColor(Color.rgb(75, 215, 235))
+        setTextColor(Color.rgb(255, 92, 223))
         letterSpacing = 0.12f
         setPadding(0, dp(4), 0, dp(10))
     }
@@ -103,9 +100,9 @@ class MainActivity : AppCompatActivity() {
         setTextColor(Color.WHITE)
         background = android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
-            colors = intArrayOf(Color.rgb(9, 65, 91), Color.rgb(7, 34, 58))
+            colors = intArrayOf(Color.rgb(94, 10, 88), Color.rgb(30, 7, 38))
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(0, 205, 230))
+            setStroke(dp(1), Color.rgb(255, 45, 210))
         }
         setPadding(dp(10), dp(8), dp(10), dp(8))
         setOnClickListener { onClick() }
@@ -114,22 +111,51 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FridayAiSession.initialize(applicationContext)
-        window.statusBarColor = Color.rgb(5, 11, 22)
-        window.navigationBarColor = Color.rgb(5, 11, 22)
+        window.statusBarColor = Color.rgb(9, 3, 15)
+        window.navigationBarColor = Color.rgb(9, 3, 15)
         window.decorView.systemUiVisibility = 0
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(2, 8, 19), Color.rgb(5, 20, 34), Color.rgb(2, 7, 17))
-            )
+        val root = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(5, 2, 10))
         }
         val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(28))
+            setPadding(dp(18), dp(18), dp(18), dp(28))
         }
+        val drawerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(28))
+        }
+        val drawerScroll = android.widget.ScrollView(this).apply {
+            visibility = android.view.View.GONE
+            setBackgroundColor(Color.rgb(9, 3, 15))
+            elevation = dp(18).toFloat()
+            addView(drawerContent)
+        }
+        drawerContent.addView(TextView(this).apply {
+            text = "F R I D A Y  /  ALL SYSTEMS"
+            textSize = 19f
+            letterSpacing = 0.12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(4), dp(6), 0, dp(2))
+        })
+        drawerContent.addView(TextView(this).apply {
+            text = "VOICE • DEVICE • VIDEO • AGENTS • AUTOMATION"
+            textSize = 9f
+            letterSpacing = 0.08f
+            setTextColor(Color.rgb(255, 105, 225))
+            setPadding(dp(4), 0, 0, dp(12))
+        })
+        drawerContent.addView(actionButton("✕  CLOSE MENU") { drawerScroll.visibility = android.view.View.GONE })
+        drawerContent.addView(actionButton("DAILY AUTOMATION • 3 PM / 6 PM • SELF-IMPROVEMENT") {
+            startActivity(Intent(this, FridayAutomationActivity::class.java))
+        })
+        drawerContent.addView(actionButton("AI BRAIN • OWNER LOGIN") { FridayBrain.show(this) })
+        drawerContent.addView(actionButton("SPECIALIST AGENT HUB") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        })
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -138,23 +164,32 @@ class MainActivity : AppCompatActivity() {
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         brand.addView(TextView(this).apply {
             text = "F R I D A Y"
-            textSize = 25f
-            letterSpacing = 0.16f
+            textSize = 22f
+            letterSpacing = 0.13f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
-            text = "STARK-STYLE PERSONAL AI • CONTROL DECK"
-            textSize = 10f
+            text = "AI ASSISTANT"
+            textSize = 9f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
         })
+        top.addView(actionButton("☰") {
+            drawerScroll.visibility = if (drawerScroll.visibility == android.view.View.VISIBLE)
+                android.view.View.GONE else android.view.View.VISIBLE
+        }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
+        top.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.friday_selected_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "FRIDAY selected female Android logo"
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● SYSTEM ONLINE"
-            textSize = 11f
+            text = "● STANDBY"
+            textSize = 10f
             setTextColor(Color.rgb(89, 235, 178))
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(13, 48, 43)); cornerRadius = dp(30).toFloat()
                 setStroke(dp(1), Color.rgb(42, 145, 115))
@@ -162,73 +197,41 @@ class MainActivity : AppCompatActivity() {
         })
         content.addView(top)
         content.addView(TextView(this).apply {
-            text = "NEURAL INTERFACE  /  VOICE • DEVICE • CREATION"
+            text = "PINK NEURAL CORE  /  VOICE • DEVICE • CREATION"
             textSize = 10f
             letterSpacing = 0.08f
-            setTextColor(Color.rgb(76, 203, 224))
+            setTextColor(Color.rgb(255, 99, 225))
             setPadding(0, dp(8), 0, dp(14))
         })
 
         val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(246)))
+        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(340)))
         visualCard.addView(TextView(this).apply {
             text = "◈  FRIDAY NEURAL CORE  ◈"
             textSize = 12f
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
-            setTextColor(Color.rgb(93, 222, 242))
+            setTextColor(Color.rgb(255, 100, 225))
             setPadding(0, dp(8), 0, dp(2))
         })
         visualCard.addView(TextView(this).apply {
             text = "VOICE LINK  •  OWNER PHRASE LOCK  •  DEVICE BRIDGE"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(145, 169, 190))
+            setTextColor(Color.rgb(210, 164, 205))
         })
         content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        val telemetry = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        fun telemetryCell(value: String, caption: String): LinearLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(5, 27, 43))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(0, 112, 145))
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = value
-                textSize = 15f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(80, 230, 248))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = caption
-                textSize = 9f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(130, 175, 194))
-            })
-        }
-        telemetry.addView(telemetryCell("04", "LANGUAGES"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("VOICE", "INTERFACE"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("LOCAL", "SECURITY"), LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(telemetry, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val statusCard = panel()
         statusCard.addView(sectionTitle("SYSTEM STATUS"))
         status = TextView(this).apply {
             text = "FRIDAY is standing by. Set your owner passphrase to activate protected listening."
             textSize = 13f
-            setTextColor(Color.rgb(220, 235, 245))
+            setTextColor(Color.rgb(250, 230, 248))
             setLineSpacing(dp(3).toFloat(), 1f)
         }
         statusCard.addView(status)
-        content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val voiceCard = panel()
         voiceCard.addView(sectionTitle("VOICE & SECURITY"))
@@ -256,7 +259,7 @@ class MainActivity : AppCompatActivity() {
         })
         voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
         voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
-        content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
         phoneCard.addView(sectionTitle("PHONE SHORTCUTS"))
@@ -298,7 +301,8 @@ class MainActivity : AppCompatActivity() {
                     }.show()
             }
         })
-        content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(sectionTitle("PHONE / DEVICE CONTROL"))
+        drawerContent.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val studioCard = panel()
         studioCard.addView(sectionTitle("VIDEO STUDIO"))
@@ -344,24 +348,53 @@ class MainActivity : AppCompatActivity() {
         studioCard.addView(outputAspect)
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
+        studioCard.addView(actionButton("✦  GOOGLE FLOW • AI VIDEO WORKSPACE") { openGoogleFlow() })
+        studioCard.addView(actionButton("✦  AI EDITOR DIRECTOR • SHOT-BY-SHOT PLAN") { FridayEditorAgent.show(this) })
+        studioCard.addView(actionButton("✦  FREE TEMPLATE SHORTS RENDERER") { openFreeRendererWorkflow() })
         studioCard.addView(actionButton("✦  FRIDAY SPECIALIST AGENT HUB") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) })
         studioCard.addView(actionButton("✦  FRIDAY PRO MULTI-CLIP EDITOR") { startActivity(Intent(this, FridayProEditorActivity::class.java)) })
         studioCard.addView(actionButton("▶  FRIDAY YOUTUBE CONTROLLER") { FridayYoutubeController.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
-        content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(sectionTitle("VIDEO / CREATOR STUDIO"))
+        drawerContent.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
+        content.addView(actionButton("◉  TAP TO TALK TO FRIDAY") { listen() },
+            LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(14); bottomMargin = dp(14) })
         content.addView(TextView(this).apply {
             text = "F R I D A Y   //   SYSTEMS READY"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(87, 121, 146))
+            setTextColor(Color.rgb(255, 92, 220))
             setPadding(0, dp(8), 0, dp(12))
         })
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        root.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
+        root.addView(drawerScroll, android.widget.FrameLayout.LayoutParams(dp(340), -1, Gravity.START))
         setContentView(root)
+        tapTts = TextToSpeech(this) { result ->
+            tapTtsReady = result == TextToSpeech.SUCCESS
+            if (tapTtsReady) {
+                val index = if (::languageSpinner.isInitialized) languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices) else 0
+                val languageResult = tapTts?.setLanguage(Locale.forLanguageTag(languageLocales[index]))
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tapTts?.language = Locale("en", "IN")
+                }
+            }
+        }
         handleSharedVideo(intent)
         handleVoiceAction(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FridayYoutubeController.BANNER_PICKER_REQUEST &&
+            resultCode == android.app.Activity.RESULT_OK) {
+            val uri = data?.data ?: return
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            FridayYoutubeController.uploadBanner(this, uri)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -442,6 +475,11 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Android API; retained for runtime permission callback compatibility.")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4103) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen()
+            else announce("Microphone permission nahi mila. FRIDAY voice use nahi kar sakta.")
+            return
+        }
         if (requestCode != FridayYoutubeController.VIDEO_PERMISSION_REQUEST) return
         val hasFull = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
         val hasSelected = Build.VERSION.SDK_INT >= 34 &&
@@ -470,7 +508,7 @@ class MainActivity : AppCompatActivity() {
             .setView(field)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val secret = field.text.toString().trim()
+                val secret = field.text.toString().lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
                 if (secret.length < 8) {
                     Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
                 } else {
@@ -487,10 +525,163 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
-    private fun openApp(packageName: String) {
+    private fun openApp(packageName: String, spokenName: String = "App") {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
-        if (launch == null) status.text = "App installed nahi hai."
-        else startActivity(launch)
+        if (launch == null) announce(spokenName + " installed nahi hai.")
+        else {
+            startActivity(launch)
+            announce(spokenName + " khol raha hoon.")
+        }
+    }
+
+    private fun openInstagramProfile() {
+        val launch = packageManager.getLaunchIntentForPackage("com.instagram.android")
+        if (launch == null) {
+            announce("Instagram install nahi hai.")
+            return
+        }
+        runCatching {
+            startActivity(launch)
+            announce("Instagram khol raha hoon. Profile tab open karne ki koshish karta hoon.")
+            android.os.Handler(mainLooper).postDelayed({
+                val service = FridayAccessibilityService.instance
+                val tapped = service?.clickVisibleLabel("Profile") == true ||
+                    service?.clickVisibleLabel("Profile tab") == true
+                announce(if (tapped) "Instagram profile khul gaya." else
+                    "Instagram khul gaya. Profile tab nahi mila; Accessibility permission check karo ya khud tap karo.")
+            }, 1800)
+        }.onFailure { announce("Instagram open nahi ho paya.") }
+    }
+
+    private fun normalizeVoiceText(value: String): String =
+        value.lowercase(Locale.ROOT)
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim().replace(Regex("""\s+"""), " ")
+
+    private fun announce(message: String) {
+        if (::status.isInitialized) status.text = message
+        if (tapTtsReady) {
+            val index = if (::languageSpinner.isInitialized) languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices) else 0
+            val result = tapTts?.setLanguage(Locale.forLanguageTag(languageLocales[index]))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tapTts?.language = Locale("en", "IN")
+            }
+            tapTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply")
+        }
+    }
+
+    private fun openGoogleFlow() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • Google Flow")
+            .setMessage("Google Flow official AI video workspace khulega. Flow ka public developer API available nahi hai, isliye FRIDAY uske andar background mein generation start nahi karta. Flow mein clip export karke Share → FRIDAY karo; app us video ko Movies/FRIDAY mein import karega. Google account, country access aur Flow credits/plan rules apply ho sakte hain.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open Google Flow") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://labs.google/fx/tools/flow")))
+            }.show()
+    }
+
+    private fun openFreeRendererWorkflow() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • Free Shorts Renderer")
+            .setMessage("Ye free template-based renderer 20–45 second ka caption-motion MP4 aur thumbnail banata hai. Ye AI-generated scenes ya lip-sync nahi banata, aur YouTube par khud upload nahi karta. GitHub Actions mein sign in karke Run workflow choose karna hoga.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open GitHub Actions") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/friday-free-video.yml")))
+            }.show()
+    }
+
+    private fun openAgentHubFromVoice(agentId: String, rawText: String) {
+        startActivity(Intent(this, FridayAgentHubActivity::class.java).apply {
+            putExtra("agent_id", agentId)
+            putExtra("task", rawText)
+        })
+    }
+
+    private fun handleTapVoiceCommand(rawText: String) {
+        val phrase = normalizeVoiceText(rawText)
+            .removePrefix("friday ").removePrefix("फ्राइडे ").removePrefix("فرائیڈے ").trim()
+        if (phrase.isBlank()) {
+            announce("Command samajh nahi aayi. Dobara bolo.")
+            return
+        }
+        when {
+            listOf("instagram", "insta", "इंस्टाग्राम", "انسٹاگرام").any { phrase.contains(it) } &&
+                listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
+                openInstagramProfile()
+            listOf("instagram", "insta", "इंस्टाग्राम").any { phrase.contains(it) } &&
+                listOf("post", "reel", "caption", "hashtags", "calendar", "schedule", "content", "पोस्ट", "रील").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("instagram_manager", rawText)
+            listOf("facebook", "fb page", "فیس بک").any { phrase.contains(it) } &&
+                listOf("post", "reel", "caption", "hashtags", "calendar", "schedule", "content", "पोस्ट").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("facebook_manager", rawText)
+            (listOf("twitter", "tweet", "tweets", "thread", "x post", "x thread", "x.com").any { phrase.contains(it) }) &&
+                listOf("post", "tweet", "thread", "reply", "publish", "draft", "caption", "banao", "बनाओ").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("x_twitter_manager", rawText)
+            listOf("upwork", "freelancer", "freelancing").any { phrase.contains(it) } &&
+                listOf("project", "proposal", "profile", "job", "client", "find", "banao").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("upwork_freelancer", rawText)
+            listOf("website", "web app", "site").any { phrase.contains(it) } &&
+                listOf("banao", "create", "make", "build", "design", "developer").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("website_developer", rawText)
+            listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
+                announce("Latest Gallery video ke liye upload preview khol raha hoon.")
+                handleVoiceAction(Intent(this, MainActivity::class.java).apply { action = FridayYoutubeController.ACTION_UPLOAD_LATEST })
+            }
+            listOf("youtube connect", "connect youtube", "youtube jodo", "यूट्यूब जोड़ो", "یوٹیوب جوڑو").any { phrase.contains(it) } ->
+                FridayYoutubeController.connect(this) { announce(it) }
+            listOf("youtube analytics", "channel analytics", "youtube ke views", "चैनल एनालिटिक्स").any { phrase.contains(it) } ->
+                FridayYoutubeController.analytics(this) { announce(it) }
+            listOf("channel status", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
+                FridayYoutubeController.checkChannel(this) { announce(it) }
+            listOf("google flow", "flow mein video banao", "open flow", "flow kholo").any { phrase.contains(it) } ->
+                openGoogleFlow()
+            listOf("youtube banner upload", "upload channel banner", "banner upload", "youtube banner change").any { phrase.contains(it) } ->
+                FridayYoutubeController.chooseBanner(this)
+            listOf("channel professional", "youtube channel setup", "channel branding", "channel professional banao", "youtube auto setup").any { phrase.contains(it) } ->
+                FridayYoutubeController.prepareBranding(this)
+            phrase.contains("youtube controller") ->
+                FridayYoutubeController.show(this)
+            listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } -> openApp("com.whatsapp", "WhatsApp")
+            listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } -> openApp("com.google.android.chrome", "Chrome")
+            listOf("maps", "map", "नक्शा", "گوگل میپس").any { phrase.contains(it) } -> openApp("com.google.android.apps.maps", "Maps")
+            listOf("gmail", "जीमेल", "جی میل").any { phrase.contains(it) } -> openApp("com.google.android.gm", "Gmail")
+            listOf("telegram", "टेलीग्राम", "ٹیلیگرام").any { phrase.contains(it) } -> openApp("org.telegram.messenger", "Telegram")
+            listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI)); announce("Contacts khol raha hoon.") }
+                    .onFailure { announce("Contacts open nahi ho paye.") }
+            listOf("instagram", "insta", "इंस्टाग्राम", "انسٹاگرام").any { phrase.contains(it) } -> openApp("com.instagram.android", "Instagram")
+            phrase.contains("youtube") || phrase.contains("यूट्यूब") || phrase.contains("یوٹیوب") -> openApp("com.google.android.youtube", "YouTube")
+            phrase.contains("camera") || phrase.contains("कैमरा") || phrase.contains("کیمرا") -> openCamera()
+            phrase.contains("settings") || phrase.contains("सेटिंग") || phrase.contains("ترتیبات") ->
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            listOf("gallery", "latest video", "newest video", "गैलरी", "ویڈیو ڈھونڈو").any { phrase.contains(it) } -> chooseVideo()
+            listOf("export", "save video", "video save", "ایکسپورٹ", "محفوظ", "निर्यात", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
+            listOf("go home", "home", "होम", "گھر").any { phrase == it || phrase.endsWith(" " + it) } ->
+                announce(if (FridayAccessibilityService.instance?.goHome() == true) "Home screen khol raha hoon." else "Home action ke liye FRIDAY Accessibility enable karo.")
+            listOf("go back", "back", "पीछे", "واپس").any { phrase == it || phrase.endsWith(" " + it) } ->
+                announce(if (FridayAccessibilityService.instance?.goBack() == true) "Back." else "Back action ke liye FRIDAY Accessibility enable karo.")
+            listOf("recent apps", "recents", "हाल के ऐप", "حالیہ ایپس").any { phrase.contains(it) } ->
+                announce(if (FridayAccessibilityService.instance?.showRecents() == true) "Recent apps khol raha hoon." else "FRIDAY Accessibility enable karo.")
+            (phrase.contains("video") || phrase.contains("वीडियो") || phrase.contains("ویڈیو")) &&
+                listOf("edit", "editing", "trim", "cut", "crop", "merge", "edit karo", "एडिट").any { phrase.contains(it) } ->
+                FridayEditorAgent.show(this, rawText)
+            (phrase.contains("video") || phrase.contains("वीडियो") || phrase.contains("ویڈیو")) &&
+                listOf("create", "make", "generate", "banao", "bana", "banana", "बनाओ", "بناؤ").any { phrase.contains(it) } ->
+                FridayVideoGenerator.show(this, rawText)
+            else -> {
+                if (!FridayAiSession.isReady()) {
+                    announce("Pehle AI Brain mein ek baar owner login karo. Phir FRIDAY tumhari request samajh kar suitable agent choose karega.")
+                    FridayBrain.show(this)
+                } else {
+                    status.text = "FRIDAY AI tumhari request samajh raha hai…"
+                    FridayAiSession.ask(rawText) { answer ->
+                        runOnUiThread { announce(answer) }
+                    }
+                }
+            }
+        }
     }
 
     private fun openCamera() {
@@ -498,15 +689,112 @@ class MainActivity : AppCompatActivity() {
             .onFailure { status.text = "Camera app open nahi ho paya." }
     }
 
+    private fun releaseTapRecognizer() {
+        val current = tapRecognizer
+        tapRecognizer = null
+        runCatching { current?.destroy() }
+    }
+
+    private fun showTapVoiceDialog() {
+        val message = TextView(this).apply {
+            text = "FRIDAY sun raha hai…\nApni command bolo."
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(26), dp(28), dp(26), dp(28))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY  •  VOICE COMMAND")
+            .setView(message)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                releaseTapRecognizer()
+                tapVoiceDialog = null
+                tapVoiceDialogText = null
+                dialog.dismiss()
+                announce("Voice command cancel kar diya.")
+            }
+        }
+        dialog.setOnCancelListener {
+            releaseTapRecognizer()
+            tapVoiceDialog = null
+            tapVoiceDialogText = null
+        }
+        tapVoiceDialogText = message
+        tapVoiceDialog = dialog
+        dialog.show()
+    }
+
+    private fun closeTapVoiceDialog() {
+        val dialog = tapVoiceDialog
+        tapVoiceDialog = null
+        tapVoiceDialogText = null
+        dialog?.dismiss()
+    }
+
     private fun listen() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            announce("Is phone par speech recognition available nahi hai.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4103)
+            return
+        }
+        releaseTapRecognizer()
         val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        tapRecognizer = recognizer
+        status.text = "FRIDAY sun raha hai… Apni command bolo."
+        showTapVoiceDialog()
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…"; tapVoiceDialogText?.text = "FRIDAY sun raha hai…\nApni command bolo." } }
+            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…"; tapVoiceDialogText?.text = "Awaaz mil gayi.\\nFRIDAY samajh raha hai…" } }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { runOnUiThread { status.text = "FRIDAY command process kar raha hai…" } }
+            override fun onError(error: Int) {
+                runOnUiThread {
+                    releaseTapRecognizer()
+                    closeTapVoiceDialog()
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Awaaz clear nahi mili. Mic dabakar dobara bolo."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service ke liye internet connection check karo."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission allow karo."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service busy hai. Ek baar phir try karo."
+                        else -> "Voice recognition error (" + error + "). Dobara try karo."
+                    }
+                    announce(message)
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                runOnUiThread {
+                    releaseTapRecognizer()
+                    closeTapVoiceDialog()
+                    val recognized = alternatives.firstOrNull { it.isNotBlank() }.orEmpty()
+                    if (recognized.isBlank()) announce("Command samajh nahi aayi. Dobara bolo.")
+                    else {
+                        status.text = "Tumne kaha: " + recognized
+                        handleTapVoiceCommand(recognized)
+                    }
+                }
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        speechRequest.launch(intent)
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            releaseTapRecognizer()
+            announce("Voice start nahi ho payi: " + (it.message ?: "speech service error"))
+        }
     }
 
     private fun chooseVideo() {
@@ -626,5 +914,14 @@ class MainActivity : AppCompatActivity() {
             status.text = "Export start failed: ${e.message}"
             tempFile.delete()
         }
+    }
+
+    override fun onDestroy() {
+        releaseTapRecognizer()
+        closeTapVoiceDialog()
+        tapTts?.stop()
+        tapTts?.shutdown()
+        tapTts = null
+        super.onDestroy()
     }
 }

@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 object FridayVideoGenerator {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context) {
+    fun show(context: Context, initialPrompt: String? = null) {
         FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
@@ -38,11 +38,12 @@ object FridayVideoGenerator {
         }
         val prompt = field("Describe the video in detail (English usually works best)").apply {
             minLines = 3; maxLines = 5; gravity = android.view.Gravity.TOP
+            setText(initialPrompt?.takeIf { it.isNotBlank() } ?: prefs.getString("last_prompt", ""))
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)"))
-            setSelection(prefs.getInt("provider", 0).coerceIn(0, 2))
+                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
+            setSelection(prefs.getInt("provider", 0).coerceIn(0, 3))
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -84,7 +85,7 @@ object FridayVideoGenerator {
                 val providerIndex = provider.selectedItemPosition
                 val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
-                prefs.edit().putInt("provider", providerIndex).apply()
+                prefs.edit().putInt("provider", providerIndex).putString("last_prompt", description).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY generating video")
                     .setMessage("Secure login, job submission aur provider status check ho raha hai…")
@@ -128,8 +129,9 @@ object FridayVideoGenerator {
                         val agnes = providerIndex == 0
                         val cogVideoX = providerIndex == 1
                         val kie = providerIndex == 2
+                        val leonardo = providerIndex == 3
                         val generationPrompt = videoPackage.optString("video_prompt")
-                            .take(if (cogVideoX) 512 else 3000)
+                            .take(when { cogVideoX -> 512; leonardo -> 2500; else -> 3000 })
                         if (generationPrompt.length < 10) {
                             throw IllegalStateException("Video Generator ne usable prompt nahi diya.")
                         }
@@ -137,20 +139,24 @@ object FridayVideoGenerator {
                         val createPath = when {
                             agnes -> "/trading/video/create"
                             cogVideoX -> "/trading/video/cogvideox/create"
-                            else -> "/trading/video/kie/create"
+                            kie -> "/trading/video/kie/create"
+                            else -> "/trading/video/leonardo/create"
                         }
                         val createBody = JSONObject().put("prompt", generationPrompt).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
                         if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
+                        if (leonardo) createBody.put("seconds", secondsValue)
                         val job = FridayAiSession.postBlocking(createPath, createBody)
-                        val id = job.optString(if (agnes) "video_id" else "task_id")
+                        val idKey = when { agnes -> "video_id"; leonardo -> "generation_id"; else -> "task_id" }
+                        val id = job.optString(idKey)
                         if (id.isBlank() || id == "null") throw IllegalStateException("Provider did not return a job ID.")
                         val statusPath = when {
                             agnes -> "/trading/video/status"
                             cogVideoX -> "/trading/video/cogvideox/status"
-                            else -> "/trading/video/kie/status"
+                            kie -> "/trading/video/kie/status"
+                            else -> "/trading/video/leonardo/status"
                         }
-                        val idField = if (agnes) "video_id" else "task_id"
+                        val idField = idKey
                         var resultUrl: String? = null
                         var state = "queued"
                         var error: String? = null
@@ -165,7 +171,7 @@ object FridayVideoGenerator {
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             if (resultUrl != null) {
-                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; else -> "KIE Grok Imagine 480p" }
+                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; kie -> "KIE Grok Imagine 480p"; else -> "Leonardo Auto Video" }
                                 val hashtags = (videoPackage.optJSONArray("hashtags")?.let { array ->
                                     (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
                                 } ?: emptyList()).joinToString(" ")

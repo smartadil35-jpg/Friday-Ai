@@ -8,8 +8,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.9.4"
+        versionCode = 18
+        versionName = "0.9.9"
     }
 
     // Release signing is enabled only in CI when the private signing secrets
@@ -55,4 +55,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }

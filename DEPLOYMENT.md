@@ -1,41 +1,63 @@
 # Deploy FRIDAY API
 
-The frontend is hosted separately on GitHub Pages. The API runs as a FastAPI service on Render.
+The Android app is native Kotlin; the FastAPI backend runs separately on Render.
 
-## Existing Render service
+## Render environment variables
 
-The current service is configured with:
-- `FRIDAY_LLM_API_KEY`: OpenRouter key (server-side secret only)
-- `FRIDAY_LLM_BASE_URL=https://openrouter.ai/api/v1`
-- `FRIDAY_LLM_MODEL=openrouter/free`
-- `FRIDAY_ALLOWED_ORIGINS=https://smartadil35-jpg.github.io`
-- `TAVILY_API_KEY`: optional server-side key for market-news research
-- `AGNES_API_KEY`: server-side key for Agnes AI video clips
-- `AGNES_BASE_URL=https://apihub.agnes-ai.com/v1`
+Required for secure owner login:
+- `FRIDAY_LOGIN_USERNAME`
+- `FRIDAY_LOGIN_PASSWORD` (minimum 12 characters)
+- `FRIDAY_AUTH_SECRET` (random secret, minimum 32 characters)
 
-Never paste API keys into the GitHub repository, the browser, screenshots, or chat. If a key is exposed, revoke it and create a replacement.
+LLM and research:
+- `FRIDAY_LLM_API_KEY`
+- `FRIDAY_LLM_BASE_URL`
+- `FRIDAY_LLM_MODEL`
+- `TAVILY_API_KEY` (live research and source-backed script writing)
 
-## Fresh deployment with Render Blueprint
+Optional video providers:
+- `AGNES_API_KEY` and `AGNES_BASE_URL=https://apihub.agnes-ai.com/v1`
+- `ZHIPU_API_KEY` for CogVideoX Flash
+- `KIE_API_KEY` for KIE video generation
+- `LEONARDO_API_KEY` for Leonardo Production API
 
-1. In Render, choose **New → Blueprint** and connect `smartadil35-jpg/Friday-Ai` on `main`.
-2. Render reads `render.yaml` and creates the FastAPI web service.
-3. Add the OpenRouter key as `FRIDAY_LLM_API_KEY`. Add `AGNES_API_KEY` using the value from your Agnes account. Add `TAVILY_API_KEY` only if live market-news research is required.
-4. Confirm the base URL and model defaults are `https://openrouter.ai/api/v1` and `openrouter/free`, and `AGNES_BASE_URL` is `https://apihub.agnes-ai.com/v1`.
-5. Deploy and copy the HTTPS service URL.
-6. Open the GitHub Pages app, paste the API URL into **FRIDAY AI SERVER URL**, and save it.
+YouTube:
+- Existing YouTube OAuth client credentials and a connected channel are required for upload.
 
-## Free-model routing
+Keep every secret in the Render Environment dashboard. Never put provider keys in Android resources, GitHub files, screenshots or prompts. Redeploy after editing the environment.
 
-When the base URL is OpenRouter, FRIDAY selects task-specific model candidates whose IDs use the `:free` suffix, then tries `openrouter/free` as a final free-router fallback. It does not intentionally fall back to a paid model. Free model availability, rate limits, and provider access can change; a free route is not an unlimited or guaranteed-uptime service.
+## Leonardo video provider
 
-If OpenRouter rejects a request because of account access, quota, or rate limits, FRIDAY reports the failure rather than switching to a paid model.
+FRIDAY uses Leonardo's server-side Production API:
+- Create: `POST https://cloud.leonardo.ai/api/rest/v2/generations`
+- Status/output lookup: `GET https://cloud.leonardo.ai/api/rest/v1/generations/{generation_id}`
+- Default model: `auto-preset-video` (matches the connected personal account's available model list). `wan-2.7` may be selected in Render only when the Production API account has access.
+- Default portrait output: 720 × 1280, 10 seconds, one output, private.
+- The API key is read only by the backend; it is not sent to the Android app.
+- Leonardo requires an active API plan and API credits. These are separate from web-app subscription tokens. API generation consumes credits; no silent switch to another paid model occurs.
 
-## Agnes video clips
+Check the provider configuration with the authenticated `GET /trading/video/leonardo/provider` route. If it returns `configured: false`, add the key to Render and redeploy.
 
-The Video Studio can request Agnes Video 2.5 Flash clips in 9:16 (Shorts) or 16:9 (landscape) at 720P, with 4–12 seconds per request. Selecting both formats submits two separate jobs and respects the server cooldown. These are raw scene clips, not finished long-form videos. Full production still needs multiple scenes, narration, captions, editing, persistent job storage, and YouTube OAuth upload. Agnes availability, free promotions, queue capacity, and rate limits can change. The API key must remain in Render Environment and must never be entered into the browser or committed to GitHub.
+Official docs: [Quick Start](https://docs.leonardo.ai/docs/getting-started) · [Wan 2.7 Video](https://docs.leonardo.ai/docs/wan-27)
 
-## Current limitations
+## Daily automation setup
 
-This is a prototype, not a finished autonomous assistant. The current backend provides chat, agent prompt selection, and trading research/script endpoints. The current PWA provides tap-to-talk using browser speech recognition and speech synthesis. It does not provide always-on wake-word listening, native Android controls, persistent agent memory, or a complete AI video production/upload pipeline.
+1. Deploy the backend with owner login and the provider keys you intend to use.
+2. Install the latest signed APK from Actions and sign into AI Brain.
+3. Enable Android microphone, notification and (when using scheduled uploads) Gallery video permissions as prompted.
+4. Open hamburger → Daily Automation and enable the content pipeline.
+5. Choose the video provider in Video Generator. For Leonardo, select **Leonardo Wan 2.7**.
+6. Connect the YouTube channel. Recurring upload is optional and requires separate owner confirmation; it uploads PRIVATE only and only after the day's script/SEO QA passes.
 
-Do not expose this personal prototype as an unrestricted public API. Before broad access, add authentication, per-user rate limits, request quotas, and monitoring.
+Times are best-effort, not exact guarantees. Android background limits may delay jobs. If the 8-hour owner session expires, sign in again.
+
+## Current scope and limitations
+
+- 3 PM: live research/script (requires Tavily).
+- 4 PM: one 10-second vertical generated clip (requires the selected provider and credits).
+- 5:30 PM: script and metadata QA; generated media is not visually inspected by this QA step.
+- 6 PM: optional PRIVATE upload of today's generated clip only, if the owner explicitly enabled it, YouTube is connected, Gallery permission exists, and QA passes.
+- 7 PM: self-review suggestions only; FRIDAY does not modify its own source code or deploy without owner approval.
+- Social/Upwork/website specialists produce drafts and plans. Real posting, proposals and deployments remain gated by official integrations and explicit approval.
+
+Android WorkManager is best-effort and can be delayed by doze, network and OEM power management. A phone that is fully powered off cannot run FRIDAY or listen for a wake word.
