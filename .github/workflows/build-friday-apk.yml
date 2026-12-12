@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - feat/friday-single-login-agent-suite
+      - feat/friday-advanced-video-editor
+  pull_request:
+    branches:
+      - feat/friday-single-login-agent-suite
 permissions:
   contents: read
 jobs:
