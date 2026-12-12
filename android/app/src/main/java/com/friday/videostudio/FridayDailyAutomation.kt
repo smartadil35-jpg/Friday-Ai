@@ -323,7 +323,7 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
     private fun selfReview() {
         val history = listOf("research", "create", "quality", "upload")
             .joinToString("\n") { phase -> "$phase: " + prefs.getString("status_$phase", "No status yet") }
-        val priorReview = prefs.getString("latest_quality_review", "No QA review saved.")
+        val priorReview = prefs.getString("latest_quality_review", null) ?: "No QA review saved."
         val prompt = """
             You are FRIDAY's daily self-improvement reviewer.
             Review the workflow outcomes below and suggest concrete improvements to prompts, reliability,
