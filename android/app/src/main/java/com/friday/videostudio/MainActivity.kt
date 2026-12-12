@@ -348,6 +348,7 @@ class MainActivity : AppCompatActivity() {
         studioCard.addView(outputAspect)
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
+        studioCard.addView(actionButton("✦  GOOGLE FLOW • AI VIDEO WORKSPACE") { openGoogleFlow() })
         studioCard.addView(actionButton("✦  AI EDITOR DIRECTOR • SHOT-BY-SHOT PLAN") { FridayEditorAgent.show(this) })
         studioCard.addView(actionButton("✦  FREE TEMPLATE SHORTS RENDERER") { openFreeRendererWorkflow() })
         studioCard.addView(actionButton("✦  FRIDAY SPECIALIST AGENT HUB") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) })
@@ -557,6 +558,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openGoogleFlow() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • Google Flow")
+            .setMessage("Google Flow official AI video workspace khulega. Flow ka public developer API available nahi hai, isliye FRIDAY uske andar background mein generation start nahi karta. Flow mein clip export karke Share → FRIDAY karo; app us video ko Movies/FRIDAY mein import karega. Google account, country access aur Flow credits/plan rules apply ho sakte hain.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open Google Flow") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://labs.google/fx/tools/flow")))
+            }.show()
+    }
+
     private fun openFreeRendererWorkflow() {
         android.app.AlertDialog.Builder(this)
             .setTitle("FRIDAY • Free Shorts Renderer")
@@ -589,6 +601,8 @@ class MainActivity : AppCompatActivity() {
                 FridayYoutubeController.analytics(this) { announce(it) }
             listOf("channel status", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
                 FridayYoutubeController.checkChannel(this) { announce(it) }
+            listOf("google flow", "flow mein video banao", "open flow", "flow kholo").any { phrase.contains(it) } ->
+                openGoogleFlow()
             listOf("channel professional", "youtube channel setup", "channel branding", "channel professional banao", "youtube auto setup").any { phrase.contains(it) } ->
                 FridayYoutubeController.prepareBranding(this)
             phrase.contains("youtube controller") ->
