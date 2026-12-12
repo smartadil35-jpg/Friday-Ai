@@ -1,0 +1,68 @@
+name: FRIDAY Free Video Renderer
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Video title
+        required: true
+        type: string
+        default: "FRIDAY AI Short"
+      captions:
+        description: "2-10 caption lines, one per line"
+        required: true
+        type: string
+        default: |-
+          Aaj ek nayi baat seekhte hain
+          Simple examples se samjho
+          Apni knowledge roz improve karo
+          Video pasand aaye to follow karo
+      narration:
+        description: "Optional Hindi narration; blank uses captions"
+        required: false
+        type: string
+      duration:
+        description: Video duration in seconds (20-45)
+        required: true
+        type: choice
+        options: ["20", "30", "40", "45"]
+        default: "30"
+      voice:
+        description: Edge TTS voice
+        required: true
+        type: choice
+        options: ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural", "en-US-AriaNeural"]
+        default: "hi-IN-MadhurNeural"
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VIDEO_TITLE: ${{ inputs.title }}
+      VIDEO_CAPTIONS: ${{ inputs.captions }}
+      VIDEO_NARRATION: ${{ inputs.narration }}
+      VIDEO_DURATION: ${{ inputs.duration }}
+      VIDEO_VOICE: ${{ inputs.voice }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install free rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install Pillow imageio-ffmpeg numpy edge-tts
+      - name: Render MP4 and thumbnail
+        run: python tools/render_free_short.py
+      - name: Upload video artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-free-video-${{ github.run_number }}
+          path: |
+            output/friday_free_short.mp4
+            output/friday_free_thumbnail.png
+          if-no-files-found: error
+          retention-days: 7
