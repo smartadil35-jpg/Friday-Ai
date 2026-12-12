@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 object FridayVideoGenerator {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context) {
+    fun show(context: Context, initialPrompt: String? = null) {
         FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
