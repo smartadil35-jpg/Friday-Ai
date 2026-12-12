@@ -471,7 +471,7 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
 
 # Leonardo.AI Production API video generation. The key remains server-side.
 LEONARDO_API_BASE = "https://cloud.leonardo.ai/api/rest"
-LEONARDO_VIDEO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "wan-2.7").strip()
+LEONARDO_VIDEO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "auto-preset-video").strip()
 
 
 class LeonardoVideoCreateRequest(BaseModel):
