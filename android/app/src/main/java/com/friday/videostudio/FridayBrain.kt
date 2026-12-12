@@ -66,6 +66,13 @@ object FridayBrain {
                     Toast.makeText(context, "Pehle FRIDAY ko task batao.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
+                val base = server.text.toString().trim().trimEnd('/')
+                val user = username.text.toString().trim()
+                val pass = password.text.toString()
+                if (!loggedIn && (!base.startsWith("https://") || user.isBlank() || pass.isBlank())) {
+                    Toast.makeText(context, "HTTPS URL, owner username aur password fill karo.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 val progress = AlertDialog.Builder(context)
                     .setTitle(if (loggedIn) "FRIDAY is thinking…" else "FRIDAY secure sign-in…")
                     .setMessage("Ek hi owner account se FRIDAY agent request bheji ja rahi hai.")
@@ -87,14 +94,6 @@ object FridayBrain {
                 if (loggedIn) {
                     askWithSharedSession()
                 } else {
-                    val base = server.text.toString().trim().trimEnd('/')
-                    val user = username.text.toString().trim()
-                    val pass = password.text.toString()
-                    if (!base.startsWith("https://") || user.isBlank() || pass.isBlank()) {
-                        progress.dismiss()
-                        Toast.makeText(context, "HTTPS URL, owner username aur password fill karo.", Toast.LENGTH_LONG).show()
-                        return@setOnClickListener
-                    }
                     prefs.edit().putString("server_url", base).putString("username", user).apply()
                     worker.execute {
                         try {
