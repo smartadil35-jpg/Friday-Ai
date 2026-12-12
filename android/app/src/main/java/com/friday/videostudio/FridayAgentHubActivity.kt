@@ -110,6 +110,10 @@ class FridayAgentHubActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
+        val requestedAgentId = intent.getStringExtra("agent_id")
+        val requestedIndex = agents.indexOfFirst { it.id == requestedAgentId }
+        if (requestedIndex >= 0) agent.setSelection(requestedIndex)
+        task.setText(intent.getStringExtra("task").orEmpty())
     }
 
     private fun runAgent() {
