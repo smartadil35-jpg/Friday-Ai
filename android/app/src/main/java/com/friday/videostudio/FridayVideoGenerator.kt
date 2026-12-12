@@ -42,7 +42,7 @@ object FridayVideoGenerator {
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
                 listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
-            setSelection(prefs.getInt("provider", 0).coerceIn(0, 2))
+            setSelection(prefs.getInt("provider", 0).coerceIn(0, 3))
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
