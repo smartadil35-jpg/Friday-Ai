@@ -179,7 +179,7 @@ object FridayYoutubeController {
                 progress.show()
                 Thread {
                     try {
-                        FridayAiSession.patchBlocking(
+                        FridayAiSession.postBlocking(
                             "/youtube/channel/branding",
                             JSONObject().put("description", desc).put("keywords", keys)
                         )
