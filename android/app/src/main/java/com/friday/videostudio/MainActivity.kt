@@ -55,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private var tapRecognizer: SpeechRecognizer? = null
     private var tapTts: android.speech.tts.TextToSpeech? = null
     private var tapTtsReady = false
+    private var tapVoiceDialog: android.app.AlertDialog? = null
+    private var tapVoiceDialogText: TextView? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@registerForActivityResult
@@ -636,6 +638,45 @@ class MainActivity : AppCompatActivity() {
         runCatching { current?.destroy() }
     }
 
+    private fun showTapVoiceDialog() {
+        val message = TextView(this).apply {
+            text = "FRIDAY sun raha hai…\nApni command bolo."
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(26), dp(28), dp(26), dp(28))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY  •  VOICE COMMAND")
+            .setView(message)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                releaseTapRecognizer()
+                tapVoiceDialog = null
+                tapVoiceDialogText = null
+                dialog.dismiss()
+                announce("Voice command cancel kar diya.")
+            }
+        }
+        dialog.setOnCancelListener {
+            releaseTapRecognizer()
+            tapVoiceDialog = null
+            tapVoiceDialogText = null
+        }
+        tapVoiceDialogText = message
+        tapVoiceDialog = dialog
+        dialog.show()
+    }
+
+    private fun closeTapVoiceDialog() {
+        val dialog = tapVoiceDialog
+        tapVoiceDialog = null
+        tapVoiceDialogText = null
+        dialog?.dismiss()
+    }
+
     private fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             announce("Is phone par speech recognition available nahi hai.")
@@ -650,15 +691,17 @@ class MainActivity : AppCompatActivity() {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         tapRecognizer = recognizer
         status.text = "FRIDAY sun raha hai… Apni command bolo."
+        showTapVoiceDialog()
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…" } }
-            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…" } }
+            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…"; tapVoiceDialogText?.text = "FRIDAY sun raha hai…\\nApni command bolo." } }
+            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…"; tapVoiceDialogText?.text = "Awaaz mil gayi.\\nFRIDAY samajh raha hai…" } }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { runOnUiThread { status.text = "FRIDAY command process kar raha hai…" } }
             override fun onError(error: Int) {
                 runOnUiThread {
                     releaseTapRecognizer()
+                    closeTapVoiceDialog()
                     val message = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Awaaz clear nahi mili. Mic dabakar dobara bolo."
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service ke liye internet connection check karo."
@@ -673,6 +716,7 @@ class MainActivity : AppCompatActivity() {
                 val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 runOnUiThread {
                     releaseTapRecognizer()
+                    closeTapVoiceDialog()
                     val recognized = alternatives.firstOrNull { it.isNotBlank() }.orEmpty()
                     if (recognized.isBlank()) announce("Command samajh nahi aayi. Dobara bolo.")
                     else {
@@ -817,6 +861,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         releaseTapRecognizer()
+        closeTapVoiceDialog()
         tapTts?.stop()
         tapTts?.shutdown()
         tapTts = null
