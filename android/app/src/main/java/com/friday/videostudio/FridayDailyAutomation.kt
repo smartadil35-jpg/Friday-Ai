@@ -150,42 +150,77 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
     }
 
     private fun createVideo() {
-        val script = prefs.getString("latest_research_script", "").orEmpty()
-        if (script.isBlank()) throw IllegalStateException("Today's research script is missing. 3 PM research may not have completed.")
-        val packagePrompt = """
-            Turn this research into a generation-ready EXACTLY 10-second original vertical teaser clip.
-            Include a clear first-2-second hook, 2-3 timed scenes, natural Hindi/Hinglish dialogue and exact timestamps.
-            If a speaking character appears, require accurate natural lip-sync with syllables aligned to mouth movement.
-            Do not invent facts. Keep it educational, not a buy/sell recommendation.
-            Return ONLY JSON with video_prompt, title, description, tags (array), category_id, language.
-            Research/script:
-            ${script.take(8500)}
-        """.trimIndent()
-        val response = FridayAiSession.postBlocking(
-            "/chat", JSONObject().put("agent", "video_generator").put("message", packagePrompt)
-        )
-        val videoPackage = extractPackage(response.optString("reply"), script)
-        val prompt = videoPackage.optString("video_prompt").takeIf { it.length >= 20 }
-            ?: throw IllegalStateException("Video Generator did not return a usable prompt.")
-        val provider = applicationContext.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
-            .getInt("provider", 0).coerceIn(0, 3)
+        val existingJob = prefs.getString("pending_video_job", null)
+        val provider: Int
+        val jobId: String
+        val videoPackage: JSONObject
+
+        if (!existingJob.isNullOrBlank()) {
+            // Resume the existing provider task instead of paying for a duplicate generation.
+            provider = prefs.getInt(
+                "pending_video_provider_index",
+                prefs.getString("pending_video_provider", "0")?.toIntOrNull() ?: 0
+            )
+            if (provider !in 0..3) throw IllegalStateException("Pending video provider value is invalid. Open Video Generator and check the provider setting.")
+            jobId = existingJob
+            videoPackage = runCatching {
+                JSONObject(prefs.getString("pending_video_package", "{}") ?: "{}")
+            }.getOrElse {
+                throw IllegalStateException("Pending video metadata is unreadable. Existing job $jobId was not resubmitted.")
+            }
+            record("create", "Resuming existing video generation job $jobId.")
+        } else {
+            val script = prefs.getString("latest_research_script", "").orEmpty()
+            if (script.isBlank()) throw IllegalStateException("Today's research script is missing. 3 PM research may not have completed.")
+            val packagePrompt = """
+                Turn this research into a generation-ready EXACTLY 10-second original vertical teaser clip.
+                Include a clear first-2-second hook, 2-3 timed scenes, natural Hindi/Hinglish dialogue and exact timestamps.
+                If a speaking character appears, require accurate natural lip-sync with syllables aligned to mouth movement.
+                Do not invent facts. Keep it educational, not a buy/sell recommendation.
+                Return ONLY JSON with video_prompt, title, description, tags (array), category_id, language.
+                Research/script:
+                ${script.take(8500)}
+            """.trimIndent()
+            val response = FridayAiSession.postBlocking(
+                "/chat", JSONObject().put("agent", "video_generator").put("message", packagePrompt)
+            )
+            videoPackage = extractPackage(response.optString("reply"), script)
+            val providerPrompt = videoPackage.optString("video_prompt").takeIf { it.length >= 20 }
+                ?: throw IllegalStateException("Video Generator did not return a usable prompt.")
+            provider = applicationContext.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
+                .getInt("provider", 0).coerceIn(0, 3)
+            val body = JSONObject().put(
+                "prompt", providerPrompt.take(when { provider == 1 -> 512; provider == 3 -> 2500; else -> 3000 })
+            ).put("aspect_ratio", "9:16")
+            if (provider == 0 || provider == 2 || provider == 3) body.put("seconds", 10)
+            if (provider == 2) body.put("resolution", "480p")
+
+            val createPath = when (provider) {
+                0 -> "/trading/video/create"
+                1 -> "/trading/video/cogvideox/create"
+                2 -> "/trading/video/kie/create"
+                else -> "/trading/video/leonardo/create"
+            }
+            val job = FridayAiSession.postBlocking(createPath, body)
+            val idKey = when (provider) {
+                0 -> "video_id"
+                3 -> "generation_id"
+                else -> "task_id"
+            }
+            jobId = job.optString(idKey)
+            if (jobId.isBlank() || jobId == "null") throw IllegalStateException("Video provider did not return a job ID.")
+            // Persist the ID and metadata before polling. A later scheduled run can resume this same paid task.
+            prefs.edit()
+                .putString("pending_video_job", jobId)
+                .putInt("pending_video_provider_index", provider)
+                .putString("pending_video_provider", provider.toString())
+                .putString("pending_video_package", videoPackage.toString())
+                .apply()
+        }
+
         val isAgnes = provider == 0
         val isLeonardo = provider == 3
-        val createPath = when (provider) {
-            0 -> "/trading/video/create"
-            1 -> "/trading/video/cogvideox/create"
-            2 -> "/trading/video/kie/create"
-            else -> "/trading/video/leonardo/create"
-        }
-        val body = JSONObject().put("prompt", if (provider == 1) prompt.take(512) else prompt.take(3000))
-            .put("aspect_ratio", "9:16")
-        if (isAgnes) body.put("seconds", 10)
-        if (provider == 2) body.put("seconds", 10).put("resolution", "480p")
-        if (isLeonardo) body.put("seconds", 10)
-        val job = FridayAiSession.postBlocking(createPath, body)
         val idKey = when { isAgnes -> "video_id"; isLeonardo -> "generation_id"; else -> "task_id" }
-        val jobId = job.optString(idKey)
-        if (jobId.isBlank() || jobId == "null") throw IllegalStateException("Video provider did not return a job ID.")
         val statusPath = when (provider) {
             0 -> "/trading/video/status"
             1 -> "/trading/video/cogvideox/status"
@@ -195,7 +230,6 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         var videoUrl: String? = null
         var state = "queued"
         var providerError: String? = null
-        // Bounded wait: do not submit a duplicate generation if a provider is still processing.
         for (attempt in 0 until 18) {
             Thread.sleep(15000)
             val status = FridayAiSession.postBlocking(statusPath, JSONObject().put(idKey, jobId))
@@ -205,13 +239,13 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             if (videoUrl != null || state in listOf("failed", "error", "cancelled")) break
         }
         if (videoUrl == null) {
-            prefs.edit().putString("pending_video_job", jobId).putString("pending_video_provider", provider.toString()).apply()
-            throw IllegalStateException(providerError ?: "Video job $jobId is still $state. No duplicate generation was submitted; check the provider queue.")
+            throw IllegalStateException(providerError ?: "Video job $jobId is still $state. The ID is saved; next run will resume it instead of creating another paid job.")
         }
+
         val savedName = saveRemoteVideo(videoUrl!!)
         val metadata = JSONObject().apply {
             put("title", videoPackage.optString("title", "FRIDAY Daily Education Short").take(100))
-            put("description", videoPackage.optString("description", script).take(4500))
+            put("description", videoPackage.optString("description", "FRIDAY generated video").take(4500))
             put("tags", videoPackage.optJSONArray("tags") ?: JSONArray(listOf("Education", "Trading Education", "FRIDAY")))
             put("category_id", videoPackage.optString("category_id", "27"))
             put("language", videoPackage.optString("language", "hi"))
@@ -222,7 +256,11 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         prefs.edit().putString("latest_video_filename", savedName)
             .putString("latest_video_package", metadata.toString())
             .putLong("latest_video_at", System.currentTimeMillis())
-            .remove("pending_video_job").remove("pending_video_provider").apply()
+            .remove("pending_video_job")
+            .remove("pending_video_provider")
+            .remove("pending_video_provider_index")
+            .remove("pending_video_package")
+            .apply()
         record("create", "Generated a 10-second vertical clip and saved it to Movies/FRIDAY.")
         notify("FRIDAY video ready", "Today's 10-second clip and YouTube SEO draft are saved in Movies/FRIDAY.")
     }
