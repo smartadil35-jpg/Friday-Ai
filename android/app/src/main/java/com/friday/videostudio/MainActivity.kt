@@ -693,7 +693,7 @@ class MainActivity : AppCompatActivity() {
         status.text = "FRIDAY sun raha hai… Apni command bolo."
         showTapVoiceDialog()
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…"; tapVoiceDialogText?.text = "FRIDAY sun raha hai…\\nApni command bolo." } }
+            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…"; tapVoiceDialogText?.text = "FRIDAY sun raha hai…\nApni command bolo." } }
             override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…"; tapVoiceDialogText?.text = "Awaaz mil gayi.\\nFRIDAY samajh raha hai…" } }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
