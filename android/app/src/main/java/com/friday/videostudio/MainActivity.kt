@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
         when {
+            listOf("instagram", "insta", "इंस्टाग्राम").any { phrase.contains(it) } -> openApp("com.instagram.android")
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
@@ -114,8 +115,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FridayAiSession.initialize(applicationContext)
-        window.statusBarColor = Color.rgb(5, 11, 22)
-        window.navigationBarColor = Color.rgb(5, 11, 22)
+        window.statusBarColor = Color.rgb(9, 3, 15)
+        window.navigationBarColor = Color.rgb(9, 3, 15)
         window.decorView.systemUiVisibility = 0
 
         val root = android.widget.FrameLayout(this).apply {
@@ -173,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
-            text = "STARK-STYLE PERSONAL AI • CONTROL DECK"
+            text = "AI ASSISTANT"
             textSize = 10f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
@@ -184,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● SYSTEM ONLINE"
+            text = "● FRIDAY ONLINE"
             textSize = 11f
             setTextColor(Color.rgb(89, 235, 178))
             setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -220,48 +221,16 @@ class MainActivity : AppCompatActivity() {
         })
         content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        val telemetry = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        fun telemetryCell(value: String, caption: String): LinearLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(5, 27, 43))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(0, 112, 145))
-            }
-            addView(TextView(this@MainActivity).apply {
-                text = value
-                textSize = 15f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(80, 230, 248))
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = caption
-                textSize = 9f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(130, 175, 194))
-            })
-        }
-        telemetry.addView(telemetryCell("04", "LANGUAGES"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("VOICE", "INTERFACE"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        telemetry.addView(telemetryCell("LOCAL", "SECURITY"), LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(telemetry, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
         val statusCard = panel()
         statusCard.addView(sectionTitle("SYSTEM STATUS"))
         status = TextView(this).apply {
             text = "FRIDAY is standing by. Set your owner passphrase to activate protected listening."
             textSize = 13f
-            setTextColor(Color.rgb(220, 235, 245))
+            setTextColor(Color.rgb(250, 230, 248))
             setLineSpacing(dp(3).toFloat(), 1f)
         }
         statusCard.addView(status)
-        content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val voiceCard = panel()
         voiceCard.addView(sectionTitle("VOICE & SECURITY"))
