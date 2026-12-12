@@ -19,6 +19,7 @@ object FridayBrain {
     fun show(context: Context) {
         FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
+        val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val loggedIn = FridayAiSession.isReady()
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -29,10 +30,10 @@ object FridayBrain {
 
         val server = input("FRIDAY backend URL (https://...)",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI).apply {
-            setText(prefs.getString("server_url", ""))
+            setText(prefs.getString("server_url", videoPrefs.getString("server_url", "")))
         }
         val username = input("FRIDAY owner username").apply {
-            setText(prefs.getString("username", ""))
+            setText(prefs.getString("username", videoPrefs.getString("username", "")))
         }
         val password = input("FRIDAY owner password",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
@@ -95,6 +96,7 @@ object FridayBrain {
                     askWithSharedSession()
                 } else {
                     prefs.edit().putString("server_url", base).putString("username", user).apply()
+                    videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                     worker.execute {
                         try {
                             val token = post(
