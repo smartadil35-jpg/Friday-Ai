@@ -165,7 +165,7 @@ object FridayAiSession {
                 }
                 val safeName = fileName.replace("\"", "_").replace("\r", "_").replace("\n", "_")
                 connection.outputStream.use { output ->
-                    fun writeText(value: String) {
+                    output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $mimeType\r\n\r\n".toByteArray(StandardCharsets.UTF_8))
                         output.write(value.toByteArray(StandardCharsets.UTF_8))
                     }
                     writeText("--$boundary\r\nContent-Disposition: form-data; name=\"metadata_json\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n")
@@ -174,7 +174,7 @@ object FridayAiSession {
                     val input = context.contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("Gallery video could not be opened.")
                     input.use { source ->
-                        val buffer = ByteArray(256 * 1024)
+                    output.write("\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
                         while (true) {
                             val count = source.read(buffer)
                             if (count < 0) break
