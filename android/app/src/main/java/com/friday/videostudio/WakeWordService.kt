@@ -47,6 +47,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        FridayAiSession.initialize(applicationContext)
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
         if (Build.VERSION.SDK_INT >= 26) {
