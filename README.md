@@ -9,9 +9,11 @@ This integration is being built on `feat/friday-full-vision-integration`. It is 
 ## Android app
 
 - Home: animated magenta FRIDAY neural-core animation; the feature controls are in the hamburger drawer.
-- Voice and device controls: Hinglish, Hindi, Urdu and English recognition options, owner passphrase, foreground listening service and Android Accessibility integration (must be enabled by the owner in Android settings).
+- Tap-to-talk now uses an FRIDAY-branded in-app listening dialog instead of launching the separate Google voice UI. Recognized commands use local app/device handlers first, then fall back to the shared authenticated FRIDAY AI session. Speech recognition may still be provided by Google Speech Services/device services; this is not offline recognition.
+- Voice and device controls: Hinglish, Hindi, Urdu and English recognition options, owner passphrase for background wake listening, foreground listening service and Android Accessibility integration (must be enabled by the owner in Android settings).
 - App commands include opening common apps. “Instagram kholo aur meri profile dikhao” opens Instagram and best-effort taps the visible Profile tab; if Instagram is logged out, the app changes its layout, or Android blocks accessibility, the owner must finish the step.
-- Video Studio: gallery import, trims, mute, resolution/aspect presets, multi-clip editor, video-generator prompt workflow and YouTube controller.
+- Video Studio: gallery import, trims, mute, resolution/aspect presets, multi-clip editor, multi-genre video generation prompts, AI Editor Director (saved/copyable edit plans), and YouTube controller.
+- Free Shorts renderer: Video Studio opens a GitHub Actions workflow that renders a 20–45 second template-based caption video with TTS and thumbnail. This is not AI scene generation or automatic publishing; the workflow is manually dispatched in GitHub.
 - Specialist Agent Hub: Video Generator, Video Editor, Website Developer, Instagram Manager, Facebook Manager, Upwork Freelancer, YouTube Studio, Trading Education and Research Analyst. The social, website and Upwork agents prepare drafts/plans; they do not autonomously publish, send proposals or deploy sites.
 - One shared owner login is used by the AI Brain and authenticated backend agents. Server bearer sessions currently expire after eight hours.
 
