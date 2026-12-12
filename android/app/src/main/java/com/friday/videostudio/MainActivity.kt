@@ -592,6 +592,13 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
+    private fun openAgentHubFromVoice(agentId: String, rawText: String) {
+        startActivity(Intent(this, FridayAgentHubActivity::class.java).apply {
+            putExtra("agent_id", agentId)
+            putExtra("task", rawText)
+        })
+    }
+
     private fun handleTapVoiceCommand(rawText: String) {
         val phrase = normalizeVoiceText(rawText)
             .removePrefix("friday ").removePrefix("फ्राइडे ").removePrefix("فرائیڈے ").trim()
@@ -603,6 +610,21 @@ class MainActivity : AppCompatActivity() {
             listOf("instagram", "insta", "इंस्टाग्राम", "انسٹاگرام").any { phrase.contains(it) } &&
                 listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
                 openInstagramProfile()
+            listOf("instagram", "insta", "इंस्टाग्राम").any { phrase.contains(it) } &&
+                listOf("post", "reel", "caption", "hashtags", "calendar", "schedule", "content", "पोस्ट", "रील").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("instagram_manager", rawText)
+            listOf("facebook", "fb page", "فیس بک").any { phrase.contains(it) } &&
+                listOf("post", "reel", "caption", "hashtags", "calendar", "schedule", "content", "पोस्ट").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("facebook_manager", rawText)
+            (listOf("twitter", "tweet", "tweets", "thread", "x post", "x thread", "x.com").any { phrase.contains(it) }) &&
+                listOf("post", "tweet", "thread", "reply", "publish", "draft", "caption", "banao", "बनाओ").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("x_twitter_manager", rawText)
+            listOf("upwork", "freelancer", "freelancing").any { phrase.contains(it) } &&
+                listOf("project", "proposal", "profile", "job", "client", "find", "banao").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("upwork_freelancer", rawText)
+            listOf("website", "web app", "site").any { phrase.contains(it) } &&
+                listOf("banao", "create", "make", "build", "design", "developer").any { phrase.contains(it) } ->
+                openAgentHubFromVoice("website_developer", rawText)
             listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
                 announce("Latest Gallery video ke liye upload preview khol raha hoon.")
                 handleVoiceAction(Intent(this, MainActivity::class.java).apply { action = FridayYoutubeController.ACTION_UPLOAD_LATEST })
@@ -615,6 +637,8 @@ class MainActivity : AppCompatActivity() {
                 FridayYoutubeController.checkChannel(this) { announce(it) }
             listOf("google flow", "flow mein video banao", "open flow", "flow kholo").any { phrase.contains(it) } ->
                 openGoogleFlow()
+            listOf("youtube banner upload", "upload channel banner", "banner upload", "youtube banner change").any { phrase.contains(it) } ->
+                FridayYoutubeController.chooseBanner(this)
             listOf("channel professional", "youtube channel setup", "channel branding", "channel professional banao", "youtube auto setup").any { phrase.contains(it) } ->
                 FridayYoutubeController.prepareBranding(this)
             phrase.contains("youtube controller") ->
