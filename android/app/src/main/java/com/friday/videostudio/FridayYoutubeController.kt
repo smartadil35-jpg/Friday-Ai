@@ -12,6 +12,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,13 +31,15 @@ object FridayYoutubeController {
                 "Connect YouTube channel",
                 "Check channel connection",
                 "Channel analytics (28 days)",
-                "Upload latest Gallery video (Private)"
+                "Upload latest Gallery video (Private)",
+                "Channel branding & SEO setup"
             )) { _, choice ->
                 when (choice) {
                     0 -> connect(activity) { message -> showMessage(activity, message) }
                     1 -> checkChannel(activity) { message -> showMessage(activity, message) }
                     2 -> analytics(activity) { message -> showMessage(activity, message) }
                     3 -> uploadLatest(activity)
+                    4 -> prepareBranding(activity)
                 }
             }
             .setNegativeButton("Close", null)
@@ -65,6 +70,134 @@ object FridayYoutubeController {
                 }
             }
         }
+    }
+
+    /** Creates an approval-ready channel branding package, then applies only reviewed description/keywords. */
+    fun prepareBranding(activity: Activity) {
+        if (!FridayAiSession.isReady()) {
+            showMessage(activity, "Pehle FRIDAY AI Brain mein owner sign in karo.")
+            return
+        }
+        Toast.makeText(activity, "Current YouTube channel branding check ho rahi hai…", Toast.LENGTH_SHORT).show()
+        FridayAiSession.get("/youtube/channel") { channel, error ->
+            Handler(Looper.getMainLooper()).post {
+                if (activity.isFinishing) return@post
+                if (error != null) {
+                    showMessage(activity, error)
+                    return@post
+                }
+                val title = channel?.optString("title").orEmpty().ifBlank { "Your YouTube channel" }
+                val existingDescription = channel?.optString("description").orEmpty()
+                val existingKeywords = channel?.optString("keywords").orEmpty()
+                val prompt = """
+                    Prepare a professional, honest YouTube channel branding package for the currently connected channel.
+                    Current channel name (do not silently rename it): $title
+                    Current description: $existingDescription
+                    Current keywords: $existingKeywords
+                    Audience: India; language: Hindi/Hinglish; niche should be inferred cautiously from existing data.
+                    Return ONLY JSON with:
+                    description (max 1000 characters, polished and accurate),
+                    keywords (one comma-separated string, max 500 characters),
+                    suggested_channel_name (suggestion only, do not apply),
+                    banner_design_prompt (for an original 2560x1440 YouTube banner),
+                    profile_avatar_prompt (for an original square avatar).
+                    Do not invent channel achievements, subscriber counts, guarantees or credentials.
+                """.trimIndent()
+                FridayAiSession.ask(prompt) { raw ->
+                    val first = raw.indexOf('{')
+                    val last = raw.lastIndexOf('}')
+                    val packageJson = if (first >= 0 && last > first)
+                        runCatching { JSONObject(raw.substring(first, last + 1)) }.getOrNull()
+                    else null
+                    Handler(Looper.getMainLooper()).post {
+                        if (activity.isFinishing) return@post
+                        if (packageJson == null) {
+                            showMessage(activity, "Branding draft parse nahi hua. FRIDAY AI ne ye reply diya:\n" + raw.take(1200))
+                            return@post
+                        }
+                        showBrandingReview(activity, title, packageJson)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showBrandingReview(activity: Activity, currentTitle: String, draft: JSONObject) {
+        val layout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(26, 12, 26, 12)
+        }
+        val note = TextView(activity).apply {
+            text = "Current channel: " + currentTitle + "\nChannel name aur profile picture YouTube Studio mein manually change karne hote hain. Banner prompt neeche sirf design brief hai."
+            textSize = 12f
+            setPadding(0, 0, 0, 14)
+        }
+        val description = EditText(activity).apply {
+            hint = "Channel description (max 1000 characters)"
+            minLines = 4
+            maxLines = 8
+            setText(draft.optString("description"))
+        }
+        val keywords = EditText(activity).apply {
+            hint = "Comma-separated channel keywords (max 500 characters)"
+            minLines = 2
+            maxLines = 4
+            setText(draft.optString("keywords"))
+        }
+        val suggestions = TextView(activity).apply {
+            text = "Suggested name: " + draft.optString("suggested_channel_name", "No suggestion") +
+                "\n\nBanner design prompt:\n" + draft.optString("banner_design_prompt", "Not provided") +
+                "\n\nProfile avatar prompt:\n" + draft.optString("profile_avatar_prompt", "Not provided")
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, 14, 0, 0)
+        }
+        layout.addView(note)
+        layout.addView(TextView(activity).apply { text = "CHANNEL DESCRIPTION"; textSize = 11f })
+        layout.addView(description)
+        layout.addView(TextView(activity).apply { text = "CHANNEL KEYWORDS"; textSize = 11f; setPadding(0, 12, 0, 0) })
+        layout.addView(keywords)
+        layout.addView(suggestions)
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle("FRIDAY • Channel Branding Review")
+            .setView(android.widget.ScrollView(activity).apply { addView(layout) })
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply reviewed text", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val desc = description.text.toString().trim()
+                val keys = keywords.text.toString().trim()
+                if (desc.isBlank() || desc.length > 1000 || keys.length > 500) {
+                    Toast.makeText(activity, "Description 1–1000 aur keywords 500 characters ke andar rakho.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                val progress = AlertDialog.Builder(activity).setTitle("FRIDAY • Updating channel branding")
+                    .setMessage("Reviewed description aur keywords YouTube par apply ho rahe hain…")
+                    .setCancelable(false).create()
+                progress.show()
+                Thread {
+                    try {
+                        FridayAiSession.patchBlocking(
+                            "/youtube/channel/branding",
+                            JSONObject().put("description", desc).put("keywords", keys)
+                        )
+                        Handler(Looper.getMainLooper()).post {
+                            if (!activity.isFinishing) progress.dismiss()
+                            if (!activity.isFinishing) showMessage(activity,
+                                "Channel description aur keywords update ho gaye. Channel name, profile image aur banner ko YouTube Studio mein alag se verify karo.")
+                        }
+                    } catch (failure: Exception) {
+                        Handler(Looper.getMainLooper()).post {
+                            if (!activity.isFinishing) progress.dismiss()
+                            if (!activity.isFinishing) showMessage(activity, "Branding update failed: " + (failure.message ?: "unknown error"))
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
     }
 
     fun checkChannel(context: Context, reply: (String) -> Unit) {
