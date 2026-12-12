@@ -85,7 +85,7 @@ object FridayVideoGenerator {
                 val providerIndex = provider.selectedItemPosition
                 val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
-                prefs.edit().putInt("provider", providerIndex).apply()
+                prefs.edit().putInt("provider", providerIndex).putString("last_prompt", description).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY generating video")
                     .setMessage("Secure login, job submission aur provider status check ho raha hai…")
