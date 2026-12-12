@@ -181,46 +181,78 @@ object FridayYoutubeController {
         Toast.makeText(activity, "Latest video mil gaya. FRIDAY metadata draft bana raha hai.", Toast.LENGTH_LONG).show()
         val cleanName = fileName.substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trim()
             .ifBlank { "Trader Story" }
-        val prompt = """
-            Create YouTube metadata for the India-focused Hindi/Hinglish trader-stories channel.
-            The only content clue available is this video filename: "$cleanName".
-            Do not invent facts, trader names, returns, dates, claims, or video events not present in the filename.
-            Return ONLY valid JSON with keys: title, description, tags (array), category_id.
-            Keep title under 100 chars. Category id must be "27" (Education).
-            Description must include: educational/informational only, not investment advice or buy/sell recommendation, trading involves risk of loss.
-            Use relevant, restrained tags. Do not add clickbait or guaranteed-profit claims.
-        """.trimIndent()
-        FridayAiSession.ask(prompt) { answer ->
-            val metadata = parseMetadata(answer, cleanName)
-            Handler(Looper.getMainLooper()).post {
-                if (activity.isFinishing) return@post
-                val preview = "File: $fileName\n\nTitle: ${metadata.optString("title")}\n\nCategory: Education\nVisibility: PRIVATE\n\nFRIDAY will upload this file to the connected YouTube channel."
-                AlertDialog.Builder(activity)
-                    .setTitle("Confirm YouTube upload")
-                    .setMessage(preview)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Upload Private") { _, _ ->
-                        val progress = AlertDialog.Builder(activity)
-                            .setTitle("FRIDAY • Uploading")
-                            .setMessage("Video YouTube par Private mode mein upload ho raha hai. App ko open rakho.")
-                            .setCancelable(false)
-                            .create()
-                        progress.show()
-                        FridayAiSession.uploadVideo(activity, chosenUri, fileName, mimeType, metadata) { result, error ->
-                            Handler(Looper.getMainLooper()).post {
-                                if (!activity.isFinishing) progress.dismiss()
-                                if (activity.isFinishing) return@post
-                                if (error != null) {
-                                    showMessage(activity, error)
-                                } else {
-                                    val link = result?.optString("url").orEmpty()
-                                    showMessage(activity, "Upload complete. Video abhi PRIVATE hai.\n$link")
+        val draftPrefs = activity.getSharedPreferences("friday_youtube_drafts", Context.MODE_PRIVATE)
+        val draftKey = "draft_$fileName"
+        val savedVideoPackage = draftPrefs.getString(draftKey, null)
+        if (!savedVideoPackage.isNullOrBlank()) {
+            // Reuse the exact SEO package generated with this Gallery video.
+            val metadata = parseMetadata(savedVideoPackage, cleanName)
+            showUploadPreview(activity, chosenUri, fileName, mimeType, metadata, draftKey, "Video Generator SEO draft")
+        } else {
+            // For videos not made by FRIDAY, draft metadata from the available filename only.
+            val prompt = """
+                Create YouTube metadata for the India-focused Hindi/Hinglish trader-stories channel.
+                The only content clue available is this video filename: "$cleanName".
+                Do not invent facts, trader names, returns, dates, claims, or video events not present in the filename.
+                Return ONLY valid JSON with keys: title, description, tags (array), category_id.
+                Keep title under 100 chars. Category id must be "27" (Education).
+                Description must include: educational/informational only, not investment advice or buy/sell recommendation, trading involves risk of loss.
+                Use relevant, restrained tags. Do not add clickbait or guaranteed-profit claims.
+            """.trimIndent()
+            FridayAiSession.ask(prompt) { answer ->
+                val metadata = parseMetadata(answer, cleanName)
+                showUploadPreview(activity, chosenUri, fileName, mimeType, metadata, null, "Filename-based draft; review carefully")
+            }
+        }
+    }
+
+    private fun showUploadPreview(
+        activity: Activity,
+        chosenUri: Uri,
+        fileName: String,
+        mimeType: String,
+        metadata: JSONObject,
+        draftKey: String?,
+        sourceLabel: String
+    ) {
+        Handler(Looper.getMainLooper()).post {
+            if (activity.isFinishing) return@post
+            val preview = "File: $fileName\n\nSource: $sourceLabel\n\n" +
+                "Title: ${metadata.optString("title")}\n\n" +
+                "Description: ${metadata.optString("description").take(900)}\n\n" +
+                "Tags: ${metadata.optJSONArray("tags")?.let { tags ->
+                    (0 until tags.length()).joinToString(", ") { tags.optString(it) }
+                } ?: "none"}\n\n" +
+                "Visibility: PRIVATE\n\nFRIDAY will upload only after you confirm."
+            AlertDialog.Builder(activity)
+                .setTitle("Confirm YouTube upload")
+                .setMessage(preview)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Upload Private") { _, _ ->
+                    val progress = AlertDialog.Builder(activity)
+                        .setTitle("FRIDAY • Uploading")
+                        .setMessage("Video YouTube par Private mode mein upload ho raha hai. App ko open rakho.")
+                        .setCancelable(false)
+                        .create()
+                    progress.show()
+                    FridayAiSession.uploadVideo(activity, chosenUri, fileName, mimeType, metadata) { result, error ->
+                        Handler(Looper.getMainLooper()).post {
+                            if (!activity.isFinishing) progress.dismiss()
+                            if (activity.isFinishing) return@post
+                            if (error != null) {
+                                showMessage(activity, error)
+                            } else {
+                                if (draftKey != null) {
+                                    activity.getSharedPreferences("friday_youtube_drafts", Context.MODE_PRIVATE)
+                                        .edit().remove(draftKey).apply()
                                 }
+                                val link = result?.optString("url").orEmpty()
+                                showMessage(activity, "Upload complete. Video abhi PRIVATE hai.\n$link")
                             }
                         }
                     }
-                    .show()
-            }
+                }
+                .show()
         }
     }
 
@@ -244,6 +276,17 @@ object FridayYoutubeController {
             result.put("description", parsed.optString("description", fallback.getString("description")).take(5000))
             val tags = parsed.optJSONArray("tags")
             if (tags != null) result.put("tags", tags)
+            val hashtags = parsed.optJSONArray("hashtags")
+            if (hashtags != null && hashtags.length() > 0) {
+                val hashtagLine = (0 until hashtags.length())
+                    .map { hashtags.optString(it).trim() }
+                    .filter { it.startsWith("#") }
+                    .distinct()
+                    .joinToString(" ")
+                if (hashtagLine.isNotBlank() && !result.getString("description").contains(hashtagLine)) {
+                    result.put("description", (result.getString("description") + "\n\n" + hashtagLine).take(5000))
+                }
+            }
             // The controller's default channel plan is trader-stories education.
             result.put("category_id", "27")
             result.put("language", "hi")
