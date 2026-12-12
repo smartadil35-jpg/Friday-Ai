@@ -31,7 +31,7 @@ Keep every secret in the Render Environment dashboard. Never put provider keys i
 FRIDAY uses Leonardo's server-side Production API:
 - Create: `POST https://cloud.leonardo.ai/api/rest/v2/generations`
 - Status/output lookup: `GET https://cloud.leonardo.ai/api/rest/v1/generations/{generation_id}`
-- Default model: `wan-2.7`
+- Default model: `auto-preset-video` (matches the connected personal account's available model list). `wan-2.7` may be selected in Render only when the Production API account has access.
 - Default portrait output: 720 × 1280, 10 seconds, one output, private.
 - The API key is read only by the backend; it is not sent to the Android app.
 - Leonardo requires an active API plan and API credits. These are separate from web-app subscription tokens. API generation consumes credits; no silent switch to another paid model occurs.
