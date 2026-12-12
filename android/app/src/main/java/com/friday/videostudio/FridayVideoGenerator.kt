@@ -46,7 +46,8 @@ object FridayVideoGenerator {
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("5 seconds", "8 seconds", "12 seconds"))
+                listOf("6 seconds", "10 seconds", "12 seconds"))
+            setSelection(1)
         }
         val ratio = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -81,7 +82,7 @@ object FridayVideoGenerator {
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
-                val secondsValue = listOf(5, 8, 12)[seconds.selectedItemPosition]
+                val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
                 prefs.edit().putInt("provider", providerIndex).apply()
                 dialog.dismiss()
@@ -91,15 +92,45 @@ object FridayVideoGenerator {
                 progress.show()
                 worker.execute {
                     try {
+                        val agentTask = """
+                            Prepare an original video-generation package for this brief:
+                            "$description"
+
+                            Target clip length: exactly $secondsValue seconds.
+                            Write the scene timeline so its durations sum to exactly $secondsValue seconds.
+                            Preserve consistent characters and visual details. When dialogue is included, specify exact dialogue timing and require accurate, natural lip-sync synced to the character's mouth movements.
+                            Return ONLY valid JSON with keys:
+                            video_prompt (string, 20-3000 chars),
+                            title (max 100 chars),
+                            description (string, include relevant hashtags and a concise call to action),
+                            tags (array of up to 20 search keywords),
+                            hashtags (array of 3-8 relevant hashtags),
+                            thumbnail_prompt (string),
+                            script (string).
+                            Do not invent facts, use copyrighted characters, copy creators, or promise virality.
+                        """.trimIndent()
+                        val agentResult = FridayAiSession.postBlocking(
+                            "/chat",
+                            JSONObject().put("agent", "video_generator").put("message", agentTask)
+                        )
+                        val videoPackage = parseVideoPackage(
+                            agentResult.optString("reply"), description, secondsValue
+                        )
                         val agnes = providerIndex == 0
                         val cogVideoX = providerIndex == 1
                         val kie = providerIndex == 2
+                        val generationPrompt = videoPackage.optString("video_prompt")
+                            .take(if (cogVideoX) 512 else 3000)
+                        if (generationPrompt.length < 10) {
+                            throw IllegalStateException("Video Generator ne usable prompt nahi diya.")
+                        }
+                        videoPackage.put("video_prompt", generationPrompt)
                         val createPath = when {
                             agnes -> "/trading/video/create"
                             cogVideoX -> "/trading/video/cogvideox/create"
                             else -> "/trading/video/kie/create"
                         }
-                        val createBody = JSONObject().put("prompt", description).put("aspect_ratio", aspect)
+                        val createBody = JSONObject().put("prompt", generationPrompt).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
                         if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
                         val job = FridayAiSession.postBlocking(createPath, createBody)
@@ -126,13 +157,26 @@ object FridayVideoGenerator {
                             progress.dismiss()
                             if (resultUrl != null) {
                                 val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; else -> "KIE Grok Imagine 480p" }
-                                AlertDialog.Builder(context).setTitle("Video ready!")
-                                    .setMessage("$modelName video ready. Save it to Movies/FRIDAY or open the provider link?")
-                                    .setPositiveButton("Save to Gallery") { _, _ -> downloadToGallery(context, resultUrl!!) }
-                                    .setNegativeButton("Open link") { _, _ ->
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resultUrl)))
+                                val hashtags = (videoPackage.optJSONArray("hashtags")?.let { array ->
+                                    (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+                                } ?: emptyList()).joinToString(" ")
+                                AlertDialog.Builder(context).setTitle("Video ready • $modelName")
+                                    .setMessage(
+                                        "SEO title: ${videoPackage.optString("title")}\n\n" +
+                                        "Hashtags: ${hashtags.ifBlank { "not supplied" }}\n\n" +
+                                        "Save the video to Movies/FRIDAY? Its SEO draft will be attached for the YouTube upload preview."
+                                    )
+                                    .setPositiveButton("Save to Gallery") { _, _ ->
+                                        downloadToGallery(context, resultUrl!!, videoPackage)
                                     }
-                                    .setNeutralButton("Close", null).show()
+                                    .setNegativeButton("Thumbnail prompt") { _, _ ->
+                                        AlertDialog.Builder(context).setTitle("FRIDAY • Thumbnail brief")
+                                            .setMessage(videoPackage.optString("thumbnail_prompt", "Thumbnail prompt was not returned."))
+                                            .setPositiveButton("OK", null).show()
+                                    }
+                                    .setNeutralButton("Open link") { _, _ ->
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resultUrl)))
+                                    }.show()
                             } else {
                                 AlertDialog.Builder(context).setTitle("Video not ready")
                                     .setMessage(error ?: "Last status: $state. Provider queue may be busy; check provider dashboard before retrying.")
@@ -153,7 +197,7 @@ object FridayVideoGenerator {
         dialog.show()
     }
 
-    private fun downloadToGallery(context: Context, link: String) {
+    private fun downloadToGallery(context: Context, link: String, videoPackage: JSONObject) {
         if (Build.VERSION.SDK_INT < 29) {
             Toast.makeText(context, "Gallery download is supported on Android 10 and newer in this build.", Toast.LENGTH_LONG).show()
             return
@@ -183,8 +227,11 @@ object FridayVideoGenerator {
                 } ?: throw IllegalStateException("Could not open Gallery output")
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                 context.contentResolver.update(target, ready, null, null)
+                val savedName = values.getAsString(MediaStore.Video.Media.DISPLAY_NAME)
+                context.getSharedPreferences("friday_youtube_drafts", Context.MODE_PRIVATE)
+                    .edit().putString("draft_$savedName", videoPackage.toString()).apply()
                 (context as? android.app.Activity)?.runOnUiThread {
-                    Toast.makeText(context, "Saved: Movies/FRIDAY", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Saved: Movies/FRIDAY • YouTube SEO draft attached", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
@@ -194,6 +241,53 @@ object FridayVideoGenerator {
                         .setPositiveButton("OK", null).show()
                 }
             } finally { connection?.disconnect() }
+        }
+    }
+
+    private fun parseVideoPackage(raw: String, originalBrief: String, seconds: Int): JSONObject {
+        val fallback = JSONObject()
+            .put(
+                "video_prompt",
+                "Create an original $seconds-second vertical cinematic video based on: $originalBrief. " +
+                    "Use a clear beginning, middle and ending; keep characters and props consistent. " +
+                    "If dialogue is present, use accurate natural lip-sync timed to the character's mouth movements."
+            )
+            .put("title", originalBrief.take(80).ifBlank { "FRIDAY AI Video" })
+            .put(
+                "description",
+                "Original AI-generated video.\n\nFor entertainment and information.\n\n#AIVideo #FRIDAY"
+            )
+            .put("tags", org.json.JSONArray(listOf("AI video", "original video", "FRIDAY")))
+            .put("hashtags", org.json.JSONArray(listOf("#AIVideo", "#OriginalVideo", "#FRIDAY")))
+            .put("thumbnail_prompt", "Create a clear, high-contrast thumbnail for: $originalBrief")
+            .put("script", "")
+            .put("category_id", "27")
+            .put("language", "hi")
+            .put("privacy_status", "private")
+        return try {
+            val start = raw.indexOf('{')
+            val end = raw.lastIndexOf('}')
+            if (start < 0 || end <= start) return fallback
+            val parsed = JSONObject(raw.substring(start, end + 1))
+            val prompt = parsed.optString("video_prompt").trim()
+            if (prompt.length < 10) return fallback
+            val result = JSONObject(fallback.toString())
+            result.put("video_prompt", prompt.take(3000))
+            result.put("title", parsed.optString("title", fallback.getString("title")).trim().take(100))
+            val description = parsed.optString("description", fallback.getString("description")).trim()
+            result.put("description", description.take(4500))
+            val tags = parsed.optJSONArray("tags")
+            if (tags != null) result.put("tags", tags)
+            val hashtags = parsed.optJSONArray("hashtags")
+            if (hashtags != null) result.put("hashtags", hashtags)
+            result.put("thumbnail_prompt", parsed.optString("thumbnail_prompt", fallback.getString("thumbnail_prompt")))
+            result.put("script", parsed.optString("script", ""))
+            result.put("category_id", "27")
+            result.put("language", "hi")
+            result.put("privacy_status", "private")
+            result
+        } catch (_: Exception) {
+            fallback
         }
     }
 
