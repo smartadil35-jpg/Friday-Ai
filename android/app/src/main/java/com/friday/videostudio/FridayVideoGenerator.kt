@@ -38,6 +38,7 @@ object FridayVideoGenerator {
         }
         val prompt = field("Describe the video in detail (English usually works best)").apply {
             minLines = 3; maxLines = 5; gravity = android.view.Gravity.TOP
+            setText(initialPrompt?.takeIf { it.isNotBlank() } ?: prefs.getString("last_prompt", ""))
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
