@@ -113,6 +113,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FridayAiSession.initialize(applicationContext)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
         window.decorView.systemUiVisibility = 0
