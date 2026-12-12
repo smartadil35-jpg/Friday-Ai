@@ -41,7 +41,7 @@ Keep all API keys in the backend environment, never in the APK, GitHub files, sc
 - `AGNES_API_KEY`: enables the Agnes video provider if selected.
 - `ZHIPU_API_KEY`: enables CogVideoX Flash if selected.
 - `KIE_API_KEY`: enables the KIE provider if selected.
-- `LEONARDO_API_KEY`: Leonardo Production API key for the Leonardo Wan 2.7 video option. Leonardo API access/credits are separate from the Leonardo web-app subscription; generation consumes paid API credits. No automatic paid-provider fallback is enabled.
+- `LEONARDO_API_KEY`: Leonardo Production API key for the Leonardo Auto Video option. Current connected personal model access lists Auto Video; model choice depends on API account entitlement. Leonardo API access/credits are separate from the Leonardo web-app subscription; generation consumes paid API credits. No automatic paid-provider fallback is enabled.
 - YouTube OAuth client credentials required by the existing YouTube controller.
 
 After setting server secrets, redeploy the backend. Check `/health` and sign into FRIDAY to confirm the service. A configured status does not prove a generation will complete; a real provider job must succeed.
