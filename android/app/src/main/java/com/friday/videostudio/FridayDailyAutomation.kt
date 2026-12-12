@@ -13,6 +13,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.Constraints
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -69,7 +71,11 @@ object FridayAutomationScheduler {
         var target = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
         if (!target.isAfter(now)) target = target.plusDays(1)
         val delay = Duration.between(now, target).toMillis().coerceAtLeast(1000)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
         val request = OneTimeWorkRequestBuilder<FridayAutomationWorker>()
+            .setConstraints(constraints)
             .setInputData(Data.Builder().putString("phase", phase).build())
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .addTag("friday_daily_automation")
@@ -112,9 +118,17 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             record(phase, "Failed: $message")
             notify("FRIDAY $phase failed", message)
         } finally {
-            if (time != null) FridayAutomationScheduler.scheduleNext(
-                applicationContext, phase, time.first, time.second
-            )
+            val stillEnabled = when (phase) {
+                "self_review" -> prefs.getBoolean("self_improve_enabled", true)
+                "upload" -> prefs.getBoolean("pipeline_enabled", false) &&
+                    prefs.getBoolean("auto_private_upload", false)
+                else -> prefs.getBoolean("pipeline_enabled", false)
+            }
+            if (time != null && stillEnabled) {
+                FridayAutomationScheduler.scheduleNext(
+                    applicationContext, phase, time.first, time.second
+                )
+            }
         }
         return Result.success()
     }
