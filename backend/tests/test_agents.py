@@ -9,7 +9,7 @@ from friday.agents import (
 def test_agent_registry_has_expected_specialists():
     assert {
         "general", "research", "coding", "creative", "youtube", "trading",
-        "finance", "security", "video_generator", "website_developer",
+        "finance", "security", "video_generator", "video_editor", "website_developer",
         "instagram_manager", "upwork_freelancer", "facebook_manager",
     } <= set(AGENTS)
 
@@ -27,6 +27,27 @@ def test_router_selects_trading_for_channel_topics():
 def test_router_selects_video_generator_for_video_creation_even_on_trading_topics():
     assert choose_agent("Video banao about trading psychology") == "video_generator"
     assert choose_agent("Create a 10 second video about Nifty risk management") == "video_generator"
+
+
+def test_router_selects_video_editor_for_editing_requests():
+    assert choose_agent("Edit my video and add subtitles and music") == "video_editor"
+    assert choose_agent("Mere clips ko trim aur merge karo") == "video_editor"
+    assert choose_agent("Make a video about travel") == "video_generator"
+
+
+def test_video_editor_agent_supports_multi_genre_editing():
+    prompt = AGENTS["video_editor"].system_prompt
+    assert "multi-genre" in prompt
+    assert "ordered timeline" in prompt
+    assert "caption wording" in prompt
+    assert "Never claim a plan has been applied" in prompt
+
+
+def test_video_generator_has_precise_lip_sync_and_scene_timing():
+    prompt = AGENTS["video_generator"].system_prompt
+    assert "exactly 10-second" in prompt
+    assert "each syllable aligned to mouth movement" in prompt
+    assert "Never claim a video has rendered" in prompt
 
 
 def test_router_selects_website_developer_for_website_requests():
