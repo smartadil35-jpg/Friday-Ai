@@ -41,7 +41,7 @@ object FridayVideoGenerator {
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)", "Leonardo Wan 2.7 (API credits)"))
+                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
             setSelection(prefs.getInt("provider", 0).coerceIn(0, 2))
         }
         val seconds = Spinner(context).apply {
@@ -174,7 +174,7 @@ object FridayVideoGenerator {
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             if (resultUrl != null) {
-                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; kie -> "KIE Grok Imagine 480p"; else -> "Leonardo Wan 2.7" }
+                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; kie -> "KIE Grok Imagine 480p"; else -> "Leonardo Auto Video" }
                                 val hashtags = (videoPackage.optJSONArray("hashtags")?.let { array ->
                                     (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
                                 } ?: emptyList()).joinToString(" ")
