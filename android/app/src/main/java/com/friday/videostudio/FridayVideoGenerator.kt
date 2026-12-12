@@ -134,7 +134,7 @@ object FridayVideoGenerator {
                         val kie = providerIndex == 2
                         val leonardo = providerIndex == 3
                         val generationPrompt = videoPackage.optString("video_prompt")
-                            .take(if (cogVideoX) 512 else 3000)
+                            .take(when { cogVideoX -> 512; leonardo -> 2500; else -> 3000 })
                         if (generationPrompt.length < 10) {
                             throw IllegalStateException("Video Generator ne usable prompt nahi diya.")
                         }
