@@ -151,7 +151,10 @@ object FridayYoutubeController {
                     Current channel name (do not silently rename it): $title
                     Current description: $existingDescription
                     Current keywords: $existingKeywords
-                    Audience: India; language: Hindi/Hinglish; niche should be inferred cautiously from existing data.
+                    Channel concept selected by the owner: India-focused trader stories, real trading journeys, trading psychology and market lessons.
+                    Audience: India; language: Hindi/Hinglish.
+                    Preferred name suggestion: "Trade Stories India". You may improve this suggestion if the existing channel context clearly supports a better name, but never change the live channel title automatically.
+                    Keep the brand educational and honest; never promise profits or give buy/sell signals.
                     Return ONLY JSON with:
                     description (max 1000 characters, polished and accurate),
                     keywords (one comma-separated string, max 500 characters),
