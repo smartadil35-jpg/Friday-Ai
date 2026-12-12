@@ -93,21 +93,40 @@ object FridayVideoGenerator {
                 worker.execute {
                     try {
                         val agentTask = """
-                            Prepare an original video-generation package for this brief:
+                            Act as FRIDAY's senior multi-genre AI video production studio.
+                            Create an original production package for this creator brief:
                             "$description"
 
-                            Target clip length: exactly $secondsValue seconds.
-                            Write the scene timeline so its durations sum to exactly $secondsValue seconds.
-                            Preserve consistent characters and visual details. When dialogue is included, specify exact dialogue timing and require accurate, natural lip-sync synced to the character's mouth movements.
+                            Target generated clip length: exactly $secondsValue seconds.
+                            Output frame: $aspect.
+                            Work for ANY niche: gaming, vlogs, travel, kids animation, education,
+                            tutorials, product ads, business, finance explainers, music visuals,
+                            cinematic stories, interviews and future formats.
+                            Design a scene-by-scene timeline whose durations add up exactly to
+                            $secondsValue seconds. Specify camera movement, shot size, composition,
+                            lighting, colour palette, environment, character/subject continuity,
+                            props, motion, visual transitions and a clear opening/middle/ending.
+                            Keep the main subject visually consistent across every shot. Do not
+                            imitate a living creator or reproduce copyrighted characters, logos,
+                            footage, scripts or music.
+                            If dialogue is requested, write original dialogue with exact in/out
+                            timing, phonetic pronunciation guidance where useful, and natural
+                            mouth-sync instructions. Never claim lip-sync is supported by a
+                            provider unless that provider actually supports it.
+                            Include a practical post-production plan: cut rhythm, B-roll, captions,
+                            sound design, music mood, colour grade, transitions and export notes.
+                            Include a strong but accurate hook, platform-safe title, description,
+                            tags, hashtags, thumbnail concept and thumbnail prompt.
                             Return ONLY valid JSON with keys:
-                            video_prompt (string, 20-3000 chars),
-                            title (max 100 chars),
-                            description (string, include relevant hashtags and a concise call to action),
-                            tags (array of up to 20 search keywords),
-                            hashtags (array of 3-8 relevant hashtags),
-                            thumbnail_prompt (string),
-                            script (string).
-                            Do not invent facts, use copyrighted characters, copy creators, or promise virality.
+                            video_prompt (20-3000 chars), title (max 100 chars),
+                            description (max 4500 chars), tags (array up to 20),
+                            hashtags (array 3-8), thumbnail_prompt, script,
+                            voiceover_script, visual_style, scene_timeline (array of objects
+                            with start_seconds, end_seconds, shot, camera, action, dialogue,
+                            audio, transition), editing_plan, quality_checks (array).
+                            Scene durations must total exactly $secondsValue seconds.
+                            Do not invent facts, metrics, quotes, testimonials or results.
+                            Do not promise virality. Keep all content original and rights-safe.
                         """.trimIndent()
                         val agentResult = FridayAiSession.postBlocking(
                             "/chat",
@@ -261,6 +280,11 @@ object FridayVideoGenerator {
             .put("hashtags", org.json.JSONArray(listOf("#AIVideo", "#OriginalVideo", "#FRIDAY")))
             .put("thumbnail_prompt", "Create a clear, high-contrast thumbnail for: $originalBrief")
             .put("script", "")
+            .put("voiceover_script", "")
+            .put("visual_style", "clean, consistent, high-quality original visuals")
+            .put("scene_timeline", org.json.JSONArray())
+            .put("editing_plan", "Use clean cuts, readable captions, balanced audio and consistent colour.")
+            .put("quality_checks", org.json.JSONArray())
             .put("category_id", "27")
             .put("language", "hi")
             .put("privacy_status", "private")
@@ -282,6 +306,11 @@ object FridayVideoGenerator {
             if (hashtags != null) result.put("hashtags", hashtags)
             result.put("thumbnail_prompt", parsed.optString("thumbnail_prompt", fallback.getString("thumbnail_prompt")))
             result.put("script", parsed.optString("script", ""))
+            result.put("voiceover_script", parsed.optString("voiceover_script", ""))
+            result.put("visual_style", parsed.optString("visual_style", fallback.getString("visual_style")))
+            parsed.optJSONArray("scene_timeline")?.let { result.put("scene_timeline", it) }
+            result.put("editing_plan", parsed.optString("editing_plan", fallback.getString("editing_plan")))
+            parsed.optJSONArray("quality_checks")?.let { result.put("quality_checks", it) }
             result.put("category_id", "27")
             result.put("language", "hi")
             result.put("privacy_status", "private")
