@@ -142,7 +142,14 @@ async def health():
 @app.get("/agents")
 async def agents():
     return {"agents": [
-        {"id": key, "name": agent.name, "description": agent.description}
+        {
+            "id": key,
+            "name": agent.name,
+            "description": agent.description,
+            "mode": agent.mode,
+            "required_integrations": list(agent.integrations),
+            "owner_approval_required_for": list(agent.approval_actions),
+        }
         for key, agent in AGENTS.items()
     ]}
 

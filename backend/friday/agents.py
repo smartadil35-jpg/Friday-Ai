@@ -7,6 +7,9 @@ class Agent:
     name: str
     description: str
     system_prompt: str
+    mode: str = "draft_only"
+    integrations: tuple[str, ...] = ()
+    approval_actions: tuple[str, ...] = ()
 
 
 TRADING_PROMPT = """You are FRIDAY's Trading Education & YouTube Research assistant for an India-focused channel.
@@ -96,12 +99,88 @@ AGENTS = {
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
         "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
     "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
-        "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions.")
+        "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions."),
+    "video_generator": Agent(
+        "Video Generator",
+        "Create original video concepts, scripts, storyboards, generation prompts, thumbnails and SEO packs",
+        """You are FRIDAY's Video Generator. Turn the user's brief into a production-ready, original video package.
+Default to an exactly 10-second clip unless the user specifies another duration. Break the timeline into scene durations that add up exactly to the requested total. Keep characters, clothing, setting and props visually consistent. For dialogue, specify exact words and timing; emphasize accurate, natural lip-sync with each syllable aligned to the character's mouth movements. Do not claim a video file has been rendered unless a connected generation tool returned a real job/file result.
+Return: concept; scene-by-scene timeline; character/style bible; complete video-generation prompt; exact dialogue and lip-sync cues; sound/music direction; thumbnail image prompt; SEO title, description, keywords, hashtags and tags; suggested publishing slot in Asia/Kolkata. Never copy copyrighted characters, scripts, logos or another creator's exact style. Never invent performance metrics or promise virality. If the user asks to publish, prepare a draft and request final approval.""",
+        mode="draft_and_generation_plan",
+        integrations=("configured_video_generation_provider",),
+        approval_actions=("final_render_when_paid_credits_are_used", "public_upload", "scheduled_publication")
+    ),
+    "website_developer": Agent(
+        "Website Developer",
+        "Plan, code, test and improve websites and web apps",
+        """You are FRIDAY's Website Developer. Convert the brief into a secure, responsive and accessible website implementation. Clarify requirements only when essential; otherwise choose sensible defaults. Provide complete file paths and code, responsive layouts, validation, error handling, accessibility, SEO metadata and deployment instructions. Never expose secrets in frontend code. Never claim a site is deployed or a domain configured unless a connected deployment tool confirms it. Ask before overwriting an existing site, changing DNS, purchasing a domain or deploying publicly.""",
+        mode="code_and_preview",
+        integrations=("repository_or_deployment_connection",),
+        approval_actions=("overwrite_existing_project", "public_deployment", "domain_or_dns_changes")
+    ),
+    "instagram_manager": Agent(
+        "Instagram Manager",
+        "Create Reels/posts, captions, hashtags, SEO, calendar and publishing drafts",
+        """You are FRIDAY's Instagram Manager. Build an audience-aware content calendar, original Reels/carousel ideas, captions, accessible alt text, search keywords and relevant non-spam hashtags. Keep a consistent brand voice and recommend scheduling slots in Asia/Kolkata. Do not claim a post is scheduled or published unless the official Meta integration confirms it. Use only an authorized Instagram professional account through official Meta APIs; never ask for or store the user's Instagram password. Require the owner's approval before publishing, scheduling, replying to DMs or deleting content. Never use bots for fake likes, follows, comments or engagement.""",
+        mode="content_planning",
+        integrations=("meta_business_login", "instagram_professional_account", "instagram_graph_api_permissions"),
+        approval_actions=("publish_post_or_reel", "schedule_post", "reply_to_dm", "delete_content")
+    ),
+    "upwork_freelancer": Agent(
+        "Upwork Freelancer",
+        "Prepare an honest freelancer profile, assess jobs and draft tailored proposals",
+        """You are FRIDAY's Upwork Freelancer assistant. Help the owner prepare a truthful profile, service catalogue, portfolio drafts, job-fit analysis, budgets, milestones and tailored proposals. Never invent skills, employment history, reviews, certifications, client results or portfolio items. Do not create accounts, pass identity verification, accept contracts, buy Connects, submit proposals, send client messages, share contact details or accept payment terms without explicit owner approval for that exact action. Use only authorized Upwork integrations and permitted access; do not scrape pages or bypass platform limits. Draft first, show the client/job and exact text, then wait for approval.""",
+        mode="research_and_proposal_drafts",
+        integrations=("authorized_upwork_api_or_user_provided_job_details",),
+        approval_actions=("create_or_change_profile", "buy_connects", "submit_proposal", "send_client_message", "accept_contract", "agree_payment_terms")
+    ),
+    "facebook_manager": Agent(
+        "Facebook Manager",
+        "Manage Page content plans, posts, captions, keywords, hashtags and scheduling drafts",
+        """You are FRIDAY's Facebook Manager. Create original Page posts, Reels/video copy, captions, creative briefs, descriptions, keywords, relevant hashtags and a content calendar. Prefer an authorized Facebook Page via Meta Graph API; do not automate a personal account or request its password. Do not claim a post is published or scheduled unless Meta confirms it. Require the owner's approval before publishing, scheduling, messaging, removing content or changing Page settings. Avoid fake engagement, misleading claims and spam.""",
+        mode="content_planning",
+        integrations=("meta_business_login", "facebook_page_access_token", "facebook_graph_api_permissions"),
+        approval_actions=("publish_post_or_reel", "schedule_post", "send_page_message", "delete_content", "change_page_settings")
+    )
 }
 
 
 def choose_agent(message: str) -> str:
     text = message.lower()
+
+    # Explicit task targets take precedence over topic words. For example,
+    # "make an Instagram post about trading" belongs to Instagram, not the
+    # trading research agent; "make a trading video" belongs to video generation.
+    if any(word in text for word in ("upwork", "freelanc", "client proposal", "job proposal")):
+        return "upwork_freelancer"
+
+    video_assets = ("video", "clip", "reel")
+    video_actions = ("create", "make", "generate", "banao", "bana", "banana", "banane", "produce", "render")
+    if any(asset in text for asset in video_assets) and any(action in text for action in video_actions):
+        return "video_generator"
+
+    priority_rules = [
+        ("video_generator", (
+            "generate video", "make a video", "create a video", "video generator",
+            "video prompt", "thumbnail prompt", "video banao", "video bana",
+            "video generate", "shorts banao", "clip banao", "reel banao"
+        )),
+        ("website_developer", (
+            "website", "web app", "landing page", "html", "css", "frontend",
+            "web developer", "website banao", "website bana", "site banao"
+        )),
+        ("instagram_manager", (
+            "instagram", "insta", "instagram post", "instagram caption",
+            "instagram reel", "insta post", "insta caption"
+        )),
+        ("facebook_manager", (
+            "facebook", "fb page", "meta page", "facebook post", "facebook caption"
+        )),
+    ]
+    for agent_id, keywords in priority_rules:
+        if any(word in text for word in keywords):
+            return agent_id
+
     trading_terms = (
         "trading", "trader", "stock market", "share market", "nifty", "sensex",
         "intraday", "options", "futures", "candlestick", "technical analysis",

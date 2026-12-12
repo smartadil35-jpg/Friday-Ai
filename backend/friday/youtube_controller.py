@@ -22,6 +22,8 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from .auth import auth_configured
+
 router = APIRouter(prefix="/youtube", tags=["YouTube Controller"])
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -113,8 +115,10 @@ def _unb64(data: str) -> bytes:
 
 
 def _new_state() -> str:
-    secret = os.getenv("FRIDAY_AUTH_SECRET", "").encode()
-    user = os.getenv("FRIDAY_LOGIN_USERNAME", "friday-owner")
+    if not auth_configured():
+        raise HTTPException(status_code=503, detail="Configure FRIDAY's single owner login before connecting YouTube.")
+    secret = os.environ["FRIDAY_AUTH_SECRET"].encode()
+    user = os.environ["FRIDAY_LOGIN_USERNAME"]
     payload = json.dumps({"u": user, "exp": int(time.time()) + 600, "n": _b64(os.urandom(18))}, separators=(",", ":")).encode()
     body = _b64(payload)
     signature = hmac.new(secret, body.encode(), hashlib.sha256).digest()
@@ -124,13 +128,15 @@ def _new_state() -> str:
 def _valid_state(state: str) -> bool:
     try:
         body, supplied = state.split(".", 1)
-        secret = os.getenv("FRIDAY_AUTH_SECRET", "").encode()
+        if not auth_configured():
+            return False
+        secret = os.environ["FRIDAY_AUTH_SECRET"].encode()
         expected = hmac.new(secret, body.encode(), hashlib.sha256).digest()
         if not hmac.compare_digest(expected, _unb64(supplied)):
             return False
         data = json.loads(_unb64(body))
         return (
-            data.get("u") == os.getenv("FRIDAY_LOGIN_USERNAME", "friday-owner")
+            data.get("u") == os.environ["FRIDAY_LOGIN_USERNAME"]
             and isinstance(data.get("exp"), int)
             and int(time.time()) <= data["exp"]
         )

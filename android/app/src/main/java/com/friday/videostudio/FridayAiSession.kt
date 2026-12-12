@@ -2,22 +2,89 @@ package com.friday.videostudio
 
 import android.content.Context
 import android.net.Uri
-
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.security.KeyStore
 import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
-/** In-memory authenticated session shared by the foreground voice service and FRIDAY UI. */
+/** One encrypted FRIDAY owner session shared by the app, background voice service and controllers. */
 object FridayAiSession {
     @Volatile private var serverUrl: String? = null
     @Volatile private var bearerToken: String? = null
+    @Volatile private var appContext: Context? = null
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun setSession(baseUrl: String, token: String) {
-        serverUrl = baseUrl.trimEnd('/')
+    private const val KEY_ALIAS = "friday_ai_owner_session_v1"
+    private const val PREFS_NAME = "friday_secure_session"
+    private const val PREF_IV = "session_iv"
+    private const val PREF_PAYLOAD = "session_payload"
+
+    /** Restore the one shared session after an app/process restart. */
+    fun initialize(context: Context) {
+        appContext = context.applicationContext
+        if (isReady()) return
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val ivText = prefs.getString(PREF_IV, null) ?: return
+            val payloadText = prefs.getString(PREF_PAYLOAD, null) ?: return
+            val iv = Base64.decode(ivText, Base64.NO_WRAP)
+            val encrypted = Base64.decode(payloadText, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            val plain = String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
+            val separator = plain.indexOf('\n')
+            require(separator > 0 && separator < plain.lastIndex)
+            val restoredUrl = plain.substring(0, separator).trimEnd('/')
+            val restoredToken = plain.substring(separator + 1)
+            require(restoredUrl.startsWith("https://") && restoredToken.isNotBlank())
+            serverUrl = restoredUrl
+            bearerToken = restoredToken
+        }.onFailure {
+            clear()
+        }
+    }
+
+    /** Store the bearer token encrypted with a non-exportable Android Keystore AES key. */
+    fun setSession(context: Context, baseUrl: String, token: String) {
+        appContext = context.applicationContext
+        val cleanUrl = baseUrl.trim().trimEnd('/')
+        require(cleanUrl.startsWith("https://")) { "FRIDAY server URL must use HTTPS." }
+        require(token.isNotBlank()) { "FRIDAY login did not return a session token." }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal((cleanUrl + "\n" + token).toByteArray(StandardCharsets.UTF_8))
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREF_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString(PREF_PAYLOAD, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+        serverUrl = cleanUrl
         bearerToken = token
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
     }
 
     fun isReady(): Boolean = !serverUrl.isNullOrBlank() && !bearerToken.isNullOrBlank()
@@ -25,6 +92,7 @@ object FridayAiSession {
     fun clear() {
         serverUrl = null
         bearerToken = null
+        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.clear()?.apply()
     }
 
     /** Authenticated GET helper for FRIDAY's connected service controllers. */
@@ -32,7 +100,7 @@ object FridayAiSession {
         val base = serverUrl
         val token = bearerToken
         if (base.isNullOrBlank() || token.isNullOrBlank()) {
-            callback(null, "FRIDAY AI Brain login ready nahi hai. App mein pehle sign in karo.")
+            callback(null, "FRIDAY AI Brain mein ek baar sign in karo.")
             return
         }
         if (!path.startsWith("/") || path.contains("..")) {
@@ -53,7 +121,7 @@ object FridayAiSession {
                     val raw = stream.bufferedReader().use { it.readText() }
                     if (code == 401) {
                         clear()
-                        callback(null, "FRIDAY login expire ho gaya. App mein dobara sign in karo.")
+                        callback(null, "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
                     } else if (code !in 200..299) {
                         val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
                         callback(null, "Request failed: $detail")
@@ -67,7 +135,7 @@ object FridayAiSession {
         }
     }
 
-    /** Stream a selected MediaStore video to FRIDAY's YouTube upload route. */
+    /** Stream a selected Gallery video to FRIDAY's YouTube upload route. */
     fun uploadVideo(
         context: Context,
         uri: Uri,
@@ -79,7 +147,7 @@ object FridayAiSession {
         val base = serverUrl
         val token = bearerToken
         if (base.isNullOrBlank() || token.isNullOrBlank()) {
-            callback(null, "FRIDAY AI Brain login ready nahi hai. App mein pehle sign in karo.")
+            callback(null, "FRIDAY AI Brain mein ek baar sign in karo.")
             return
         }
         worker.execute {
@@ -121,7 +189,7 @@ object FridayAiSession {
                 val raw = stream.bufferedReader().use { it.readText() }
                 if (code == 401) {
                     clear()
-                    callback(null, "FRIDAY login expire ho gaya. App mein dobara sign in karo.")
+                    callback(null, "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
                 } else if (code !in 200..299) {
                     val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
                     callback(null, "YouTube upload failed: $detail")
@@ -134,11 +202,50 @@ object FridayAiSession {
         }
     }
 
+    /** Authenticated JSON POST for background controller workers; never call from the UI thread. */
+    fun postBlocking(path: String, body: JSONObject): JSONObject {
+        val base = serverUrl
+        val token = bearerToken
+        if (base.isNullOrBlank() || token.isNullOrBlank()) {
+            throw IllegalStateException("FRIDAY AI Brain mein ek baar sign in karo.")
+        }
+        if (!path.startsWith("/") || path.startsWith("//") || path.contains("..")) {
+            throw IllegalArgumentException("Invalid FRIDAY endpoint.")
+        }
+        val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+        return try {
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(StandardCharsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code == 401) {
+                clear()
+                throw IllegalStateException("FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
+            }
+            if (code !in 200..299) {
+                val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                throw IllegalStateException("HTTP $code: $detail")
+            }
+            if (raw.isBlank()) JSONObject() else JSONObject(raw)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun ask(message: String, callback: (String) -> Unit) {
         val base = serverUrl
         val token = bearerToken
         if (base.isNullOrBlank() || token.isNullOrBlank()) {
-            callback("FRIDAY AI brain login not ready. Open FRIDAY app and sign in first.")
+            callback("FRIDAY AI Brain login ready nahi hai. App mein sign in karo.")
             return
         }
         worker.execute {
@@ -160,13 +267,12 @@ object FridayAiSession {
                     val raw = stream.bufferedReader().use { it.readText() }
                     if (code == 401) {
                         clear()
-                        "FRIDAY login expired. Open the app and sign in to AI Brain again."
+                        "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo."
                     } else if (code !in 200..299) {
                         val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
                         "AI request failed: $detail"
                     } else {
-                        JSONObject(raw).optString("reply", "FRIDAY returned an empty answer.")
-                            .take(1200)
+                        JSONObject(raw).optString("reply", "FRIDAY returned an empty answer.").take(1200)
                     }
                 } finally {
                     connection.disconnect()
