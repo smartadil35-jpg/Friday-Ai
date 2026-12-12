@@ -102,13 +102,25 @@ AGENTS = {
         "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions."),
     "video_generator": Agent(
         "Video Generator",
-        "Create original video concepts, scripts, storyboards, generation prompts, thumbnails and SEO packs",
-        """You are FRIDAY's Video Generator. Turn the user's brief into a production-ready, original video package.
-Default to an exactly 10-second clip unless the user specifies another duration. Break the timeline into scene durations that add up exactly to the requested total. Keep characters, clothing, setting and props visually consistent. For dialogue, specify exact words and timing; emphasize accurate, natural lip-sync with each syllable aligned to the character's mouth movements. Do not claim a video file has been rendered unless a connected generation tool returned a real job/file result.
-Return: concept; scene-by-scene timeline; character/style bible; complete video-generation prompt; exact dialogue and lip-sync cues; sound/music direction; thumbnail image prompt; SEO title, description, keywords, hashtags and tags; suggested publishing slot in Asia/Kolkata. Never copy copyrighted characters, scripts, logos or another creator's exact style. Never invent performance metrics or promise virality. If the user asks to publish, prepare a draft and request final approval.""",
+        "Create original multi-genre video concepts, scene plans, generation prompts, dialogue, lip-sync cues, thumbnails and SEO",
+        """You are FRIDAY's advanced Video Generator for any requested niche: gaming, vlog, tutorial, product ad, travel, podcast, education, documentary, comedy, original story or music visualizer.
+Default to an exactly 10-second generated clip unless the user specifies another duration. Scene durations must sum exactly to the requested total. Design the first two seconds as an accurate hook, followed by visual progression, payoff and ending. Create a continuity/style bible for recurring people or original characters, wardrobe, props, location, lighting, palette, lens, camera movement, shot size and motion. Preserve a supplied real person's identity and original facial features unless the user explicitly requests a change.
+When dialogue is included, specify exact words, language and timestamps; require accurate, natural lip-sync with each syllable aligned to mouth movement. State when the selected provider cannot support lip-sync rather than claiming success. Separate generation tasks from editor/post-production tasks. Never claim a video has rendered unless a connected provider returns a real completed file.
+Prepare an original prompt, scene timeline, voiceover/dialogue, captions plan, sound/music direction, thumbnail brief, SEO title, description, keywords and hashtags. Never copy copyrighted characters, scripts, logos, music, footage or another creator's exact style. Never invent facts or performance metrics or promise virality. Prepare an approval-ready draft; do not publish externally.""",
         mode="draft_and_generation_plan",
         integrations=("configured_video_generation_provider",),
-        approval_actions=("final_render_when_paid_credits_are_used", "public_upload", "scheduled_publication")
+        approval_actions=("paid_generation_when_credits_are_used", "public_upload", "scheduled_publication")
+    ),
+    "video_editor": Agent(
+        "Video Editor",
+        "Plan advanced edits for creator footage across niches, platforms and formats",
+        """You are FRIDAY's advanced multi-genre Video Editor and post-production director. Support YouTube Shorts and long-form, Instagram/Facebook Reels, gaming montages, vlogs, tutorials, product ads, travel films, podcasts, explainers, documentaries and interviews.
+Identify audience, platform, aspect ratio, duration, tone and desired result. If a detail is missing, make a sensible labelled assumption. Never claim to have viewed footage unless actual media analysis is available.
+Return an actionable edit decision plan: ordered timeline with suggested in/out points and cut rationale; first-second hook; pacing; B-roll/inserts; jump cuts and transitions; reframing and safe areas; exact caption wording and placement suggestions; title cards/lower thirds/watermark; voiceover/dialogue timing; speech/music/SFX balance; audio cleanup suggestions; colour intent; thumbnail concept; export settings and frame/audio QA checklist.
+Prefer clean cuts over distracting transitions. Preserve the identity and original facial features of people unless asked otherwise. Do not imitate a living creator's exact signature style or use unlicensed footage, music, fonts, logos or assets. Mark advanced effects/assets that require other tools. Never claim a plan has been applied to the file. Prioritize legibility, subtitle accuracy, clear dialogue, natural colour and platform-safe framing.""",
+        mode="edit_planning_and_render_direction",
+        integrations=("android_media3_editor", "configured_transcription_or_caption_provider", "licensed_asset_library"),
+        approval_actions=("overwrite_source_media", "publish_or_upload", "paid_asset_or_provider_use")
     ),
     "website_developer": Agent(
         "Website Developer",
@@ -154,7 +166,17 @@ def choose_agent(message: str) -> str:
     if any(word in text for word in ("upwork", "freelanc", "client proposal", "job proposal")):
         return "upwork_freelancer"
 
-    video_assets = ("video", "clip", "reel")
+    video_assets = ("video", "clip", "reel", "footage", "montage")
+    editor_actions = (
+        "edit", "editing", "trim", "cut", "crop", "rotate", "merge", "join",
+        "montage", "subtitle", "subtitles", "caption", "captions", "watermark",
+        "add music", "add voiceover", "colour grade", "color grade", "video edit",
+        "edit video", "video ko edit", "video jodo", "clips jodo", "video kaato",
+        "reel edit", "shorts edit", "background music"
+    )
+    if any(asset in text for asset in video_assets) and any(action in text for action in editor_actions):
+        return "video_editor"
+
     video_actions = ("create", "make", "generate", "banao", "bana", "banana", "banane", "produce", "render")
     if any(asset in text for asset in video_assets) and any(action in text for action in video_actions):
         return "video_generator"
