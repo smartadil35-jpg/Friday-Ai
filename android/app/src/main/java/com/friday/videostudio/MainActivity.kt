@@ -185,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● FRIDAY ONLINE"
+            text = "● FRIDAY STANDBY"
             textSize = 11f
             setTextColor(Color.rgb(89, 235, 178))
             setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -258,7 +258,6 @@ class MainActivity : AppCompatActivity() {
         })
         voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
         voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
-        drawerContent.addView(sectionTitle("VOICE & SECURITY"))
         drawerContent.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
