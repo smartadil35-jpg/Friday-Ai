@@ -52,8 +52,9 @@ This file consolidates the owner's FRIDAY requests from 11–12 December 2026. I
 - Instagram/Facebook/Upwork/website actions require their official integrations, account permissions and approval.
 
 
-## Existing GitHub work that must be preserved and integrated
-- PR #3 (free template-based Shorts renderer) is an independent draft based on main; assess and connect its workflow to the native app only if it passes tests.
-- PR #4 → #5 → #6 → #8 → #9 is the current stacked native integration chain. These PRs are open drafts and are not merged into main.
-- PR #7 (multi-genre AI video director/editor planning) is a separate draft based on the #5 branch, not currently in the #9 dependency chain. Integrate its useful director/planning capability into the final chain without discarding the native Pro Editor work from #6.
-- Before merging, validate the full stack and resolve overlapping Android/backend files. Do not merge a downstream PR before its base changes are present.
+## Integration status — current full-vision branch
+- The PR #3 free template Shorts renderer workflow and Python renderer have been copied into this branch. Video Studio now opens the manual GitHub Actions workflow. It generates a 20–45 second caption-motion video with TTS and a thumbnail; it is not a generative video model and does not publish to YouTube.
+- The PR #7 AI Editor Director has been copied into this branch and is exposed in Video Studio. It produces a saved/copyable shot-by-shot edit decision plan; it does not automatically apply every planned cut/effect to raw footage.
+- The PR #4 → #5 → #6 → #8 → #9 native feature chain remains the base of this branch. These PRs are still open drafts and have not been merged into main.
+- The current branch includes the in-app Tap-to-Talk listener with an FRIDAY-branded listening dialog, local command routing, and authenticated FRIDAY AI fallback. Background wake listening still uses the owner passphrase service and Android foreground-service permissions.
+- All new work must preserve the existing voice/security, YouTube, video editor, specialist-agent, and daily-automation code. Do not merge a downstream PR before its base changes are present.
