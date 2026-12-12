@@ -469,6 +469,161 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
         raise HTTPException(status_code=502, detail="Could not retrieve Agnes video status.") from exc
 
 
+# Leonardo.AI Production API video generation. The key remains server-side.
+LEONARDO_API_BASE = "https://cloud.leonardo.ai/api/rest"
+LEONARDO_VIDEO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "wan-2.7").strip()
+
+
+class LeonardoVideoCreateRequest(BaseModel):
+    prompt: str = Field(min_length=20, max_length=2500)
+    seconds: int = Field(default=10, ge=2, le=10)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9|1:1)$")
+
+
+class LeonardoVideoStatusRequest(BaseModel):
+    generation_id: str = Field(min_length=1, max_length=200)
+
+
+def _leonardo_generation_id(data: dict) -> str | None:
+    job = data.get("sdGenerationJob") or data.get("generationJob") or {}
+    value = job.get("generationId") or job.get("generation_id") or data.get("generationId") or data.get("generation_id") or data.get("id")
+    return str(value) if value else None
+
+
+def _leonardo_video_result(data: dict) -> tuple[str, str | None, str | None]:
+    block = data.get("generations_by_pk") or data.get("generationsByPk") or data
+    if not isinstance(block, dict):
+        return "unknown", None, None
+    assets = block.get("generated_images") or block.get("generatedImages") or []
+    video_url = None
+    for asset in assets:
+        if isinstance(asset, dict):
+            candidate = asset.get("motionMP4URL") or asset.get("motion_mp4_url") or asset.get("videoUrl")
+            if isinstance(candidate, str) and candidate.startswith("https://"):
+                video_url = candidate
+                break
+    state = str(block.get("status") or block.get("state") or data.get("status") or "processing").lower()
+    error = block.get("error") or block.get("failedReason") or block.get("failureReason")
+    if video_url:
+        state = "completed"
+    if state in {"complete", "completed", "success", "succeeded"}:
+        state = "completed"
+    elif state in {"failed", "error", "cancelled", "canceled"}:
+        state = "failed"
+    else:
+        state = "processing"
+    return state, video_url, str(error) if error else None
+
+
+@app.get("/trading/video/leonardo/provider")
+async def leonardo_video_provider():
+    configured = bool(os.getenv("LEONARDO_API_KEY"))
+    return {
+        "provider": "leonardo",
+        "configured": configured,
+        "model": LEONARDO_VIDEO_MODEL,
+        "billing_mode": "paid_production_api_credits",
+        "public": False,
+        "message": "Leonardo API credits and an active API plan are required; no automatic provider fallback is enabled.",
+    }
+
+
+@app.post("/trading/video/leonardo/create")
+async def leonardo_video_create(request: LeonardoVideoCreateRequest):
+    api_key = os.getenv("LEONARDO_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Leonardo is not configured. Add LEONARDO_API_KEY to the FRIDAY backend environment.")
+    dimensions = {
+        "9:16": (720, 1280),
+        "16:9": (1280, 720),
+        "1:1": (960, 960),
+    }
+    width, height = dimensions[request.aspect_ratio]
+    if LEONARDO_VIDEO_MODEL not in {"wan-2.7", "veo-3.1-fast-generate-001", "veo-3.1-lite", "kling-2.6"}:
+        raise HTTPException(status_code=503, detail="Unsupported LEONARDO_VIDEO_MODEL. Use wan-2.7, veo-3.1-fast-generate-001, veo-3.1-lite or kling-2.6.")
+    if LEONARDO_VIDEO_MODEL == "veo-3.1-lite" and request.seconds not in {4, 6, 8}:
+        raise HTTPException(status_code=400, detail="Leonardo Veo 3.1 Lite accepts 4, 6 or 8 seconds.")
+    if LEONARDO_VIDEO_MODEL == "kling-2.6" and request.seconds not in {5, 10}:
+        raise HTTPException(status_code=400, detail="Leonardo Kling 2.6 accepts 5 or 10 seconds.")
+    payload = {
+        "model": LEONARDO_VIDEO_MODEL,
+        "public": False,
+        "parameters": {
+            "prompt": request.prompt,
+            "duration": request.seconds,
+            "width": width,
+            "height": height,
+            "quantity": 1,
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                f"{LEONARDO_API_BASE}/v2/generations",
+                json=payload,
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json", "Content-Type": "application/json"},
+            )
+        if response.status_code == 401:
+            raise HTTPException(status_code=502, detail="Leonardo rejected the Production API key. Check LEONARDO_API_KEY in the server environment.")
+        if response.status_code == 402:
+            raise HTTPException(status_code=402, detail="Leonardo API credits or API plan are insufficient. No other paid model was selected.")
+        if response.status_code == 429:
+            raise HTTPException(status_code=429, detail="Leonardo API rate limit reached. Try again later.")
+        if response.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"Leonardo generation request failed (HTTP {response.status_code}).")
+        data = response.json()
+        generation_id = _leonardo_generation_id(data)
+        if not generation_id:
+            logger.error("Leonardo create response did not contain generationId")
+            raise HTTPException(status_code=502, detail="Leonardo accepted no usable generation ID; check server diagnostics before retrying.")
+        return {
+            "provider": "leonardo",
+            "model": LEONARDO_VIDEO_MODEL,
+            "generation_id": generation_id,
+            "status": "queued",
+            "seconds_requested": request.seconds,
+            "aspect_ratio": request.aspect_ratio,
+            "public": False,
+        }
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Leonardo generation submission timed out. Check Leonardo history before retrying to avoid duplicate credits.") from exc
+    except httpx.HTTPError as exc:
+        logger.warning("Leonardo video submission failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Could not connect to Leonardo video API.") from exc
+
+
+@app.post("/trading/video/leonardo/status")
+async def leonardo_video_status(request: LeonardoVideoStatusRequest):
+    api_key = os.getenv("LEONARDO_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Add LEONARDO_API_KEY to the FRIDAY backend environment.")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                f"{LEONARDO_API_BASE}/v1/generations/{request.generation_id}",
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            )
+        if response.status_code == 404:
+            raise HTTPException(status_code=404, detail="Leonardo generation ID was not found.")
+        if response.status_code >= 400:
+            raise HTTPException(status_code=502, detail=f"Leonardo status check failed (HTTP {response.status_code}).")
+        data = response.json()
+        state, video_url, error = _leonardo_video_result(data)
+        return {
+            "provider": "leonardo",
+            "model": LEONARDO_VIDEO_MODEL,
+            "generation_id": request.generation_id,
+            "status": state,
+            "url": video_url,
+            "error": error if state == "failed" else None,
+        }
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Leonardo status request timed out.") from exc
+    except httpx.HTTPError as exc:
+        logger.warning("Leonardo video status failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Could not retrieve Leonardo generation status.") from exc
+
+
 # CogVideoX-Flash video generation through Zhipu's official API.
 # This is the free Flash model; never silently fall back to a paid model.
 ZHIPU_API_BASE = os.getenv("ZHIPU_API_BASE", "https://open.bigmodel.cn/api/paas/v4").rstrip("/")
