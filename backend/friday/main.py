@@ -541,8 +541,8 @@ async def leonardo_video_create(request: LeonardoVideoCreateRequest):
     width, height = dimensions[request.aspect_ratio]
     if LEONARDO_VIDEO_MODEL not in {"wan-2.7", "veo-3.1-fast-generate-001", "veo-3.1-lite", "kling-2.6"}:
         raise HTTPException(status_code=503, detail="Unsupported LEONARDO_VIDEO_MODEL. Use wan-2.7, veo-3.1-fast-generate-001, veo-3.1-lite or kling-2.6.")
-    if LEONARDO_VIDEO_MODEL == "veo-3.1-lite" and request.seconds not in {4, 6, 8}:
-        raise HTTPException(status_code=400, detail="Leonardo Veo 3.1 Lite accepts 4, 6 or 8 seconds.")
+    if LEONARDO_VIDEO_MODEL in {"veo-3.1-fast-generate-001", "veo-3.1-lite"} and request.seconds not in {4, 6, 8}:
+        raise HTTPException(status_code=400, detail="Leonardo Veo 3.1 Fast/Lite accepts 4, 6 or 8 seconds.")
     if LEONARDO_VIDEO_MODEL == "kling-2.6" and request.seconds not in {5, 10}:
         raise HTTPException(status_code=400, detail="Leonardo Kling 2.6 accepts 5 or 10 seconds.")
     payload = {
