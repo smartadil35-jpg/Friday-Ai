@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 object FridayEditorAgent {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context) {
+    fun show(context: Context, initialBrief: String? = null) {
         FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_editor", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
