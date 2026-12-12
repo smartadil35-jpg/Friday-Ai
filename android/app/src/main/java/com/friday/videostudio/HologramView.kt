@@ -5,12 +5,14 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
-import kotlin.math.cos
 import kotlin.math.sin
 
-/** Lightweight animated FRIDAY HUD. This is a visual dashboard, not a physical hologram. */
+/** Animated magenta FRIDAY core HUD. Visual interface only; it is not a physical hologram. */
 class HologramView(context: Context) : View(context) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private var phase = 0f
 
     override fun onDraw(canvas: Canvas) {
@@ -19,62 +21,75 @@ class HologramView(context: Context) : View(context) {
         val h = height.toFloat()
         val cx = w / 2f
         val cy = h / 2f
-        val radius = minOf(w, h) * 0.31f
+        val radius = minOf(w, h) * 0.30f
+        canvas.drawColor(0xFF07030D.toInt())
 
-        canvas.drawColor(android.graphics.Color.rgb(3, 12, 24))
-        p.color = 0xFF00E5FF.toInt()
-        p.alpha = 35
-        p.strokeWidth = 1f
-        val step = 28f
+        // Subtle magenta technical grid.
+        paint.color = 0xFFFF28D7.toInt()
+        paint.alpha = 22
+        paint.strokeWidth = 1f
         var x = 0f
-        while (x < w) { canvas.drawLine(x, 0f, x, h, p); x += step }
+        while (x < w) { canvas.drawLine(x, 0f, x, h, paint); x += 30f }
         var y = 0f
-        while (y < h) { canvas.drawLine(0f, y, w, y, p); y += step }
+        while (y < h) { canvas.drawLine(0f, y, w, y, paint); y += 30f }
 
-        p.alpha = 190
-        p.strokeWidth = 2f
-        canvas.drawCircle(cx, cy, radius, p)
-        p.alpha = 110
-        canvas.drawCircle(cx, cy, radius * 1.22f, p)
-        p.alpha = 210
-        p.strokeWidth = 3f
-        canvas.drawArc(RectF(cx-radius*1.22f, cy-radius*1.22f, cx+radius*1.22f, cy+radius*1.22f),
-            phase * 1.8f, 92f, false, p)
-        p.color = 0xFF42F5C8.toInt()
-        p.strokeWidth = 2f
+        // Multiple rotating rings and scanning arcs create the reactive core effect.
+        paint.color = 0xFFFF20D0.toInt()
+        paint.alpha = 44
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(cx, cy, radius * 1.48f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.alpha = 185
+        paint.strokeWidth = 2f
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.alpha = 115
+        canvas.drawCircle(cx, cy, radius * 1.18f, paint)
+        paint.alpha = 220
+        paint.strokeWidth = 3f
+        canvas.drawArc(RectF(cx-radius*1.42f, cy-radius*1.42f, cx+radius*1.42f, cy+radius*1.42f),
+            phase * 1.45f, 104f, false, paint)
+        paint.color = 0xFFFF78E8.toInt()
+        paint.alpha = 205
+        paint.strokeWidth = 2f
+        canvas.drawArc(RectF(cx-radius*1.26f, cy-radius*1.26f, cx+radius*1.26f, cy+radius*1.26f),
+            185f-phase*1.1f, 62f, false, paint)
+        paint.color = 0xFFB700FF.toInt()
+        paint.alpha = 180
         canvas.drawArc(RectF(cx-radius*1.08f, cy-radius*1.08f, cx+radius*1.08f, cy+radius*1.08f),
-            180f-phase*1.2f, 55f, false, p)
+            phase*0.7f, 42f, false, paint)
 
-        p.style = Paint.Style.FILL
-        p.color = 0xFF00E5FF.toInt()
-        p.alpha = 230
-        p.textAlign = Paint.Align.CENTER
-        p.textSize = 23f
-        p.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.BOLD)
-        canvas.drawText("F R I D A Y", cx, cy + 8f, p)
-        p.textSize = 9f
-        p.alpha = 180
-        canvas.drawText("PERSONAL AI SYSTEM  •  ONLINE", cx, cy + 28f, p)
+        // Center FRIDAY mark.
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.alpha = 245
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = minOf(w * 0.095f, 30f)
+        paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        paint.setShadowLayer(18f, 0f, 0f, 0xFFFF21D0.toInt())
+        canvas.drawText("FRIDAY", cx, cy + 8f, paint)
+        paint.clearShadowLayer()
+        paint.textSize = 9f
+        paint.alpha = 190
+        paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        canvas.drawText("AI  •  PERSONAL ASSISTANT", cx, cy + 28f, paint)
 
-        p.textAlign = Paint.Align.LEFT
-        p.textSize = 9f
-        p.alpha = 190
-        canvas.drawText("VOICE CORE", 16f, 24f, p)
-        canvas.drawText("NEURAL LINK", 16f, h - 18f, p)
-        canvas.drawText("HUD / 01", w - 62f, 24f, p)
-
-        p.strokeWidth = 2f
-        for (i in 0..23) {
-            val bx = w - 18f - i * 5f
-            val bar = 5f + ((sin((phase + i * 17f) * 0.07f) + 1f) * 9f)
-            p.alpha = 100 + (i % 3) * 45
-            canvas.drawLine(bx, h - 18f, bx, h - 18f - bar, p)
+        // Voice waveform at the base of the core.
+        paint.textAlign = Paint.Align.LEFT
+        paint.color = 0xFFFF45DB.toInt()
+        paint.strokeWidth = 2f
+        for (i in 0..32) {
+            val bx = cx - 80f + i * 5f
+            val wave = 4f + ((sin((phase + i * 13f) * 0.075f) + 1f) * 11f)
+            paint.alpha = 100 + (i % 4) * 38
+            canvas.drawLine(bx, h - 24f, bx, h - 24f - wave, paint)
         }
-        p.style = Paint.Style.STROKE
-        p.alpha = 150
+
+        paint.color = 0xFFFF8BEA.toInt()
+        paint.alpha = 120
+        paint.strokeWidth = 1.5f
         val sweepY = (phase % h)
-        canvas.drawLine(0f, sweepY, w, sweepY, p)
-        phase = (phase + 3f) % h
+        canvas.drawLine(0f, sweepY, w, sweepY, paint)
+        phase = (phase + 2.4f) % h
         postInvalidateDelayed(45)
     }
 }
