@@ -241,45 +241,6 @@ object FridayAiSession {
         }
     }
 
-    /** Authenticated PATCH helper for owner-approved channel branding updates. */
-    fun patchBlocking(path: String, body: JSONObject): JSONObject {
-        val base = serverUrl
-        val token = bearerToken
-        if (base.isNullOrBlank() || token.isNullOrBlank()) {
-            throw IllegalStateException("FRIDAY AI Brain mein ek baar sign in karo.")
-        }
-        if (!path.startsWith("/") || path.startsWith("//") || path.contains("..")) {
-            throw IllegalArgumentException("Invalid FRIDAY endpoint.")
-        }
-        val connection = (URL("$base$path").openConnection() as HttpURLConnection).apply {
-            requestMethod = "PATCH"
-            connectTimeout = 20000
-            readTimeout = 60000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Authorization", "Bearer $token")
-        }
-        return try {
-            connection.outputStream.use {
-                it.write(body.toString().toByteArray(StandardCharsets.UTF_8))
-            }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code == 401) {
-                clear()
-                throw IllegalStateException("FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
-            }
-            if (code !in 200..299) {
-                val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
-                throw IllegalStateException("HTTP $code: $detail")
-            }
-            if (raw.isBlank()) JSONObject() else JSONObject(raw)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     fun ask(message: String, callback: (String) -> Unit) {
         val base = serverUrl
         val token = bearerToken
