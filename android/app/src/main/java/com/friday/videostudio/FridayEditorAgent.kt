@@ -25,7 +25,7 @@ object FridayEditorAgent {
             minLines = 3
             maxLines = 6
             textSize = 14f
-            setText(prefs.getString("last_brief", ""))
+            setText(initialBrief?.takeIf { it.isNotBlank() } ?: prefs.getString("last_brief", ""))
         }
         val genre = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
