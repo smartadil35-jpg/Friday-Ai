@@ -168,26 +168,30 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         val prompt = videoPackage.optString("video_prompt").takeIf { it.length >= 20 }
             ?: throw IllegalStateException("Video Generator did not return a usable prompt.")
         val provider = applicationContext.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
-            .getInt("provider", 0).coerceIn(0, 2)
+            .getInt("provider", 0).coerceIn(0, 3)
         val isAgnes = provider == 0
+        val isLeonardo = provider == 3
         val createPath = when (provider) {
             0 -> "/trading/video/create"
             1 -> "/trading/video/cogvideox/create"
-            else -> "/trading/video/kie/create"
+            2 -> "/trading/video/kie/create"
+            else -> "/trading/video/leonardo/create"
         }
         val body = JSONObject().put("prompt", if (provider == 1) prompt.take(512) else prompt.take(3000))
             .put("aspect_ratio", "9:16")
         if (isAgnes) body.put("seconds", 10)
         if (provider == 2) body.put("seconds", 10).put("resolution", "480p")
+        if (isLeonardo) body.put("seconds", 10)
         val job = FridayAiSession.postBlocking(createPath, body)
-        val jobId = job.optString(if (isAgnes) "video_id" else "task_id")
+        val idKey = when { isAgnes -> "video_id"; isLeonardo -> "generation_id"; else -> "task_id" }
+        val jobId = job.optString(idKey)
         if (jobId.isBlank() || jobId == "null") throw IllegalStateException("Video provider did not return a job ID.")
         val statusPath = when (provider) {
             0 -> "/trading/video/status"
             1 -> "/trading/video/cogvideox/status"
-            else -> "/trading/video/kie/status"
+            2 -> "/trading/video/kie/status"
+            else -> "/trading/video/leonardo/status"
         }
-        val idKey = if (isAgnes) "video_id" else "task_id"
         var videoUrl: String? = null
         var state = "queued"
         var providerError: String? = null
