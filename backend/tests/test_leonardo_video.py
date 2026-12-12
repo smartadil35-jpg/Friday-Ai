@@ -62,3 +62,30 @@ def test_leonardo_video_status_requires_server_key(monkeypatch):
         headers=auth_headers(monkeypatch),
     )
     assert response.status_code == 503
+
+
+def test_leonardo_auto_video_is_supported_and_reports_model(monkeypatch):
+    monkeypatch.setattr(main, "LEONARDO_VIDEO_MODEL", "auto-preset-video")
+    monkeypatch.delenv("LEONARDO_API_KEY", raising=False)
+    response = client.get("/trading/video/leonardo/provider", headers=auth_headers(monkeypatch))
+    assert response.status_code == 200
+    assert response.json()["model"] == "auto-preset-video"
+
+
+def test_leonardo_request_supports_auto_video_twelve_seconds():
+    request = main.LeonardoVideoCreateRequest(
+        prompt="An original portrait video showing a friendly futuristic assistant hologram",
+        seconds=12,
+        aspect_ratio="9:16",
+    )
+    assert request.seconds == 12
+
+
+def test_leonardo_request_rejects_duration_over_fifteen():
+    import pytest
+    with pytest.raises(Exception):
+        main.LeonardoVideoCreateRequest(
+            prompt="An original portrait video showing a friendly futuristic assistant hologram",
+            seconds=16,
+            aspect_ratio="9:16",
+        )
