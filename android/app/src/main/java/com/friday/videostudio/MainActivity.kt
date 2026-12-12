@@ -82,16 +82,16 @@ class MainActivity : AppCompatActivity() {
         setPadding(dp(16), dp(14), dp(16), dp(14))
         background = android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
-            colors = intArrayOf(Color.rgb(7, 22, 39), Color.rgb(10, 38, 55), Color.rgb(8, 18, 34))
+            colors = intArrayOf(Color.rgb(20, 5, 25), Color.rgb(12, 5, 21), Color.rgb(7, 5, 14))
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.rgb(0, 190, 220))
+            setStroke(dp(1), Color.rgb(255, 45, 210))
         }
     }
 
     private fun sectionTitle(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 12f
-        setTextColor(Color.rgb(75, 215, 235))
+        setTextColor(Color.rgb(255, 92, 223))
         letterSpacing = 0.12f
         setPadding(0, dp(4), 0, dp(10))
     }
@@ -103,9 +103,9 @@ class MainActivity : AppCompatActivity() {
         setTextColor(Color.WHITE)
         background = android.graphics.drawable.GradientDrawable().apply {
             orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
-            colors = intArrayOf(Color.rgb(9, 65, 91), Color.rgb(7, 34, 58))
+            colors = intArrayOf(Color.rgb(94, 10, 88), Color.rgb(30, 7, 38))
             cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), Color.rgb(0, 205, 230))
+            setStroke(dp(1), Color.rgb(255, 45, 210))
         }
         setPadding(dp(10), dp(8), dp(10), dp(8))
         setOnClickListener { onClick() }
@@ -118,18 +118,47 @@ class MainActivity : AppCompatActivity() {
         window.navigationBarColor = Color.rgb(5, 11, 22)
         window.decorView.systemUiVisibility = 0
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(2, 8, 19), Color.rgb(5, 20, 34), Color.rgb(2, 7, 17))
-            )
+        val root = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(5, 2, 10))
         }
         val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(28))
+            setPadding(dp(18), dp(18), dp(18), dp(28))
         }
+        val drawerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(28))
+        }
+        val drawerScroll = android.widget.ScrollView(this).apply {
+            visibility = android.view.View.GONE
+            setBackgroundColor(Color.rgb(9, 3, 15))
+            elevation = dp(18).toFloat()
+            addView(drawerContent)
+        }
+        drawerContent.addView(TextView(this).apply {
+            text = "F R I D A Y  /  ALL SYSTEMS"
+            textSize = 19f
+            letterSpacing = 0.12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(4), dp(6), 0, dp(2))
+        })
+        drawerContent.addView(TextView(this).apply {
+            text = "VOICE • DEVICE • VIDEO • AGENTS • AUTOMATION"
+            textSize = 9f
+            letterSpacing = 0.08f
+            setTextColor(Color.rgb(255, 105, 225))
+            setPadding(dp(4), 0, 0, dp(12))
+        })
+        drawerContent.addView(actionButton("✕  CLOSE MENU") { drawerScroll.visibility = android.view.View.GONE })
+        drawerContent.addView(actionButton("DAILY AUTOMATION • 3 PM / 6 PM • SELF-IMPROVEMENT") {
+            startActivity(Intent(this, FridayAutomationActivity::class.java))
+        })
+        drawerContent.addView(actionButton("AI BRAIN • OWNER LOGIN") { FridayBrain.show(this) })
+        drawerContent.addView(actionButton("SPECIALIST AGENT HUB") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        })
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -149,6 +178,10 @@ class MainActivity : AppCompatActivity() {
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
         })
+        top.addView(actionButton("☰") {
+            drawerScroll.visibility = if (drawerScroll.visibility == android.view.View.VISIBLE)
+                android.view.View.GONE else android.view.View.VISIBLE
+        }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
         top.addView(brand)
         top.addView(TextView(this).apply {
             text = "● SYSTEM ONLINE"
@@ -162,28 +195,28 @@ class MainActivity : AppCompatActivity() {
         })
         content.addView(top)
         content.addView(TextView(this).apply {
-            text = "NEURAL INTERFACE  /  VOICE • DEVICE • CREATION"
+            text = "PINK NEURAL CORE  /  VOICE • DEVICE • CREATION"
             textSize = 10f
             letterSpacing = 0.08f
-            setTextColor(Color.rgb(76, 203, 224))
+            setTextColor(Color.rgb(255, 99, 225))
             setPadding(0, dp(8), 0, dp(14))
         })
 
         val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(246)))
+        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(340)))
         visualCard.addView(TextView(this).apply {
             text = "◈  FRIDAY NEURAL CORE  ◈"
             textSize = 12f
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
-            setTextColor(Color.rgb(93, 222, 242))
+            setTextColor(Color.rgb(255, 100, 225))
             setPadding(0, dp(8), 0, dp(2))
         })
         visualCard.addView(TextView(this).apply {
             text = "VOICE LINK  •  OWNER PHRASE LOCK  •  DEVICE BRIDGE"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(145, 169, 190))
+            setTextColor(Color.rgb(210, 164, 205))
         })
         content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
@@ -256,7 +289,8 @@ class MainActivity : AppCompatActivity() {
         })
         voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
         voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
-        content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(sectionTitle("VOICE & SECURITY"))
+        drawerContent.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
         phoneCard.addView(sectionTitle("PHONE SHORTCUTS"))
@@ -298,7 +332,8 @@ class MainActivity : AppCompatActivity() {
                     }.show()
             }
         })
-        content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(sectionTitle("PHONE / DEVICE CONTROL"))
+        drawerContent.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val studioCard = panel()
         studioCard.addView(sectionTitle("VIDEO STUDIO"))
@@ -348,17 +383,21 @@ class MainActivity : AppCompatActivity() {
         studioCard.addView(actionButton("✦  FRIDAY PRO MULTI-CLIP EDITOR") { startActivity(Intent(this, FridayProEditorActivity::class.java)) })
         studioCard.addView(actionButton("▶  FRIDAY YOUTUBE CONTROLLER") { FridayYoutubeController.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
-        content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        drawerContent.addView(sectionTitle("VIDEO / CREATOR STUDIO"))
+        drawerContent.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
+        content.addView(actionButton("◉  TAP TO TALK TO FRIDAY") { listen() },
+            LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(14); bottomMargin = dp(14) })
         content.addView(TextView(this).apply {
             text = "F R I D A Y   //   SYSTEMS READY"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(87, 121, 146))
+            setTextColor(Color.rgb(255, 92, 220))
             setPadding(0, dp(8), 0, dp(12))
         })
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        root.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
+        root.addView(drawerScroll, android.widget.FrameLayout.LayoutParams(dp(340), -1, Gravity.START))
         setContentView(root)
         handleSharedVideo(intent)
         handleVoiceAction(intent)
