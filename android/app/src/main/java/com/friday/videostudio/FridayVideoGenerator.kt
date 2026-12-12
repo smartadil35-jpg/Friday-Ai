@@ -12,7 +12,6 @@ import android.widget.*
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,6 +22,7 @@ object FridayVideoGenerator {
     private val worker = Executors.newSingleThreadExecutor()
 
     fun show(context: Context) {
+        FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -30,12 +30,12 @@ object FridayVideoGenerator {
         }
         fun field(hintText: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT) =
             EditText(context).apply { hint = hintText; inputType = type; textSize = 14f }
-        val server = field("FRIDAY backend URL (https://...)").apply {
-            setText(prefs.getString("server_url", ""))
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        val loginState = TextView(context).apply {
+            text = if (FridayAiSession.isReady()) "OWNER LOGIN: CONNECTED • shared FRIDAY session"
+                   else "OWNER LOGIN: NOT CONNECTED • sign in once through AI Brain"
+            textSize = 12f
+            setPadding(0, 0, 0, 12)
         }
-        val username = field("FRIDAY login username").apply { setText(prefs.getString("username", "")) }
-        val password = field("FRIDAY login password", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val prompt = field("Describe the video in detail (English usually works best)").apply {
             minLines = 3; maxLines = 5; gravity = android.view.Gravity.TOP
         }
@@ -52,7 +52,7 @@ object FridayVideoGenerator {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
                 listOf("9:16 Shorts", "16:9 YouTube", "1:1 Square"))
         }
-        layout.addView(server); layout.addView(username); layout.addView(password)
+        layout.addView(loginState)
         layout.addView(TextView(context).apply { text = "VIDEO MODEL"; setPadding(0, 8, 0, 0) })
         layout.addView(provider); layout.addView(prompt)
         layout.addView(TextView(context).apply { text = "Clip length (Agnes / KIE minimum 6 seconds)"; setPadding(0, 8, 0, 0) })
@@ -66,19 +66,24 @@ object FridayVideoGenerator {
             .setNegativeButton("Cancel", null).setPositiveButton("Generate", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val base = server.text.toString().trim().trimEnd('/')
-                val user = username.text.toString().trim()
-                val pass = password.text.toString()
                 val description = prompt.text.toString().trim()
-                if (!base.startsWith("https://") || user.isBlank() || pass.isBlank() || description.length < 20) {
-                    Toast.makeText(context, "HTTPS URL, login, password aur kam se kam 20-character prompt chahiye.", Toast.LENGTH_LONG).show()
+                if (description.length < 20) {
+                    Toast.makeText(context, "Kam se kam 20-character video prompt chahiye.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (!FridayAiSession.isReady()) {
+                    AlertDialog.Builder(context)
+                        .setTitle("FRIDAY owner login required")
+                        .setMessage("Video Generator aur AI Brain ek hi login use karte hain. Pehle AI Brain mein sign in karo.")
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Open AI Brain") { _, _ -> FridayBrain.show(context) }
+                        .show()
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
                 val secondsValue = listOf(5, 8, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
-                prefs.edit().putString("server_url", base).putString("username", user)
-                    .putInt("provider", providerIndex).apply()
+                prefs.edit().putInt("provider", providerIndex).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY generating video")
                     .setMessage("Secure login, job submission aur provider status check ho raha hai…")
@@ -86,9 +91,6 @@ object FridayVideoGenerator {
                 progress.show()
                 worker.execute {
                     try {
-                        val token = post("$base/auth/login",
-                            JSONObject().put("username", user).put("password", pass), null)
-                            .getString("access_token")
                         val agnes = providerIndex == 0
                         val cogVideoX = providerIndex == 1
                         val kie = providerIndex == 2
@@ -100,7 +102,7 @@ object FridayVideoGenerator {
                         val createBody = JSONObject().put("prompt", description).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
                         if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
-                        val job = post("$base$createPath", createBody, token)
+                        val job = FridayAiSession.postBlocking(createPath, createBody)
                         val id = job.optString(if (agnes) "video_id" else "task_id")
                         if (id.isBlank() || id == "null") throw IllegalStateException("Provider did not return a job ID.")
                         val statusPath = when {
@@ -114,7 +116,7 @@ object FridayVideoGenerator {
                         var error: String? = null
                         for (attempt in 0 until 90) {
                             Thread.sleep(10000)
-                            val stateJson = post("$base$statusPath", JSONObject().put(idField, id), token)
+                            val stateJson = FridayAiSession.postBlocking(statusPath, JSONObject().put(idField, id))
                             state = stateJson.optString("status", "unknown").lowercase(Locale.ROOT)
                             resultUrl = stateJson.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
                             error = stateJson.optString("error").takeIf { it.isNotBlank() && it != "null" }
@@ -195,22 +197,4 @@ object FridayVideoGenerator {
         }
     }
 
-    private fun post(endpoint: String, body: JSONObject, token: String?): JSONObject {
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 20000; readTimeout = 45000; doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            if (token != null) setRequestProperty("Authorization", "Bearer $token")
-        }
-        return try {
-            connection.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val response = stream.bufferedReader().use { it.readText() }
-            if (code !in 200..299) {
-                val detail = runCatching { JSONObject(response).optString("detail") }.getOrDefault(response)
-                throw IllegalStateException("HTTP $code: $detail")
-            }
-            JSONObject(response)
-        } finally { connection.disconnect() }
-    }
 }
