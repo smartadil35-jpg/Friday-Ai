@@ -23,6 +23,7 @@ import org.json.JSONObject
 object FridayYoutubeController {
     const val ACTION_UPLOAD_LATEST = "com.friday.videostudio.UPLOAD_LATEST_VIDEO"
     const val VIDEO_PERMISSION_REQUEST = 4201
+    const val BANNER_PICKER_REQUEST = 4302
 
     fun show(activity: Activity) {
         AlertDialog.Builder(activity)
@@ -32,7 +33,8 @@ object FridayYoutubeController {
                 "Check channel connection",
                 "Channel analytics (28 days)",
                 "Upload latest Gallery video (Private)",
-                "Channel branding & SEO setup"
+                "Channel branding & SEO setup",
+                "Upload channel banner from Gallery"
             )) { _, choice ->
                 when (choice) {
                     0 -> connect(activity) { message -> showMessage(activity, message) }
@@ -40,6 +42,7 @@ object FridayYoutubeController {
                     2 -> analytics(activity) { message -> showMessage(activity, message) }
                     3 -> uploadLatest(activity)
                     4 -> prepareBranding(activity)
+                    5 -> chooseBanner(activity)
                 }
             }
             .setNegativeButton("Close", null)
@@ -70,6 +73,60 @@ object FridayYoutubeController {
                 }
             }
         }
+    }
+
+    /** Opens the Android document picker; the owner selects and approves the banner image. */
+    fun chooseBanner(activity: Activity) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        activity.startActivityForResult(intent, BANNER_PICKER_REQUEST)
+    }
+
+    fun uploadBanner(activity: Activity, uri: Uri) {
+        if (!FridayAiSession.isReady()) {
+            showMessage(activity, "Pehle FRIDAY AI Brain mein owner sign in karo.")
+            return
+        }
+        val mimeType = activity.contentResolver.getType(uri).orEmpty()
+        if (mimeType !in listOf("image/jpeg", "image/png")) {
+            showMessage(activity, "JPEG ya PNG image select karo. YouTube banner endpoint inhi formats ko accept karta hai.")
+            return
+        }
+        var fileName = "friday-channel-banner." + if (mimeType == "image/png") "png" else "jpg"
+        runCatching {
+            activity.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) fileName = cursor.getString(index) ?: fileName
+                }
+            }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle("FRIDAY • Upload channel banner")
+            .setMessage("Selected image: $fileName\n\nYouTube channel banner ke liye wide 16:9 design (recommended 2560×1440) use karo. Server maximum 6 MB accept karta hai. FRIDAY image ko connected channel par apply karega only after your confirmation.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Upload banner") { _, _ ->
+                val progress = AlertDialog.Builder(activity)
+                    .setTitle("FRIDAY • Uploading banner")
+                    .setMessage("Selected image YouTube channel branding par upload ho rahi hai…")
+                    .setCancelable(false).create()
+                progress.show()
+                FridayAiSession.uploadChannelBanner(activity, uri, fileName, mimeType) { result, error ->
+                    Handler(Looper.getMainLooper()).post {
+                        if (!activity.isFinishing) progress.dismiss()
+                        if (activity.isFinishing) return@post
+                        if (error != null) {
+                            showMessage(activity, error)
+                        } else {
+                            val url = result?.optString("banner_url").orEmpty()
+                            showMessage(activity, "YouTube channel banner update request complete. YouTube Studio mein final banner verify karo.\n$url")
+                        }
+                    }
+                }
+            }.show()
     }
 
     /** Creates an approval-ready channel branding package, then applies only reviewed description/keywords. */
