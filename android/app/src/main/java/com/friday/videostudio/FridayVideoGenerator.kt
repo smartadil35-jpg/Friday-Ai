@@ -93,21 +93,30 @@ object FridayVideoGenerator {
                 worker.execute {
                     try {
                         val agentTask = """
-                            Prepare an original video-generation package for this brief:
+                            Create an advanced production-ready video package for this brief:
                             "$description"
 
-                            Target clip length: exactly $secondsValue seconds.
-                            Write the scene timeline so its durations sum to exactly $secondsValue seconds.
-                            Preserve consistent characters and visual details. When dialogue is included, specify exact dialogue timing and require accurate, natural lip-sync synced to the character's mouth movements.
+                            This is a general-purpose creator tool. Do not assume the video is for kids, gaming or finance.
+                            Adapt the approach to the requested niche: vlog, gaming, tutorial, product ad, travel, podcast,
+                            education, documentary, comedy, original story, music visualizer or another format.
+                            Target generated clip duration: exactly $secondsValue seconds. Scene durations must add up exactly.
+                            Include a reusable visual style bible, shot sizes, lens/camera direction, lighting, movement,
+                            continuity rules, pacing, first-two-second hook, payoff and ending.
+                            Keep characters, clothing, location, props, typography and colour palette consistent.
+                            If dialogue exists, provide exact words, language and timecodes. Require accurate, natural lip-sync
+                            with syllable timing aligned to mouth movements. State clearly when the provider cannot do lip-sync.
+                            Preserve real-person identity and original facial features unless the user asks for changes.
+                            Separate AI-generation instructions from post-production tasks for the Editor.
                             Return ONLY valid JSON with keys:
-                            video_prompt (string, 20-3000 chars),
-                            title (max 100 chars),
-                            description (string, include relevant hashtags and a concise call to action),
-                            tags (array of up to 20 search keywords),
-                            hashtags (array of 3-8 relevant hashtags),
-                            thumbnail_prompt (string),
-                            script (string).
-                            Do not invent facts, use copyrighted characters, copy creators, or promise virality.
+                            concept (string), audience (string), format (string), video_prompt (string, 20-3000 chars),
+                            scene_timeline (array of objects containing start, end, visual, camera, dialogue, sound),
+                            continuity_bible (string), voiceover_script (string), dialogue_timing (string),
+                            title (max 100 chars), description (string), tags (array up to 20),
+                            hashtags (array of 3-8), thumbnail_prompt (string), thumbnail_text (string),
+                            music_direction (string), sound_effects (string), editor_notes (string),
+                            quality_checklist (array of strings), script (string).
+                            Never copy copyrighted characters, music, scripts, logos, footage or another creator's exact style.
+                            Never invent facts or promise virality.
                         """.trimIndent()
                         val agentResult = FridayAiSession.postBlocking(
                             "/chat",
@@ -282,6 +291,8 @@ object FridayVideoGenerator {
             if (hashtags != null) result.put("hashtags", hashtags)
             result.put("thumbnail_prompt", parsed.optString("thumbnail_prompt", fallback.getString("thumbnail_prompt")))
             result.put("script", parsed.optString("script", ""))
+            listOf("concept", "audience", "format", "continuity_bible", "voiceover_script", "dialogue_timing", "thumbnail_text", "music_direction", "sound_effects", "editor_notes").forEach { key -> if (parsed.has(key)) result.put(key, parsed.optString(key)) }
+            listOf("scene_timeline", "quality_checklist").forEach { key -> if (parsed.has(key)) result.put(key, parsed.getJSONArray(key)) }
             result.put("category_id", "27")
             result.put("language", "hi")
             result.put("privacy_status", "private")
