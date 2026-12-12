@@ -84,10 +84,6 @@ object FridayVideoGenerator {
                 val providerIndex = provider.selectedItemPosition
                 val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
-                if (providerIndex == 3 && secondsValue == 12) {
-                    Toast.makeText(context, "Leonardo Wan 2.7 maximum 10 seconds hai. 6 ya 10 seconds choose karo.", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
                 prefs.edit().putInt("provider", providerIndex).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY generating video")
