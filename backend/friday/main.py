@@ -476,7 +476,7 @@ LEONARDO_VIDEO_MODEL = os.getenv("LEONARDO_VIDEO_MODEL", "auto-preset-video").st
 
 class LeonardoVideoCreateRequest(BaseModel):
     prompt: str = Field(min_length=20, max_length=2500)
-    seconds: int = Field(default=10, ge=2, le=10)
+    seconds: int = Field(default=10, ge=2, le=15)
     aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9|1:1)$")
 
 
@@ -538,9 +538,21 @@ async def leonardo_video_create(request: LeonardoVideoCreateRequest):
         "16:9": (1280, 720),
         "1:1": (960, 960),
     }
-    width, height = dimensions[request.aspect_ratio]
-    if LEONARDO_VIDEO_MODEL not in {"wan-2.7", "veo-3.1-fast-generate-001", "veo-3.1-lite", "kling-2.6"}:
-        raise HTTPException(status_code=503, detail="Unsupported LEONARDO_VIDEO_MODEL. Use wan-2.7, veo-3.1-fast-generate-001, veo-3.1-lite or kling-2.6.")
+    auto_video_dimensions = {
+        "9:16": (768, 1344),
+        "16:9": (1344, 768),
+        "1:1": (768, 768),
+    }
+    if LEONARDO_VIDEO_MODEL == "auto-preset-video":
+        width, height = auto_video_dimensions[request.aspect_ratio]
+        if request.seconds not in {5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}:
+            raise HTTPException(status_code=400, detail="Leonardo Auto Video accepts 5 to 15 seconds.")
+    else:
+        width, height = dimensions[request.aspect_ratio]
+    if LEONARDO_VIDEO_MODEL not in {"auto-preset-video", "wan-2.7", "veo-3.1-fast-generate-001", "veo-3.1-lite", "kling-2.6"}:
+        raise HTTPException(status_code=503, detail="Unsupported LEONARDO_VIDEO_MODEL. Use auto-preset-video, wan-2.7, veo-3.1-fast-generate-001, veo-3.1-lite or kling-2.6.")
+    if LEONARDO_VIDEO_MODEL == "wan-2.7" and request.seconds not in {2, 3, 4, 5, 6, 7, 8, 9, 10}:
+        raise HTTPException(status_code=400, detail="Leonardo Wan 2.7 accepts 2 to 10 seconds.")
     if LEONARDO_VIDEO_MODEL in {"veo-3.1-fast-generate-001", "veo-3.1-lite"} and request.seconds not in {4, 6, 8}:
         raise HTTPException(status_code=400, detail="Leonardo Veo 3.1 Fast/Lite accepts 4, 6 or 8 seconds.")
     if LEONARDO_VIDEO_MODEL == "kling-2.6" and request.seconds not in {5, 10}:
