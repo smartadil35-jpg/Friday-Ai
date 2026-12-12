@@ -179,6 +179,11 @@ class MainActivity : AppCompatActivity() {
             drawerScroll.visibility = if (drawerScroll.visibility == android.view.View.VISIBLE)
                 android.view.View.GONE else android.view.View.VISIBLE
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
+        top.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.friday_selected_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "FRIDAY selected female Android logo"
+        }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(8) })
         top.addView(brand)
         top.addView(TextView(this).apply {
             text = "● FRIDAY STANDBY"
