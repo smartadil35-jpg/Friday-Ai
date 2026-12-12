@@ -164,14 +164,14 @@ class MainActivity : AppCompatActivity() {
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         brand.addView(TextView(this).apply {
             text = "F R I D A Y"
-            textSize = 25f
-            letterSpacing = 0.16f
+            textSize = 22f
+            letterSpacing = 0.13f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
             text = "AI ASSISTANT"
-            textSize = 10f
+            textSize = 9f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
         })
@@ -183,13 +183,13 @@ class MainActivity : AppCompatActivity() {
             setImageResource(R.drawable.friday_selected_logo)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = "FRIDAY selected female Android logo"
-        }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(8) })
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● FRIDAY STANDBY"
-            textSize = 11f
+            text = "● STANDBY"
+            textSize = 10f
             setTextColor(Color.rgb(89, 235, 178))
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(13, 48, 43)); cornerRadius = dp(30).toFloat()
                 setStroke(dp(1), Color.rgb(42, 145, 115))
