@@ -25,6 +25,7 @@ class FridayAgentHubActivity : AppCompatActivity() {
         AgentChoice("Website Developer", "website_developer", "Create responsive website files, SEO, accessibility, tests and deployment instructions. Do not deploy without approval."),
         AgentChoice("Instagram Manager", "instagram_manager", "Prepare Instagram Reels/posts, captions, hashtags, alt text and a posting calendar. Draft only; no publishing."),
         AgentChoice("Facebook Manager", "facebook_manager", "Prepare Facebook Page posts/Reels, captions, hashtags and a calendar. Draft only; no publishing."),
+        AgentChoice("X / Twitter Manager", "x_twitter_manager", "Create X posts and threads, content calendars and reply drafts. Publishing requires official X API OAuth and owner approval."),
         AgentChoice("Upwork Freelancer", "upwork_freelancer", "Prepare an honest profile, assess job fit and draft a tailored proposal. Do not submit or message clients."),
         AgentChoice("YouTube Studio", "youtube", "Prepare YouTube ideas, scripts, titles, descriptions, tags, thumbnails and channel strategy."),
         AgentChoice("Trading Education", "trading", "Create safe Hindi/Hinglish trading education. No buy/sell signals or guaranteed returns."),
@@ -52,7 +53,7 @@ class FridayAgentHubActivity : AppCompatActivity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "One owner login • nine specialist routes • external actions remain approval-gated"
+            text = "One owner login • ten specialist routes • external actions remain approval-gated"
             textSize = 12f
             setTextColor(Color.rgb(220, 190, 220))
             setPadding(0, 6, 0, 12)
