@@ -5,6 +5,7 @@ on:
     branches:
       - feat/friday-single-login-agent-suite
       - feat/friday-pro-video-editor
+      - feat/friday-agent-hub-completion
 permissions:
   contents: read
 jobs:

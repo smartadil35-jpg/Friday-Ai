@@ -39,3 +39,15 @@ All agents use the same authenticated `/chat` endpoint and the shared owner sess
 ## Current implementation stage
 
 This change adds the shared login/session and registers all five specialist agent profiles. The Android Video Generator now calls the Video Generator agent before submitting its generated prompt to the existing provider routes; successful returned clips can be saved to Gallery with their SEO draft, and the YouTube upload preview reuses that metadata. Actual provider generation remains dependent on backend keys, quotas and provider availability. Meta publishing/scheduling, Upwork account operations, automatic thumbnail image creation, website repository writes and public website deployment remain staged integrations, not yet claimed as operational.
+
+## Android Agent Hub
+
+The native Android control deck includes a Specialist Agent Hub. It lets the owner explicitly select Video Generator, Video Editor, Website Developer, Instagram Manager, Facebook Manager, Upwork Freelancer, YouTube Studio, Trading Education or Research Analyst and submit a task through the shared authenticated `/chat` endpoint. Responses can be copied from the app. This is a task launcher, not an external-account integration.
+
+The hub does not create or store Meta, Upwork, Google, GitHub or hosting credentials. It does not publish posts, submit proposals, message clients, purchase services or deploy websites. Those actions remain unavailable until the corresponding official API/OAuth integration is configured and owner approval is obtained.
+
+## FRIDAY Pro Editor
+
+The native Pro Editor is a separate Activity and supports multi-clip selection, reordering, shared trim window, 9:16 / 16:9 / 1:1 / 4:5 framing, rotation, source/1080p/720p/480p output, simple warm/cool colour looks, static title and watermark overlays, optional separate music/voiceover track, original-audio mute and MP4 export to Movies/FRIDAY. The AI Video Editor creates a plan but does not claim to have inspected footage or automatically applied every recommendation.
+
+Not yet included: animated captions, keyframe animation, speed ramps, denoise, advanced transitions/fades, beat-sync, waveform editing and automatic execution of AI edit plans. Validate codec behavior, audio mix and export on the target Vivo device before treating the editor as production-ready.
