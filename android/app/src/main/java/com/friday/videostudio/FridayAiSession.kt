@@ -165,7 +165,7 @@ object FridayAiSession {
                 }
                 val safeName = fileName.replace("\"", "_").replace("\r", "_").replace("\n", "_")
                 connection.outputStream.use { output ->
-                    output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $mimeType\r\n\r\n".toByteArray(StandardCharsets.UTF_8))
+                    fun writeText(value: String) {
                         output.write(value.toByteArray(StandardCharsets.UTF_8))
                     }
                     writeText("--$boundary\r\nContent-Disposition: form-data; name=\"metadata_json\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n")
@@ -174,7 +174,7 @@ object FridayAiSession {
                     val input = context.contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("Gallery video could not be opened.")
                     input.use { source ->
-                    output.write("\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
+                        val buffer = ByteArray(256 * 1024)
                         while (true) {
                             val count = source.read(buffer)
                             if (count < 0) break
@@ -186,7 +186,7 @@ object FridayAiSession {
                 }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val raw = stream.bufferedReader().use { it.readText() }
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code == 401) {
                     clear()
                     callback(null, "FRIDAY login expire ho gaya. AI Brain mein dobara sign in karo.")
@@ -233,9 +233,9 @@ object FridayAiSession {
                     setRequestProperty("Authorization", "Bearer $token")
                     setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
                 }
-                val safeName = fileName.replace("\\\"", "_").replace("\\r", "_").replace("\\n", "_")
+                val safeName = fileName.replace("\"", "_").replace("\r", "_").replace("\n", "_")
                 connection.outputStream.use { output ->
-                    output.write("--$boundary\\r\\nContent-Disposition: form-data; name=\\"file\\"; filename=\\"$safeName\\"\\r\\nContent-Type: $mimeType\\r\\n\\r\\n".toByteArray(StandardCharsets.UTF_8))
+                    output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\nContent-Type: $mimeType\r\n\r\n".toByteArray(StandardCharsets.UTF_8))
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         val buffer = ByteArray(128 * 1024)
                         while (true) {
@@ -244,7 +244,8 @@ object FridayAiSession {
                             output.write(buffer, 0, count)
                         }
                     } ?: throw IllegalStateException("Selected banner image could not be opened.")
-                    output.write("\\r\\n--$boundary--\\r\\n".toByteArray(StandardCharsets.UTF_8))
+                    output.write("\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8))
+                    output.flush()
                 }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
