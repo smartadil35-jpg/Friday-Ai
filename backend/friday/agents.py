@@ -151,8 +151,15 @@ def choose_agent(message: str) -> str:
     # Explicit task targets take precedence over topic words. For example,
     # "make an Instagram post about trading" belongs to Instagram, not the
     # trading research agent; "make a trading video" belongs to video generation.
+    if any(word in text for word in ("upwork", "freelanc", "client proposal", "job proposal")):
+        return "upwork_freelancer"
+
+    video_assets = ("video", "clip", "reel")
+    video_actions = ("create", "make", "generate", "banao", "bana", "banana", "banane", "produce", "render")
+    if any(asset in text for asset in video_assets) and any(action in text for action in video_actions):
+        return "video_generator"
+
     priority_rules = [
-        ("upwork_freelancer", ("upwork", "freelanc", "client proposal", "job proposal")),
         ("video_generator", (
             "generate video", "make a video", "create a video", "video generator",
             "video prompt", "thumbnail prompt", "video banao", "video bana",
