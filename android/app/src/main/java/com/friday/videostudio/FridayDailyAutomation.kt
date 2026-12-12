@@ -253,6 +253,19 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             record("upload", "Skipped: automatic PRIVATE upload is not enabled.")
             return
         }
+        val todayStart = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))
+            .toLocalDate().atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
+        val generatedAt = prefs.getLong("latest_video_at", 0L)
+        val expectedName = prefs.getString("latest_video_filename", "").orEmpty()
+        if (generatedAt < todayStart || expectedName.isBlank()) {
+            throw IllegalStateException("Aaj ka FRIDAY-generated video nahi mila. Purana video auto-upload nahi hoga.")
+        }
+        val qa = prefs.getString("latest_quality_review", "").orEmpty()
+        val qaPass = Regex("\\bPASS\\b", RegexOption.IGNORE_CASE).containsMatchIn(qa) &&
+            !Regex("NEEDS\\s+FIX|\\bFAIL\\b|NOT\\s+PASS", RegexOption.IGNORE_CASE).containsMatchIn(qa)
+        if (!qaPass) {
+            throw IllegalStateException("Quality audit PASS nahi hua. PRIVATE upload roka gaya; pehle QA report check karo.")
+        }
         if (Build.VERSION.SDK_INT < 29) throw IllegalStateException("Automatic FRIDAY folder upload requires Android 10 or newer.")
         val readPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
             else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -273,9 +286,11 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         cursor.use {
             while (it.moveToNext()) {
                 val path = it.getString(it.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)).orEmpty()
-                if (path.startsWith(Environment.DIRECTORY_MOVIES + "/FRIDAY", ignoreCase = true)) {
+                val candidateName = it.getString(it.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)).orEmpty()
+                if (path.startsWith(Environment.DIRECTORY_MOVIES + "/FRIDAY", ignoreCase = true) &&
+                    candidateName == expectedName) {
                     val id = it.getLong(it.getColumnIndexOrThrow(MediaStore.Video.Media._ID))
-                    name = it.getString(it.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)).orEmpty()
+                    name = candidateName
                     mime = it.getString(it.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)) ?: "video/mp4"
                     uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id.toString())
                     break
