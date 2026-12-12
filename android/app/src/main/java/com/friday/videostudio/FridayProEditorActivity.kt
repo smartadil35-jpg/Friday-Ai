@@ -304,14 +304,14 @@ class FridayProEditorActivity : AppCompatActivity() {
                     if (effects.isNotEmpty()) builder.setEffects(Effects(emptyList(), effects))
                     builder.build()
                 }
-                val sequences = mutableListOf(EditedMediaItemSequence.withAudioAndVideoFrom(editedItems))
+                val sequences = mutableListOf(EditedMediaItemSequence.Builder(editedItems).build())
                 if (music != null) {
                     val duration = durationMs(music)
                     require(duration > 0L) { "Music / voiceover duration could not be read." }
                     val audioItem = EditedMediaItem.Builder(MediaItem.Builder().setUri(music)
                         .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
                             .setStartPositionMs(0L).setEndPositionMs(minOf(duration, fullDuration)).build()).build()).build()
-                    sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(audioItem)))
+                    sequences.add(EditedMediaItemSequence.Builder(listOf(audioItem)).build())
                 }
                 val composition = Composition.Builder(sequences).build()
                 runOnUiThread {
