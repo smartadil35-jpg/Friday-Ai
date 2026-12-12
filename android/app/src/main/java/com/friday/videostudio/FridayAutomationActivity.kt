@@ -125,6 +125,17 @@ class FridayAutomationActivity : AppCompatActivity() {
             pipeline.isChecked = true
         }
         val doUpload = upload.isChecked
+        if (doUpload) {
+            val galleryPermission = if (android.os.Build.VERSION.SDK_INT >= 33)
+                android.Manifest.permission.READ_MEDIA_VIDEO
+            else android.Manifest.permission.READ_EXTERNAL_STORAGE
+            if (androidx.core.content.ContextCompat.checkSelfPermission(this, galleryPermission) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(galleryPermission), 4701)
+                Toast.makeText(this, "Gallery video access allow karo, phir Save & Schedule dobara dabao.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         val prefs = getSharedPreferences(FridayAutomationScheduler.PREFS, MODE_PRIVATE)
         if (doUpload && !prefs.getBoolean("upload_approved_once", false)) {
             AlertDialog.Builder(this)
