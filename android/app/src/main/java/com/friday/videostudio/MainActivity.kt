@@ -569,7 +569,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         when {
-            phrase.contains("instagram") && listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
+            listOf("instagram", "insta", "इंस्टाग्राम", "انسٹاگرام").any { phrase.contains(it) } &&
+                listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
                 openInstagramProfile()
             listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
                 announce("Latest Gallery video ke liye upload preview khol raha hoon.")
@@ -579,15 +580,31 @@ class MainActivity : AppCompatActivity() {
                 FridayYoutubeController.connect(this) { announce(it) }
             listOf("youtube analytics", "channel analytics", "youtube ke views", "चैनल एनालिटिक्स").any { phrase.contains(it) } ->
                 FridayYoutubeController.analytics(this) { announce(it) }
-            listOf("channel status", "youtube channel", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
+            listOf("channel status", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
                 FridayYoutubeController.checkChannel(this) { announce(it) }
-            phrase.contains("instagram") || phrase.contains("insta") -> openApp("com.instagram.android", "Instagram")
+            listOf("youtube controller", "youtube auto setup", "channel professional", "youtube channel setup", "channel branding").any { phrase.contains(it) } ->
+                FridayYoutubeController.show(this)
+            listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } -> openApp("com.whatsapp", "WhatsApp")
+            listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } -> openApp("com.google.android.chrome", "Chrome")
+            listOf("maps", "map", "नक्शा", "گوگل میپس").any { phrase.contains(it) } -> openApp("com.google.android.apps.maps", "Maps")
+            listOf("gmail", "जीमेल", "جی میل").any { phrase.contains(it) } -> openApp("com.google.android.gm", "Gmail")
+            listOf("telegram", "टेलीग्राम", "ٹیلیگرام").any { phrase.contains(it) } -> openApp("org.telegram.messenger", "Telegram")
+            listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI)); announce("Contacts khol raha hoon.") }
+                    .onFailure { announce("Contacts open nahi ho paye.") }
+            listOf("instagram", "insta", "इंस्टाग्राम", "انسٹاگرام").any { phrase.contains(it) } -> openApp("com.instagram.android", "Instagram")
             phrase.contains("youtube") || phrase.contains("यूट्यूब") || phrase.contains("یوٹیوب") -> openApp("com.google.android.youtube", "YouTube")
             phrase.contains("camera") || phrase.contains("कैमरा") || phrase.contains("کیمرا") -> openCamera()
             phrase.contains("settings") || phrase.contains("सेटिंग") || phrase.contains("ترتیبات") ->
                 startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
             listOf("gallery", "latest video", "newest video", "गैलरी", "ویڈیو ڈھونڈو").any { phrase.contains(it) } -> chooseVideo()
             listOf("export", "save video", "video save", "ایکسپورٹ", "محفوظ", "निर्यात", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
+            listOf("go home", "home", "होम", "گھر").any { phrase == it || phrase.endsWith(" " + it) } ->
+                announce(if (FridayAccessibilityService.instance?.goHome() == true) "Home screen khol raha hoon." else "Home action ke liye FRIDAY Accessibility enable karo.")
+            listOf("go back", "back", "पीछे", "واپس").any { phrase == it || phrase.endsWith(" " + it) } ->
+                announce(if (FridayAccessibilityService.instance?.goBack() == true) "Back." else "Back action ke liye FRIDAY Accessibility enable karo.")
+            listOf("recent apps", "recents", "हाल के ऐप", "حالیہ ایپس").any { phrase.contains(it) } ->
+                announce(if (FridayAccessibilityService.instance?.showRecents() == true) "Recent apps khol raha hoon." else "FRIDAY Accessibility enable karo.")
             (phrase.contains("video") || phrase.contains("वीडियो") || phrase.contains("ویڈیو")) &&
                 listOf("edit", "editing", "trim", "cut", "crop", "merge", "edit karo", "एडिट").any { phrase.contains(it) } ->
                 FridayEditorAgent.show(this, rawText)
