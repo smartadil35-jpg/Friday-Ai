@@ -10,7 +10,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.graphics.Color
 import android.view.Gravity
@@ -50,18 +52,10 @@ class MainActivity : AppCompatActivity() {
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
-    private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
-        when {
-            listOf("instagram", "insta", "इंस्टाग्राम").any { phrase.contains(it) } -> openApp("com.instagram.android")
-            listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
-            listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
-            listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> chooseVideo()
-            listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
-            else -> status.text = "Command samajh nahi aayi. Try YouTube, camera, settings, latest video, export."
-        }
-    }
+    private var tapRecognizer: SpeechRecognizer? = null
+    private var tapTts: android.speech.tts.TextToSpeech? = null
+    private var tapTtsReady = false
+
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@registerForActivityResult
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -347,6 +341,8 @@ class MainActivity : AppCompatActivity() {
         studioCard.addView(outputAspect)
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
+        studioCard.addView(actionButton("✦  AI EDITOR DIRECTOR • SHOT-BY-SHOT PLAN") { FridayEditorAgent.show(this) })
+        studioCard.addView(actionButton("✦  FREE TEMPLATE SHORTS RENDERER") { openFreeRendererWorkflow() })
         studioCard.addView(actionButton("✦  FRIDAY SPECIALIST AGENT HUB") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) })
         studioCard.addView(actionButton("✦  FRIDAY PRO MULTI-CLIP EDITOR") { startActivity(Intent(this, FridayProEditorActivity::class.java)) })
         studioCard.addView(actionButton("▶  FRIDAY YOUTUBE CONTROLLER") { FridayYoutubeController.show(this) })
@@ -367,6 +363,16 @@ class MainActivity : AppCompatActivity() {
         root.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
         root.addView(drawerScroll, android.widget.FrameLayout.LayoutParams(dp(340), -1, Gravity.START))
         setContentView(root)
+        tapTts = TextToSpeech(this) { result ->
+            tapTtsReady = result == TextToSpeech.SUCCESS
+            if (tapTtsReady) {
+                val index = if (::languageSpinner.isInitialized) languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices) else 0
+                val languageResult = tapTts?.setLanguage(Locale.forLanguageTag(languageLocales[index]))
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tapTts?.language = Locale("en", "IN")
+                }
+            }
+        }
         handleSharedVideo(intent)
         handleVoiceAction(intent)
     }
@@ -449,6 +455,11 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Android API; retained for runtime permission callback compatibility.")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4103) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen()
+            else announce("Microphone permission nahi mila. FRIDAY voice use nahi kar sakta.")
+            return
+        }
         if (requestCode != FridayYoutubeController.VIDEO_PERMISSION_REQUEST) return
         val hasFull = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
         val hasSelected = Build.VERSION.SDK_INT >= 34 &&
@@ -494,10 +505,107 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
-    private fun openApp(packageName: String) {
+    private fun openApp(packageName: String, spokenName: String = "App") {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
-        if (launch == null) status.text = "App installed nahi hai."
-        else startActivity(launch)
+        if (launch == null) announce(spokenName + " installed nahi hai.")
+        else {
+            startActivity(launch)
+            announce(spokenName + " khol raha hoon.")
+        }
+    }
+
+    private fun openInstagramProfile() {
+        val launch = packageManager.getLaunchIntentForPackage("com.instagram.android")
+        if (launch == null) {
+            announce("Instagram install nahi hai.")
+            return
+        }
+        runCatching {
+            startActivity(launch)
+            announce("Instagram khol raha hoon. Profile tab open karne ki koshish karta hoon.")
+            android.os.Handler(mainLooper).postDelayed({
+                val service = FridayAccessibilityService.instance
+                val tapped = service?.clickVisibleLabel("Profile") == true ||
+                    service?.clickVisibleLabel("Profile tab") == true
+                announce(if (tapped) "Instagram profile khul gaya." else
+                    "Instagram khul gaya. Profile tab nahi mila; Accessibility permission check karo ya khud tap karo.")
+            }, 1800)
+        }.onFailure { announce("Instagram open nahi ho paya.") }
+    }
+
+    private fun normalizeVoiceText(value: String): String =
+        value.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
+            .trim().replace(Regex("\\\\s+"), " ")
+
+    private fun announce(message: String) {
+        if (::status.isInitialized) status.text = message
+        if (tapTtsReady) {
+            val index = if (::languageSpinner.isInitialized) languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices) else 0
+            val result = tapTts?.setLanguage(Locale.forLanguageTag(languageLocales[index]))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tapTts?.language = Locale("en", "IN")
+            }
+            tapTts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply")
+        }
+    }
+
+    private fun openFreeRendererWorkflow() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • Free Shorts Renderer")
+            .setMessage("Ye free template-based renderer 20–45 second ka caption-motion MP4 aur thumbnail banata hai. Ye AI-generated scenes ya lip-sync nahi banata, aur YouTube par khud upload nahi karta. GitHub Actions mein sign in karke Run workflow choose karna hoga.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open GitHub Actions") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/friday-free-video.yml")))
+            }.show()
+    }
+
+    private fun handleTapVoiceCommand(rawText: String) {
+        val phrase = normalizeVoiceText(rawText)
+            .removePrefix("friday ").removePrefix("फ्राइडे ").removePrefix("فرائیڈے ").trim()
+        if (phrase.isBlank()) {
+            announce("Command samajh nahi aayi. Dobara bolo.")
+            return
+        }
+        when {
+            phrase.contains("instagram") && listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
+                openInstagramProfile()
+            listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
+                announce("Latest Gallery video ke liye upload preview khol raha hoon.")
+                handleVoiceAction(Intent(this, MainActivity::class.java).apply { action = FridayYoutubeController.ACTION_UPLOAD_LATEST })
+            }
+            listOf("youtube connect", "connect youtube", "youtube jodo", "यूट्यूब जोड़ो", "یوٹیوب جوڑو").any { phrase.contains(it) } ->
+                FridayYoutubeController.connect(this) { announce(it) }
+            listOf("youtube analytics", "channel analytics", "youtube ke views", "चैनल एनालिटिक्स").any { phrase.contains(it) } ->
+                FridayYoutubeController.analytics(this) { announce(it) }
+            listOf("channel status", "youtube channel", "mera channel check", "my channel status", "चैनल चेक").any { phrase.contains(it) } ->
+                FridayYoutubeController.checkChannel(this) { announce(it) }
+            phrase.contains("instagram") || phrase.contains("insta") -> openApp("com.instagram.android", "Instagram")
+            phrase.contains("youtube") || phrase.contains("यूट्यूब") || phrase.contains("یوٹیوب") -> openApp("com.google.android.youtube", "YouTube")
+            phrase.contains("camera") || phrase.contains("कैमरा") || phrase.contains("کیمرا") -> openCamera()
+            phrase.contains("settings") || phrase.contains("सेटिंग") || phrase.contains("ترتیبات") ->
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            listOf("gallery", "latest video", "newest video", "गैलरी", "ویڈیو ڈھونڈو").any { phrase.contains(it) } -> chooseVideo()
+            listOf("export", "save video", "video save", "ایکسپورٹ", "محفوظ", "निर्यात", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
+            (phrase.contains("video") || phrase.contains("वीडियो") || phrase.contains("ویڈیو")) &&
+                listOf("edit", "editing", "trim", "cut", "crop", "merge", "edit karo", "एडिट").any { phrase.contains(it) } ->
+                FridayEditorAgent.show(this, rawText)
+            (phrase.contains("video") || phrase.contains("वीडियो") || phrase.contains("ویڈیو")) &&
+                listOf("create", "make", "generate", "banao", "bana", "banana", "बनाओ", "بناؤ").any { phrase.contains(it) } ->
+                FridayVideoGenerator.show(this, rawText)
+            else -> {
+                if (!FridayAiSession.isReady()) {
+                    announce("Pehle AI Brain mein ek baar owner login karo. Phir FRIDAY tumhari request samajh kar suitable agent choose karega.")
+                    FridayBrain.show(this)
+                } else {
+                    status.text = "FRIDAY AI tumhari request samajh raha hai…"
+                    FridayAiSession.ask(rawText) { answer ->
+                        runOnUiThread { announce(answer) }
+                    }
+                }
+            }
+        }
     }
 
     private fun openCamera() {
@@ -505,15 +613,70 @@ class MainActivity : AppCompatActivity() {
             .onFailure { status.text = "Camera app open nahi ho paya." }
     }
 
+    private fun releaseTapRecognizer() {
+        val current = tapRecognizer
+        tapRecognizer = null
+        runCatching { current?.destroy() }
+    }
+
     private fun listen() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            announce("Is phone par speech recognition available nahi hai.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4103)
+            return
+        }
+        releaseTapRecognizer()
         val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        tapRecognizer = recognizer
+        status.text = "FRIDAY sun raha hai… Apni command bolo."
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…" } }
+            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…" } }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { runOnUiThread { status.text = "FRIDAY command process kar raha hai…" } }
+            override fun onError(error: Int) {
+                runOnUiThread {
+                    releaseTapRecognizer()
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Awaaz clear nahi mili. Mic dabakar dobara bolo."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service ke liye internet connection check karo."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission allow karo."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service busy hai. Ek baar phir try karo."
+                        else -> "Voice recognition error (" + error + "). Dobara try karo."
+                    }
+                    announce(message)
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                runOnUiThread {
+                    releaseTapRecognizer()
+                    val recognized = alternatives.firstOrNull { it.isNotBlank() }.orEmpty()
+                    if (recognized.isBlank()) announce("Command samajh nahi aayi. Dobara bolo.")
+                    else {
+                        status.text = "Tumne kaha: " + recognized
+                        handleTapVoiceCommand(recognized)
+                    }
+                }
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        speechRequest.launch(intent)
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            releaseTapRecognizer()
+            announce("Voice start nahi ho payi: " + (it.message ?: "speech service error"))
+        }
     }
 
     private fun chooseVideo() {
@@ -633,5 +796,13 @@ class MainActivity : AppCompatActivity() {
             status.text = "Export start failed: ${e.message}"
             tempFile.delete()
         }
+    }
+
+    override fun onDestroy() {
+        releaseTapRecognizer()
+        tapTts?.stop()
+        tapTts?.shutdown()
+        tapTts = null
+        super.onDestroy()
     }
 }
