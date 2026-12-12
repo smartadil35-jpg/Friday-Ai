@@ -535,8 +535,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun normalizeVoiceText(value: String): String =
         value.lowercase(Locale.ROOT)
-            .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
-            .trim().replace(Regex("\\\\s+"), " ")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim().replace(Regex("""\s+"""), " ")
 
     private fun announce(message: String) {
         if (::status.isInitialized) status.text = message
