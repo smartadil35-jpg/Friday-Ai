@@ -477,7 +477,7 @@ class MainActivity : AppCompatActivity() {
             .setView(field)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val secret = field.text.toString().trim()
+                val secret = field.text.toString().lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
                 if (secret.length < 8) {
                     Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
                 } else {
