@@ -35,6 +35,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
+    private var consecutiveSpeechErrors = 0
+    private var authenticationExpiresAt = 0L
+    private var commandExpiresAt = 0L
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -89,9 +92,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
-            override fun onError(error: Int) { listening = false; restart() }
+            override fun onError(error: Int) {
+                listening = false
+                consecutiveSpeechErrors = (consecutiveSpeechErrors + 1).coerceAtMost(4)
+                FridaySystemMonitor.recordError("Speech recognition", "Recognition error code $error")
+                restart()
+            }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
+                consecutiveSpeechErrors = 0
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
                 handle(phrase)
@@ -115,9 +124,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun handle(phrase: String) {
         if (phrase.isBlank()) return
         if (authenticationMode) {
+            if (android.os.SystemClock.elapsedRealtime() > authenticationExpiresAt) {
+                authenticationMode = false
+                say("Owner phrase window expired. Say Friday again.")
+                return
+            }
             authenticationMode = false
             if (verifyOwnerPhrase(phrase)) {
                 commandMode = true
+                commandExpiresAt = android.os.SystemClock.elapsedRealtime() + 20_000L
                 say(when (languageIndex) {
                     1 -> "पहचान phrase सही है। अब command बताइए।"
                     2 -> "پاس فریز درست ہے۔ اب حکم بتائیں۔"
@@ -137,12 +152,17 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
         if (commandMode) {
             commandMode = false
+            if (android.os.SystemClock.elapsedRealtime() > commandExpiresAt) {
+                say("Command window expired. Say Friday and verify your phrase again.")
+                return
+            }
             runCommand(phrase)
             return
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         if (wakeWords.any { phrase.contains(it) }) {
             authenticationMode = true
+            authenticationExpiresAt = android.os.SystemClock.elapsedRealtime() + 15_000L
             say(when (languageIndex) {
                 1 -> "Owner passphrase बोलिए।"
                 2 -> "اپنا owner passphrase بولیں۔"
@@ -357,10 +377,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun restart() {
         restarting = true
+        val exponent = consecutiveSpeechErrors.coerceIn(0, 4)
+        val delayMs = (900L shl exponent).coerceAtMost(15_000L)
         android.os.Handler(mainLooper).postDelayed({
             restarting = false
-            if (speech != null) listen()
-        }, 900)
+            if (speech != null && listening == false) listen()
+        }, delayMs)
     }
 
     override fun onDestroy() {
