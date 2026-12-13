@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
                 android.view.View.GONE else android.view.View.VISIBLE
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
         top.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.friday_selected_logo)
+            setImageResource(R.drawable.friday_neural_logo)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             contentDescription = "FRIDAY selected female Android logo"
         }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
@@ -231,7 +231,106 @@ class MainActivity : AppCompatActivity() {
             setLineSpacing(dp(3).toFloat(), 1f)
         }
         statusCard.addView(status)
-        drawerContent.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        // Advanced Neural Core dashboard: live app navigation, not a static mockup.
+        val coreCard = panel()
+        coreCard.addView(sectionTitle("NEURAL CORE  •  SPECIALIST NETWORK"))
+        coreCard.addView(TextView(this).apply {
+            text = "10 specialist workflows  •  Voice control  •  Owner phrase security"
+            textSize = 12f
+            setTextColor(Color.rgb(235, 195, 230))
+            setPadding(0, dp(2), 0, dp(8))
+        })
+        coreCard.addView(actionButton("OPEN AI AGENT COMMAND CENTRE  →") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        })
+        content.addView(coreCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        val automationCard = panel()
+        automationCard.addView(sectionTitle("DAILY AUTOMATION"))
+        automationCard.addView(TextView(this).apply {
+            text = "03:00 PM  Research & Script     •     04:00 PM  Video Generation\n05:30 PM  Quality Check          •     06:00 PM  Upload Gate\n07:00 PM  Self Improvement"
+            textSize = 11f
+            setTextColor(Color.rgb(238, 205, 232))
+            setLineSpacing(dp(4).toFloat(), 1f)
+        })
+        automationCard.addView(actionButton("VIEW AUTOMATION SCHEDULE  →") {
+            startActivity(Intent(this, FridayAutomationActivity::class.java))
+        })
+        content.addView(automationCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        fun dashboardTile(title: String, subtitle: String, onTap: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(10), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                    colors = intArrayOf(Color.rgb(42, 8, 49), Color.rgb(14, 5, 22))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.rgb(180, 35, 150))
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 13f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle
+                    textSize = 10f
+                    setTextColor(Color.rgb(220, 151, 211))
+                    setPadding(0, dp(4), 0, 0)
+                })
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onTap() }
+            }
+        }
+        fun addDashboardRow(
+            leftTitle: String, leftSubtitle: String, leftAction: () -> Unit,
+            rightTitle: String, rightSubtitle: String, rightAction: () -> Unit
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(dashboardTile(leftTitle, leftSubtitle, leftAction),
+                LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginEnd = dp(6) })
+            row.addView(dashboardTile(rightTitle, rightSubtitle, rightAction),
+                LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginStart = dp(6) })
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        content.addView(TextView(this).apply {
+            text = "FRIDAY CONTROL DECK"
+            textSize = 12f
+            letterSpacing = 0.14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(255, 100, 225))
+            setPadding(dp(2), dp(4), 0, dp(8))
+        })
+        addDashboardRow("AI AGENTS", "10 specialists") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        }, "AUTOMATION", "Daily schedule") {
+            startActivity(Intent(this, FridayAutomationActivity::class.java))
+        }
+        addDashboardRow("VIDEO STUDIO", "Create / edit video") {
+            FridayVideoGenerator.show(this)
+        }, "YOUTUBE", "Channel & uploads") {
+            FridayYoutubeController.show(this)
+        }
+        addDashboardRow("SOCIAL MEDIA", "Instagram • Facebook • X") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        }, "TRADING & FINANCE", "Research workspace") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        }
+        addDashboardRow("RESEARCH & TRENDS", "Discover topics") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        }, "DEVICE CONTROL", "Phone permissions") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
 
         val voiceCard = panel()
         voiceCard.addView(sectionTitle("VOICE & SECURITY"))
