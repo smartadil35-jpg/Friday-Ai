@@ -256,12 +256,15 @@ class MainActivity : AppCompatActivity() {
             textSize = 9f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
+            isClickable = true
+            isFocusable = true
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(54, 9, 51))
                 cornerRadius = dp(18).toFloat()
                 setStroke(dp(1), Color.rgb(255, 50, 205))
             }
+            setOnClickListener { showOwnerModeDialog() }
         })
         heroCard.addView(heroTop)
         val heroSource = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.friday_reference_hero)
@@ -947,6 +950,60 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
             status.text = "Protection active: Friday, private passphrase, then command."
         } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
+    }
+
+    private fun showOwnerModeDialog() {
+        val savedHash = voicePrefs.getString("owner_hash", null)
+        val savedSalt = voicePrefs.getString("owner_salt", null)
+        if (savedHash.isNullOrBlank() || savedSalt.isNullOrBlank()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Set up FRIDAY Owner Mode")
+                .setMessage("Owner Mode abhi configured nahi hai. Pehle apna private passphrase set karo.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Set passphrase") { _, _ -> showOwnerPassphraseDialog() }
+                .show()
+            return
+        }
+
+        val field = EditText(this).apply {
+            hint = "Enter your private owner passphrase"
+            inputType = 0x00000081
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • Owner verification")
+            .setMessage("Apna saved owner passphrase enter karo.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unlock") { _, _ ->
+                val phrase = field.text.toString().lowercase(Locale.ROOT)
+                    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+                    .replace(Regex("\\s+"), " ")
+                val salt = runCatching { Base64.decode(savedSalt, Base64.NO_WRAP) }.getOrNull()
+                val expected = runCatching { Base64.decode(savedHash, Base64.NO_WRAP) }.getOrNull()
+                val valid = if (phrase.isNotBlank() && salt != null && expected != null) {
+                    val spec = PBEKeySpec(phrase.toCharArray(), salt, 120000, 256)
+                    try {
+                        val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                            .generateSecret(spec).encoded
+                        java.security.MessageDigest.isEqual(expected, actual)
+                    } finally {
+                        spec.clearPassword()
+                    }
+                } else false
+
+                if (valid) {
+                    voicePrefs.edit().putBoolean("owner_unlocked", true).apply()
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Owner verification successful")
+                        .setMessage("FRIDAY ne tumhara passphrase verify kar liya. Owner session is active on this device.")
+                        .setPositiveButton("Continue", null)
+                        .show()
+                } else {
+                    voicePrefs.edit().putBoolean("owner_unlocked", false).apply()
+                    Toast.makeText(this, "Incorrect owner passphrase. Try again.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun showOwnerPassphraseDialog() {
