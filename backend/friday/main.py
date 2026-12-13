@@ -39,7 +39,7 @@ _RATE_LIMIT_PATHS = {
     "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/trading/video/kie/create", "/auth/login",
 }
 _AUTH_PATHS = {
-    "/agents", "/chat", "/orchestrate", "/trading/shorts",
+    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -144,6 +144,72 @@ async def agents():
         {"id": key, "name": agent.name, "description": agent.description}
         for key, agent in AGENTS.items()
     ]}
+
+
+@app.get("/system/diagnostics")
+async def system_diagnostics():
+    """Return safe configuration diagnostics for the authenticated dashboard.
+
+    Only boolean configuration flags and public agent metadata are returned.
+    Provider credentials and private environment values are never exposed.
+    """
+    base_url = LLM_BASE_URL.lower()
+    if "api.openai.com" in base_url:
+        ai_provider = "OpenAI"
+    elif "openrouter.ai" in base_url:
+        ai_provider = "OpenRouter"
+    else:
+        ai_provider = "OpenAI-compatible provider"
+
+    agents_data = [
+        {
+            "id": key,
+            "name": agent.name,
+            "description": agent.description,
+            "status": "registered",
+        }
+        for key, agent in AGENTS.items()
+    ]
+    providers = [
+        {
+            "id": "agnes",
+            "name": "Agnes AI",
+            "capability": "video",
+            "configured": bool(os.getenv("AGNES_API_KEY")),
+        },
+        {
+            "id": "cogvideox",
+            "name": "CogVideoX Flash",
+            "capability": "video",
+            "configured": bool(os.getenv("ZHIPU_API_KEY") or os.getenv("BIGMODEL_API_KEY")),
+        },
+        {
+            "id": "grok_imagine",
+            "name": "Grok Imagine (KIE)",
+            "capability": "video",
+            "configured": bool(os.getenv("KIE_API_KEY")),
+        },
+        {
+            "id": "tavily",
+            "name": "Tavily Search",
+            "capability": "research",
+            "configured": bool(TAVILY_API_KEY),
+        },
+    ]
+    return {
+        "status": "ok",
+        "service": "friday-api",
+        "version": "0.4.0",
+        "ai": {
+            "configured": bool(LLM_API_KEY),
+            "provider": ai_provider,
+            "model": LLM_MODEL if LLM_API_KEY else None,
+        },
+        "auth": {"configured": auth_configured(), "session_ttl_seconds": 28800},
+        "agents": agents_data,
+        "agent_count": len(agents_data),
+        "providers": providers,
+    }
 
 
 @app.post("/chat", response_model=ChatResponse)
