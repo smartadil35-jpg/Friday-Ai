@@ -49,6 +49,34 @@ android {
     }
 }
 
+
+/*
+ * Rebuild the exact user-provided FRIDAY circular logo from small text chunks.
+ * This avoids binary-upload truncation in repository tooling while keeping
+ * the resulting APK resource as the original WebP artwork.
+ */
+val assembleFridayLogoAsset = tasks.register("assembleFridayLogoAsset") {
+    val partsDirectory = file("src/main/friday-brand-assets/logo")
+    val outputLogo = file("src/main/res/drawable-nodpi/friday_neural_logo.webp")
+    inputs.dir(partsDirectory)
+    outputs.file(outputLogo)
+    doLast {
+        val parts = partsDirectory.listFiles()
+            ?.filter { it.name.matches(Regex("part-\\d+\\.b64")) }
+            ?.sortedBy { it.name }
+            ?: error("FRIDAY logo source parts are missing.")
+        require(parts.size == 4) { "Expected 4 FRIDAY logo parts; found ${parts.size}." }
+        val encoded = parts.joinToString(separator = "") { it.readText().trim() }
+        val bytes = java.util.Base64.getDecoder().decode(encoded)
+        require(bytes.size == 6192) { "FRIDAY logo asset size mismatch: ${bytes.size} bytes." }
+        outputLogo.parentFile.mkdirs()
+        outputLogo.writeBytes(bytes)
+    }
+}
+tasks.named("preBuild").configure {
+    dependsOn(assembleFridayLogoAsset)
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.10.0")
