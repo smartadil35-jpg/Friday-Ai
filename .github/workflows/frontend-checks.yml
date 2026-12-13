@@ -1,0 +1,69 @@
+name: FRIDAY frontend checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "sw.js"
+      - ".github/workflows/frontend-checks.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "sw.js"
+      - ".github/workflows/frontend-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Extract inline dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+
+          source = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", source, flags=re.I | re.S)
+          if len(scripts) != 1 or not scripts[0].strip():
+              raise SystemExit(f"Expected exactly one non-empty inline script, found {len(scripts)}")
+          Path("/tmp/friday-dashboard.js").write_text(scripts[0], encoding="utf-8")
+
+          class IdChecker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id" and value:
+                          self.ids.append(value)
+
+          checker = IdChecker()
+          checker.feed(source)
+          duplicates = [key for key, count in Counter(checker.ids).items() if count > 1]
+          if duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
+          required = {
+              "agentMapPanel", "systemMonitorPanel", "agentRun",
+              "agentLaneLeft", "agentLaneRight", "refreshSystem",
+              "systemStatusGrid", "providerStatusList", "systemIssueList",
+              "systemErrorLog"
+          }
+          missing = sorted(required - set(checker.ids))
+          if missing:
+              raise SystemExit("Missing required dashboard IDs: " + ", ".join(missing))
+          print(f"HTML structure checked; {len(checker.ids)} unique IDs found.")
+          PY
+      - name: Check dashboard JavaScript syntax
+        run: node --check /tmp/friday-dashboard.js
+      - name: Check service worker JavaScript syntax
+        run: node --check sw.js
