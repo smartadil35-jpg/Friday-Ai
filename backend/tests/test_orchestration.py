@@ -82,6 +82,42 @@ def test_orchestrator_stops_after_failed_stage(monkeypatch):
     assert "no paid-model fallback" in body["message"]
 
 
+def test_system_diagnostics_requires_a_signed_session(monkeypatch):
+    auth_headers(monkeypatch)
+    client = TestClient(main.app)
+
+    response = client.get("/system/diagnostics")
+
+    assert response.status_code == 401
+
+
+def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    monkeypatch.setattr(main, "LLM_API_KEY", "private-llm-key")
+    monkeypatch.setenv("AGNES_API_KEY", "private-agnes-key")
+    monkeypatch.setenv("KIE_API_KEY", "private-kie-key")
+    monkeypatch.setenv("TAVILY_API_KEY", "private-tavily-key")
+    monkeypatch.delenv("ZHIPU_API_KEY", raising=False)
+    monkeypatch.delenv("BIGMODEL_API_KEY", raising=False)
+
+    response = TestClient(main.app).get("/system/diagnostics", headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["agent_count"] == len(main.AGENTS)
+    assert {agent["id"] for agent in body["agents"]} == set(main.AGENTS)
+    providers = {provider["id"]: provider for provider in body["providers"]}
+    assert providers["agnes"]["configured"] is True
+    assert providers["grok_imagine"]["configured"] is True
+    assert providers["cogvideox"]["configured"] is False
+    assert providers["tavily"]["configured"] is True
+    assert "private-llm-key" not in response.text
+    assert "private-agnes-key" not in response.text
+    assert "private-kie-key" not in response.text
+    assert "private-tavily-key" not in response.text
+
+
 def test_expensive_api_routes_have_a_per_process_request_limit(monkeypatch):
     headers = auth_headers(monkeypatch)
     monkeypatch.setattr(main, "LLM_API_KEY", "")
