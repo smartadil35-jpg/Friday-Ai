@@ -152,6 +152,7 @@ object FridaySystemMonitor {
                         connect.isEnabled = true
                     }
                 } catch (error: Exception) {
+                    if (error.message?.contains("HTTP 401") == true) FridayAiSession.clear()
                     recordError("System diagnostics", error.message ?: "Unknown connection error")
                     (context as? android.app.Activity)?.runOnUiThread {
                         output.removeAllViews()
@@ -220,15 +221,33 @@ object FridaySystemMonitor {
                 val accent = if (id == "youtube") Color.rgb(244, 65, 84) else Color.rgb(42, 157, 194)
                 val node = card(context, accent)
                 val heading = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                val logo = TextView(context).apply {
-                    text = glyph
-                    textSize = 15f
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    setTextColor(if (id == "youtube") Color.WHITE else Color.rgb(120, 233, 248))
-                    background = GradientDrawable().apply {
-                        setColor(if (id == "youtube") Color.rgb(225, 0, 45) else Color.rgb(11, 49, 72))
-                        cornerRadius = dp(context, 8).toFloat()
+                val logo: android.view.View = when (id) {
+                    "youtube" -> ImageView(context).apply {
+                        setImageResource(R.drawable.ic_youtube)
+                        setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(225, 0, 45))
+                            cornerRadius = dp(context, 8).toFloat()
+                        }
+                    }
+                    "social" -> ImageView(context).apply {
+                        setImageResource(R.drawable.ic_instagram)
+                        setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(53, 24, 57))
+                            cornerRadius = dp(context, 8).toFloat()
+                        }
+                    }
+                    else -> TextView(context).apply {
+                        text = glyph
+                        textSize = 15f
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.rgb(120, 233, 248))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(11, 49, 72))
+                            cornerRadius = dp(context, 8).toFloat()
+                        }
                     }
                 }
                 heading.addView(logo, LinearLayout.LayoutParams(dp(context, 30), dp(context, 30)))
@@ -291,7 +310,13 @@ object FridaySystemMonitor {
     private fun addPlatform(context: Context, target: LinearLayout, glyph: String, name: String, state: String, brand: Int) {
         val box = card(context, brand)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(label(context, glyph, 23f, brand).apply { setPadding(0, 0, dp(context, 10), 0) })
+        val brandIcon = ImageView(context).apply {
+            setImageResource(if (name == "YouTube") R.drawable.ic_youtube else R.drawable.ic_instagram)
+            setPadding(dp(context, 3), dp(context, 3), dp(context, 3), dp(context, 3))
+        }
+        row.addView(brandIcon, LinearLayout.LayoutParams(dp(context, 38), dp(context, 38)).apply {
+            marginEnd = dp(context, 10)
+        })
         val text = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         text.addView(label(context, name, 11f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
         text.addView(label(context, state, 8f, Color.rgb(255, 199, 126)))
