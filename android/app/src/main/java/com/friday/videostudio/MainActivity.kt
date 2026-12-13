@@ -150,7 +150,7 @@ class MainActivity : AppCompatActivity() {
         })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● SYSTEM ONLINE"
+            text = "● LOCAL READY"
             textSize = 11f
             setTextColor(Color.rgb(89, 235, 178))
             setPadding(dp(10), dp(7), dp(10), dp(7))
