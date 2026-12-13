@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.security.MessageDigest
 
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
@@ -90,8 +91,8 @@ val assembleFridayReferenceHero = tasks.register("assembleFridayReferenceHero") 
         require(encoded.length == 51512) { "FRIDAY hero base64 length mismatch: ${encoded.length}." }
         val bytes = Base64.getDecoder().decode(encoded)
         require(bytes.size == 38632) { "FRIDAY hero asset size mismatch: ${bytes.size} bytes." }
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         require(digest == "3a4e23e10a65d4a5e7851754ea396efea13573528a7474cad7ab91289c4b4e3d") {
             "FRIDAY hero image checksum mismatch: $digest"
         }
