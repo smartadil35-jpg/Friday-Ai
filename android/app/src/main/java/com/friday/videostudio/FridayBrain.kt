@@ -94,6 +94,7 @@ object FridayBrain {
                             replyDialog.show()
                         }
                     } catch (e: Exception) {
+                        if (e.message?.contains("HTTP 401") == true) FridayAiSession.clear()
                         FridaySystemMonitor.recordError("AI Brain", e.message ?: "Network or provider error")
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
