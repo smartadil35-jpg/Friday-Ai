@@ -272,7 +272,7 @@ class MainActivity : AppCompatActivity() {
         val heroPortrait = android.graphics.Bitmap.createBitmap(
             heroSource, heroLeft, heroCropTop,
             (heroRight - heroLeft).coerceAtLeast(1),
-            (heroBottom - heroTop).coerceAtLeast(1)
+            (heroBottom - heroCropTop).coerceAtLeast(1)
         )
         heroSource.recycle()
         val heroImage = android.widget.ImageView(this).apply {
