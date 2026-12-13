@@ -286,10 +286,15 @@ async def chat(request: ChatRequest):
         "messages": [
             {"role": "system", "content": agent.system_prompt + "\n\nLANGUAGE AND STYLE: Reply in simple, natural Hinglish using everyday words, matching the user's language. Prefer Roman-script Hinglish when the user types Roman Hindi. Do not use shayari, rhymes, poetic greetings, overly formal or Sanskrit-heavy Hindi, or decorative filler unless explicitly requested. Be direct, conversational, and concise. For trading content, keep explanations beginner-friendly and clearly distinguish education from trade advice."},
             {"role": "user", "content": request.message}
-        ],
-        "temperature": 0.5,
-        "max_tokens": 1200
+        ]
     }
+    # GPT-6.2 on OpenAI Chat Completions does not accept temperature or
+    # top_p; use max_completion_tokens there. Keep max_tokens for the
+    # OpenRouter free-model endpoints, which use the OpenAI-compatible form.
+    if use_free_router:
+        payload_base["max_tokens"] = 1200
+    else:
+        payload_base["max_completion_tokens"] = 1200
     reply = None
     used_model = LLM_MODEL
     last_error = None
