@@ -11,8 +11,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.1.1"
+        versionCode = 23
+        versionName = "1.1.2"
     }
 
     // Release signing is enabled only in CI when the private signing secrets
