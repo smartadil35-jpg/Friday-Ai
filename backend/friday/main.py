@@ -18,7 +18,7 @@ from .agents import (
 )
 from .orchestration import build_task_plan
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
-from .auth import auth_configured, create_session, verify_login, verify_session
+from .auth import TOKEN_TTL_SECONDS, auth_configured, create_session, verify_login, verify_session
 from .youtube_controller import router as youtube_router
 
 logger = logging.getLogger("friday.provider")
@@ -97,7 +97,7 @@ async def auth_login(request: LoginRequest):
     if not verify_login(request.username, request.password):
         raise HTTPException(status_code=401, detail="Incorrect username or password.")
     return {"access_token": create_session(request.username),
-            "token_type": "bearer", "expires_in": 28800}
+            "token_type": "bearer", "expires_in": TOKEN_TTL_SECONDS}
 
 
 class ChatRequest(BaseModel):
