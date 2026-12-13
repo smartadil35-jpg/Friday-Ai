@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
 android {
@@ -8,8 +10,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.0.0"
+        versionCode = 20
+        versionName = "1.0.1"
     }
 
     // Release signing is enabled only in CI when the private signing secrets
@@ -67,7 +69,7 @@ val assembleFridayLogoAsset = tasks.register("assembleFridayLogoAsset") {
             ?: error("FRIDAY logo source parts are missing.")
         require(parts.size == 4) { "Expected 4 FRIDAY logo parts; found ${parts.size}." }
         val encoded = parts.joinToString(separator = "") { it.readText().trim() }
-        val bytes = java.util.Base64.getDecoder().decode(encoded)
+        val bytes = Base64.getDecoder().decode(encoded)
         require(bytes.size == 6192) { "FRIDAY logo asset size mismatch: ${bytes.size} bytes." }
         outputLogo.parentFile.mkdirs()
         outputLogo.writeBytes(bytes)
