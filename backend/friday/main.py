@@ -209,6 +209,7 @@ async def system_diagnostics():
         "agents": agents_data,
         "agent_count": len(agents_data),
         "providers": providers,
+        "research": {"tavily_configured": bool(TAVILY_API_KEY)},
     }
 
 
