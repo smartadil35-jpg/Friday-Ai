@@ -61,3 +61,8 @@ Times are best-effort, not exact guarantees. Android background limits may delay
 - Social/Upwork/website specialists produce drafts and plans. Real posting, proposals and deployments remain gated by official integrations and explicit approval.
 
 Android WorkManager is best-effort and can be delayed by doze, network and OEM power management. A phone that is fully powered off cannot run FRIDAY or listen for a wake word.
+
+
+### YouTube token persistence (important)
+
+FRIDAY stores the encrypted YouTube OAuth refresh token in SQLite at `/var/data/friday_youtube.sqlite3`. The `/var/data` directory must be backed by a Render persistent disk mounted at `/var/data`. Render Free web services do not support persistent disks and their filesystems are ephemeral, so YouTube authorization may be lost after a restart or redeploy. Do not enable recurring YouTube upload until the persistent disk is attached and the channel connection has been rechecked. This disk requires a paid Render web-service plan; no paid plan or disk is enabled automatically by this repository.
