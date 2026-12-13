@@ -1,6 +1,15 @@
 name: Build FRIDAY Android APK
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-friday-apk.yml"
   workflow_dispatch:
+
+concurrency:
+  group: friday-release-apk
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
