@@ -513,7 +513,6 @@ class MainActivity : AppCompatActivity() {
                     canvas.restore()
                 }
             }
-        }
         fun featureCard(
             title: String,
             detail: String,
