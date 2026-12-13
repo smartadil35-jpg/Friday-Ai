@@ -49,7 +49,7 @@ Official docs: [Quick Start](https://docs.leonardo.ai/docs/getting-started) · [
 5. Choose the video provider in Video Generator. For Leonardo, select **Leonardo Wan 2.7**.
 6. Connect the YouTube channel. Recurring upload is optional and requires separate owner confirmation; it uploads PRIVATE only and only after the day's script/SEO QA passes.
 
-Times are best-effort, not exact guarantees. Android background limits may delay jobs. If the 8-hour owner session expires, sign in again.
+Times are best-effort, not exact guarantees. Android background limits may delay jobs. The signed owner session lasts 30 days; sign in again when it expires. The Android app stores the session token encrypted with Android Keystore and does not save the account password.
 
 ## Current scope and limitations
 
