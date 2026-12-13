@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from urllib.parse import urlparse
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from .agents import (
     AGENTS,
     build_trading_research_script_prompt,
@@ -36,7 +36,12 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/create", "/trading/video/leonardo/create", "/trading/video/cogvideox/create", "/trading/video/kie/create", "/auth/login",
+    "/trading/research-script", "/trading/research-sources",
+    "/trading/video/create", "/trading/video/status",
+    "/trading/video/leonardo/create", "/trading/video/leonardo/status",
+    "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
+    "/trading/video/kie/create", "/trading/video/kie/status",
+    "/auth/login",
 }
 _AUTH_PATHS = {
     "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
@@ -251,6 +256,11 @@ async def chat(request: ChatRequest):
             "particle-ai/particle-1:free",
         ],
         "youtube": [
+            "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "particle-ai/particle-1:free",
+        ],
+        "social": [
             "google/gemma-4-31b-it:free",
             "nvidia/nemotron-3.5-lightning:free",
             "particle-ai/particle-1:free",
@@ -761,29 +771,37 @@ def _is_allowed_market_source(url: str, title: str, excerpt: str) -> bool:
         host = (urlparse(url).hostname or "").lower().removeprefix("www.")
     except ValueError:
         return False
-    allowed = any(host == domain or host.endswith("." + domain)
-                  for domain in MARKET_SOURCE_DOMAINS)
+    parsed = urlparse(url)
+    allowed = (
+        parsed.scheme == "https"
+        and any(host == domain or host.endswith("." + domain)
+                for domain in MARKET_SOURCE_DOMAINS)
+    )
     text = f"{title} {excerpt}".lower()
     return allowed and any(term in text for term in MARKET_TERMS)
 
 
+RESEARCH_SOURCE_MAX_AGE_DAYS = 7
+
+
 def _valid_published_date(value: object) -> str | None:
+    """Accept only real publication dates within the past seven UTC days."""
     if not isinstance(value, str) or not value.strip():
         return None
     raw = value.strip()
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        if parsed.date() > datetime.now(timezone.utc).date():
-            return None
-        return parsed.date().isoformat()
+        published = parsed.astimezone(timezone.utc).date() if parsed.tzinfo else parsed.date()
     except ValueError:
         try:
-            parsed_date = date.fromisoformat(raw[:10])
-            if parsed_date > datetime.now(timezone.utc).date():
-                return None
-            return parsed_date.isoformat()
+            published = date.fromisoformat(raw[:10])
         except ValueError:
             return None
+    today = datetime.now(timezone.utc).date()
+    earliest = today - timedelta(days=RESEARCH_SOURCE_MAX_AGE_DAYS)
+    if published < earliest or published > today:
+        return None
+    return published.isoformat()
 
 
 async def search_trading_news(topic: str | None = None, market: str = "gold") -> list[dict]:
@@ -862,6 +880,24 @@ async def trading_research_script(request: TradingResearchRequest):
         if not sources:
             raise HTTPException(status_code=502,
                 detail="Live search returned no usable sources. Try another topic.")
+
+    # Apply the same trust and freshness checks to caller-supplied sources as
+    # to search results; clients cannot inject arbitrary or stale source URLs.
+    for source in sources:
+        published = _valid_published_date(source.get("published_date"))
+        if (
+            not source.get("url", "").startswith("https://")
+            or not published
+            or not _is_allowed_market_source(
+                source.get("url", ""), source.get("title", ""), source.get("excerpt", "")
+            )
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Every supplied source must use an allowlisted HTTPS domain, match the requested market topics, and have a publication date within the past seven days.",
+            )
+        source["published_date"] = published
+
     prompt = build_trading_research_script_prompt(
         topic=request.topic, sources=sources,
         duration_seconds=request.duration_seconds, language=request.language,
