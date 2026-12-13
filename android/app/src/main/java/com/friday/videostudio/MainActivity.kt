@@ -266,11 +266,11 @@ class MainActivity : AppCompatActivity() {
         heroCard.addView(heroTop)
         val heroSource = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.friday_reference_hero)
         val heroLeft = (heroSource.width * 0.07f).toInt()
-        val heroTop = (heroSource.height * 0.045f).toInt()
+        val heroCropTop = (heroSource.height * 0.045f).toInt()
         val heroRight = (heroSource.width * 0.93f).toInt()
         val heroBottom = (heroSource.height * 0.97f).toInt()
         val heroPortrait = android.graphics.Bitmap.createBitmap(
-            heroSource, heroLeft, heroTop,
+            heroSource, heroLeft, heroCropTop,
             (heroRight - heroLeft).coerceAtLeast(1),
             (heroBottom - heroTop).coerceAtLeast(1)
         )
@@ -842,7 +842,9 @@ class MainActivity : AppCompatActivity() {
         val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0)
             "${batteryLevel * 100 / batteryScale}%" else "Unavailable"
         val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
-        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val activeNetwork = connectivity?.activeNetwork
+        val capabilities = if (connectivity != null && activeNetwork != null)
+            connectivity.getNetworkCapabilities(activeNetwork) else null
         val network = when {
             capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi connected"
             capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile data connected"
