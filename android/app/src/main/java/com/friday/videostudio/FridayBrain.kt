@@ -94,6 +94,7 @@ object FridayBrain {
                             replyDialog.show()
                         }
                     } catch (e: Exception) {
+                        FridaySystemMonitor.recordError("AI Brain", e.message ?: "Network or provider error")
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             AlertDialog.Builder(context).setTitle("FRIDAY connection error")
