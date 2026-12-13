@@ -2,12 +2,13 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.4
+## Implemented in version 0.9.5
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service.
 - Hindi, Hinglish (Hindi speech locale), Urdu and English recognition choices.
-- Locally stored owner passphrase hash (PBKDF2 with random salt). This is a passphrase check, **not speaker biometric recognition**.
+- Locally stored owner passphrase hash (PBKDF2 with random salt). Wake-to-authentication window expires after 15 seconds; successful authentication opens one 20-second command window. This is a passphrase check, **not speaker biometric recognition**.
+- Speech-recognition restarts use bounded backoff after repeated errors to avoid a rapid restart loop.
 - Authenticated FRIDAY AI Brain chat. After signing in, an in-memory session can answer unrecognized natural-language voice commands.
 - Text-to-speech uses the selected language where the Android TTS engine supports it.
 
@@ -45,7 +46,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 ## Safety and limitations
 
 - Accessibility reads visible controls only after explicit user commands. Screen text is not saved by the Accessibility Service or sent to FRIDAY's server by it.
-- Voice tap is blocked for sensitive labels such as send, pay, delete, allow, submit, upload, publish, continue, yes and ok. Review and perform those actions manually.
+- Voice tap is blocked for sensitive labels such as send, pay, delete, allow, submit, upload, publish, continue, yes and ok, including supported Hindi/Urdu equivalents. Hidden accessibility nodes are ignored. Review and perform consequential actions manually.
 - Password fields cannot be filled by FRIDAY's voice text-entry command.
 - Android permissions and OEM restrictions apply. FRIDAY cannot bypass the lock screen, Android security, app safeguards or phone power-off.
 - Wake phrase listening depends on Android allowing a foreground microphone service. Battery optimisation, privacy controls, force-stop and firmware may interrupt it.
