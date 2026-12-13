@@ -210,6 +210,10 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             }
             record("create", "Resuming existing video generation job $jobId.")
         } else {
+            // A new generation must never inherit yesterday's QA approval or media report.
+            prefs.edit().remove("latest_quality_review")
+                .remove("latest_quality_for_filename")
+                .remove("latest_video_media_report").apply()
             val script = prefs.getString("latest_research_script", "").orEmpty()
             if (script.isBlank()) {
                 record("create", "Waiting: today's research script is not ready yet.")
@@ -306,6 +310,8 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         prefs.edit().putString("latest_video_filename", savedName)
             .putString("latest_video_package", metadata.toString())
             .putLong("latest_video_at", System.currentTimeMillis())
+            .remove("latest_quality_review")
+            .remove("latest_quality_for_filename")
             .remove("pending_video_job")
             .remove("pending_video_provider")
             .remove("pending_video_provider_index")
@@ -320,10 +326,15 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
     private fun qualityReview(): Boolean {
         val script = prefs.getString("latest_research_script", "").orEmpty()
         val metadata = prefs.getString("latest_video_package", "").orEmpty()
+        val videoName = prefs.getString("latest_video_filename", "").orEmpty()
+        val mediaReport = prefs.getString("latest_video_media_report", "").orEmpty()
+        val validMediaReport = runCatching { JSONObject(mediaReport) }.getOrNull()
         val todayStart = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))
             .toLocalDate().atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
-        if (script.isBlank() || metadata.isBlank() || prefs.getLong("latest_video_at", 0L) < todayStart) {
-            record("quality", "Waiting: today's generated video is not ready yet. FRIDAY will retry automatically.")
+        if (script.isBlank() || metadata.isBlank() || videoName.isBlank() ||
+            prefs.getLong("latest_video_at", 0L) < todayStart ||
+            validMediaReport == null || validMediaReport.optString("file_name") != videoName) {
+            record("quality", "Waiting: today's generated video and technical media check are not ready yet. FRIDAY will retry automatically.")
             return false
         }
         val prompt = """
@@ -331,15 +342,21 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             IMPORTANT: you have not watched the rendered video. Do not claim visual/audio inspection.
             Check factual support, clarity, pacing for a 10-second clip, spelling, title, description, tags,
             risk disclaimer and lip-sync requirements in the production brief. Give PASS/NEEDS FIX and concise fixes.
+            Check the supplied media metadata for a valid portrait short, duration and resolution.
+            Do not claim that you watched the clip, verified actual scene content, audio quality or lip-sync.
             SCRIPT:
             ${script.take(5000)}
             VIDEO METADATA:
             ${metadata.take(5000)}
+            TECHNICAL MEDIA REPORT (file was opened by Android MediaMetadataRetriever):
+            ${mediaReport.take(1500)}
         """.trimIndent()
         val review = FridayAiSession.postBlocking(
             "/chat", JSONObject().put("agent", "video_editor").put("message", prompt)
         ).optString("reply").take(5000)
-        prefs.edit().putString("latest_quality_review", review).apply()
+        prefs.edit().putString("latest_quality_review", review)
+            .putString("latest_quality_for_filename", videoName)
+            .putLong("latest_quality_at", System.currentTimeMillis()).apply()
         record("quality", "Script/SEO QA report ready. Rendered media has not been visually inspected by the AI.")
         notify("FRIDAY quality check ready", review.take(220).ifBlank { "Open FRIDAY to review the QA report." })
         return true
@@ -360,8 +377,9 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             return false
         }
         val qa = prefs.getString("latest_quality_review", "").orEmpty()
-        if (qa.isBlank()) {
-            record("upload", "Waiting: today's quality review is not ready. PRIVATE upload is held.")
+        val qaForFilename = prefs.getString("latest_quality_for_filename", "").orEmpty()
+        if (qa.isBlank() || qaForFilename != expectedName) {
+            record("upload", "Waiting: this exact video's quality review is not ready. PRIVATE upload is held.")
             return false
         }
         val qaPass = Regex("\\bPASS\\b", RegexOption.IGNORE_CASE).containsMatchIn(qa) &&
@@ -484,6 +502,39 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             applicationContext.contentResolver.update(target, ContentValues().apply {
                 put(MediaStore.Video.Media.IS_PENDING, 0)
             }, null, null)
+
+            val retriever = android.media.MediaMetadataRetriever()
+            val report = try {
+                retriever.setDataSource(applicationContext, target)
+                val durationMs = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
+                )?.toLongOrNull() ?: 0L
+                val width = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+                )?.toIntOrNull() ?: 0
+                val height = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+                )?.toIntOrNull() ?: 0
+                if (durationMs !in 1000L..60000L) {
+                    throw IllegalStateException("Generated clip duration is invalid or outside 1–60 seconds.")
+                }
+                if (width <= 0 || height <= 0 || width >= height) {
+                    throw IllegalStateException("Generated clip is not a readable portrait video.")
+                }
+                val aspect = width.toDouble() / height.toDouble()
+                if (aspect !in 0.40..0.75) {
+                    throw IllegalStateException("Generated clip is portrait, but its aspect ratio is not close to 9:16.")
+                }
+                JSONObject().put("file_name", filename)
+                    .put("duration_ms", durationMs)
+                    .put("width", width)
+                    .put("height", height)
+                    .put("aspect_ratio", String.format(java.util.Locale.US, "%.4f", aspect))
+                    .put("technical_check", "PASS")
+            } finally {
+                retriever.release()
+            }
+            prefs.edit().putString("latest_video_media_report", report.toString()).apply()
             return filename
         } catch (error: Exception) {
             applicationContext.contentResolver.delete(target, null, null)
