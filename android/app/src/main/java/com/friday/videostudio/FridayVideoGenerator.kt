@@ -46,7 +46,7 @@ object FridayVideoGenerator {
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("5 seconds", "8 seconds", "12 seconds"))
+                listOf("6 seconds", "8 seconds", "12 seconds"))
         }
         val ratio = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -55,7 +55,7 @@ object FridayVideoGenerator {
         layout.addView(server); layout.addView(username); layout.addView(password)
         layout.addView(TextView(context).apply { text = "VIDEO MODEL"; setPadding(0, 8, 0, 0) })
         layout.addView(provider); layout.addView(prompt)
-        layout.addView(TextView(context).apply { text = "Clip length (Agnes / KIE minimum 6 seconds)"; setPadding(0, 8, 0, 0) })
+        layout.addView(TextView(context).apply { text = "Clip length (Agnes / KIE 6–12 seconds; CogVideoX uses provider default)"; setPadding(0, 8, 0, 0) })
         layout.addView(seconds)
         layout.addView(TextView(context).apply { text = "Aspect ratio"; setPadding(0, 8, 0, 0) })
         layout.addView(ratio)
@@ -75,7 +75,7 @@ object FridayVideoGenerator {
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
-                val secondsValue = listOf(5, 8, 12)[seconds.selectedItemPosition]
+                val secondsValue = listOf(6, 8, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
                 prefs.edit().putString("server_url", base).putString("username", user)
                     .putInt("provider", providerIndex).apply()
@@ -116,7 +116,7 @@ object FridayVideoGenerator {
                             Thread.sleep(10000)
                             val stateJson = post("$base$statusPath", JSONObject().put(idField, id), token)
                             state = stateJson.optString("status", "unknown").lowercase(Locale.ROOT)
-                            resultUrl = stateJson.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                            resultUrl = stateJson.optString("url").takeIf { it.startsWith("https://") }
                             error = stateJson.optString("error").takeIf { it.isNotBlank() && it != "null" }
                             if (resultUrl != null || state in listOf("failed", "error", "cancelled")) break
                         }
