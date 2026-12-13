@@ -82,7 +82,7 @@ object FridayVideoGenerator {
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
+                listOf("Agnes Flash 720P", "CogVideoX Flash (duration not controllable)", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
             setSelection(prefs.getInt("provider", 0).coerceIn(0, 3))
         }
         val seconds = Spinner(context).apply {
@@ -131,6 +131,13 @@ object FridayVideoGenerator {
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
+                if (providerIndex == 1) {
+                    AlertDialog.Builder(context)
+                        .setTitle("CogVideoX duration limit")
+                        .setMessage("FRIDAY ke current CogVideoX Flash API request mein duration field supported nahi hai. Isliye exact 10-second clip confirm nahi ho sakta. 10-second workflow ke liye Agnes, KIE ya Leonardo select karo.")
+                        .setPositiveButton("OK", null).show()
+                    return@setOnClickListener
+                }
                 val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
                 prefs.edit().putInt("provider", providerIndex).putString("last_prompt", description).apply()
