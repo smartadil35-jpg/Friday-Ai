@@ -50,13 +50,12 @@ class FridayAccessibilityService : AccessibilityService() {
     fun clickVisibleLabel(label: String): Boolean {
         val targetText = label.trim()
         if (targetText.isBlank()) return false
-        val sensitiveActions = listOf(
-            "send", "pay", "purchase", "buy", "delete", "remove", "transfer",
-            "publish", "upload", "submit", "confirm", "approve", "allow", "subscribe",
-            "place order", "book now", "call now"
+        val sensitiveActionPattern = Regex(
+            """(?i)(?<![A-Za-z])(?:send|pay|purchase|buy|delete|remove|transfer|publish|upload|submit|confirm|approve|allow|subscribe|continue|yes|ok|accept|agree|authorize|place order|book now|call now)(?![A-Za-z])"""
         )
-        if (sensitiveActions.any { targetText.contains(it, ignoreCase = true) }) return false
+        if (sensitiveActionPattern.containsMatchIn(targetText)) return false
         val root = rootInActiveWindow ?: return false
+        if (!root.isVisibleToUser) return false
         val target = findNodeByText(root, targetText) ?: return false
         var node: AccessibilityNodeInfo? = target
         repeat(5) {
@@ -90,7 +89,7 @@ class FridayAccessibilityService : AccessibilityService() {
     }
 
     private fun findNodeByText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
-        if (node == null) return null
+        if (node == null || !node.isVisibleToUser) return null
         val text = node.text?.toString().orEmpty()
         val description = node.contentDescription?.toString().orEmpty()
         if (text.contains(target, ignoreCase = true) || description.contains(target, ignoreCase = true)) return node
@@ -102,7 +101,7 @@ class FridayAccessibilityService : AccessibilityService() {
     }
 
     private fun findFirstEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-        if (node == null) return null
+        if (node == null || !node.isVisibleToUser) return null
         if (node.isEditable && node.isEnabled && !node.isPassword) return node
         for (index in 0 until node.childCount) {
             val found = findFirstEditable(node.getChild(index))
@@ -112,7 +111,7 @@ class FridayAccessibilityService : AccessibilityService() {
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo?, parts: MutableSet<String>) {
-        if (node == null || node.isPassword) return
+        if (node == null || !node.isVisibleToUser || node.isPassword) return
         node.text?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
         node.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
         for (index in 0 until node.childCount) collectVisibleText(node.getChild(index), parts)
