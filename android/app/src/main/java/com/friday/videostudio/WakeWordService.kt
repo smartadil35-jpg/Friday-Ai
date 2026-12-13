@@ -94,8 +94,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) {
                 listening = false
-                consecutiveSpeechErrors = (consecutiveSpeechErrors + 1).coerceAtMost(4)
-                FridaySystemMonitor.recordError("Speech recognition", "Recognition error code $error")
+                if (restarting) return
+                if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_NO_MATCH) {
+                    // Silence and an unmatched phrase are normal during wake-word listening.
+                    consecutiveSpeechErrors = 0
+                } else {
+                    consecutiveSpeechErrors = (consecutiveSpeechErrors + 1).coerceAtMost(4)
+                    FridaySystemMonitor.recordError("Speech recognition", "Recognition error code $error")
+                }
                 restart()
             }
             override fun onResults(results: android.os.Bundle?) {
@@ -249,7 +256,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 deviceAction(AccessibilityServiceAction.POWER, "Opening power menu.")
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
                 say("FRIDAY listening stopped.")
-                stopSelf()
+                android.os.Handler(mainLooper).postDelayed({ stopSelf() }, 1_800L)
             }
             else -> {
                 if (FridayAiSession.isReady()) {
@@ -372,17 +379,33 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun say(value: String) {
-        if (ready) tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
+        if (!ready || value.isBlank()) return
+        if (listening) {
+            listening = false
+            restarting = true
+            speech?.cancel()
+        } else if (!restarting) {
+            restarting = true
+        }
+        tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
+        android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
+    }
+
+    private fun resumeAfterSpeech() {
+        if (tts?.isSpeaking == true) {
+            android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
+            return
+        }
+        restarting = false
+        if (speech != null && !listening) listen()
     }
 
     private fun restart() {
+        if (restarting) return
         restarting = true
         val exponent = consecutiveSpeechErrors.coerceIn(0, 4)
         val delayMs = (900L shl exponent).coerceAtMost(15_000L)
-        android.os.Handler(mainLooper).postDelayed({
-            restarting = false
-            if (speech != null && listening == false) listen()
-        }, delayMs)
+        android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, delayMs)
     }
 
     override fun onDestroy() {
