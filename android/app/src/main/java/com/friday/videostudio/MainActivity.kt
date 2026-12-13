@@ -221,11 +221,14 @@ class MainActivity : AppCompatActivity() {
             text = "♛ OWNER: ADIL"
             textSize = 9f
             setTextColor(Color.WHITE)
+            isClickable = true
+            isFocusable = true
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(58, 7, 56)); cornerRadius = dp(30).toFloat()
                 setStroke(dp(1), Color.rgb(255, 55, 215))
             }
+            setOnClickListener { showOwnerModeDialog() }
         })
         content.addView(top)
         content.addView(TextView(this).apply {
@@ -655,7 +658,7 @@ class MainActivity : AppCompatActivity() {
                 "Owner phrase protection: ${if (phraseReady) "Configured" else "Setup required"}\nNo in-app subscription is required for the owner.",
                 "OWNER SETTINGS",
                 Color.rgb(255, 204, 70), art = "owner"
-            ) { showOwnerPassphraseDialog() },
+            ) { showOwnerModeDialog() },
             featureCard(
                 "✦  LEARNING & GROWTH",
                 "Ask FRIDAY AI Brain for explanations, study plans, skills and improvement ideas.",
