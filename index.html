@@ -169,7 +169,7 @@ loginForm.addEventListener('submit',async event=>{
  event.preventDefault();const base=localStorage.getItem('friday_backend_url');
  if(!base){loginError.textContent='Pehle server URL save karo.';return}
  loginSubmit.disabled=true;loginSubmit.textContent='Signing in…';loginError.textContent='';
- try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.'}
+ try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.';refreshSystemMonitor()}
  catch(e){loginError.textContent=e.message||'Login failed'}
  finally{loginSubmit.disabled=false;loginSubmit.textContent='Sign in'}
 });
@@ -187,7 +187,7 @@ document.querySelector('#loginBtn').addEventListener('click',async()=>{
  const password=document.querySelector('#loginPassword').value;
  if(!username||!password){loginStatus.textContent='Username aur password dono bharo.';return}
  const btn=document.querySelector('#loginBtn');btn.disabled=true;loginStatus.textContent='Secure login ho raha hai…';
- try{const r=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Login failed');sessionStorage.setItem('friday_session_token',d.access_token);document.querySelector('#loginPassword').value='';loginStatus.textContent='Login successful. Session 8 hours mein expire hoga.'}
+ try{const r=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Login failed');sessionStorage.setItem('friday_session_token',d.access_token);document.querySelector('#loginPassword').value='';loginStatus.textContent='Login successful. Session 8 hours mein expire hoga.';refreshSystemMonitor()}
  catch(e){sessionStorage.removeItem('friday_session_token');loginStatus.textContent='Login error: '+(e.message||'Try again')}
  finally{btn.disabled=false}
 });
