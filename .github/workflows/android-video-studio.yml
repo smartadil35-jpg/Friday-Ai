@@ -8,6 +8,10 @@ on:
       - ".github/workflows/android-video-studio.yml"
   workflow_dispatch:
 
+concurrency:
+  group: friday-android-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
