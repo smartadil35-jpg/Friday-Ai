@@ -27,7 +27,7 @@ def test_research_script_automatically_uses_live_sources(monkeypatch):
 
     async def fake_search(topic=None, market="gold"):
         return [{
-            "title": "Nifty and Sensex market update",
+            "title": "Market update: Nifty and Sensex",
             "url": "https://www.moneycontrol.com/news/business/markets/nifty-update",
             "excerpt": "Indian stock market trading activity.",
             "published_date": datetime.now(timezone.utc).date().isoformat(),
