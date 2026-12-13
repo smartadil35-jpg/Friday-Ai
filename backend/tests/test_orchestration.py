@@ -17,6 +17,11 @@ def test_planner_routes_instagram_reels_to_instagram_specialist():
     assert main.choose_agent("Create Instagram Reels captions and hooks") == "social"
 
 
+def test_planner_builds_research_then_instagram_workflow():
+    assert build_task_plan(
+        "Research latest sources and create an Instagram Reels script"
+    ) == ["research", "social"]
+
 def test_planner_builds_research_then_youtube_workflow():
     assert build_task_plan("Research latest sources and create a YouTube Shorts script") == ["research", "youtube"]
 
