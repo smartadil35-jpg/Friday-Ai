@@ -138,6 +138,7 @@ object FridayVideoGenerator {
                             }
                         }
                     } catch (e: Exception) {
+                        FridaySystemMonitor.recordError("AI video generation", e.message ?: "Provider error")
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             AlertDialog.Builder(context).setTitle("Generation failed")
@@ -186,6 +187,7 @@ object FridayVideoGenerator {
                 }
             } catch (e: Exception) {
                 outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+                FridaySystemMonitor.recordError("AI video download", e.message ?: "Gallery save failed")
                 (context as? android.app.Activity)?.runOnUiThread {
                     AlertDialog.Builder(context).setTitle("Download failed")
                         .setMessage(e.message ?: "Could not save video")
