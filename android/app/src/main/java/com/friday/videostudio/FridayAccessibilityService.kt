@@ -51,7 +51,7 @@ class FridayAccessibilityService : AccessibilityService() {
         val targetText = label.trim()
         if (targetText.isBlank()) return false
         val sensitiveActionPattern = Regex(
-            """(?i)(?<![A-Za-z])(?:send|pay|purchase|buy|delete|remove|transfer|publish|upload|submit|confirm|approve|allow|subscribe|continue|yes|ok|accept|agree|authorize|place order|book now|call now)(?![A-Za-z])"""
+            """(?i)(?<![A-Za-z])(?:send|pay|purchase|buy|delete|remove|transfer|publish|upload|submit|confirm|approve|allow|subscribe|continue|yes|ok|accept|agree|authorize|place order|book now|call now|भेजें|भेजो|खरीदें|खरीद|हटाएं|मिटाएं|जारी रखें|हाँ|हां|ठीक है|स्वीकार करें|अनुमति दें|पुष्टि करें|अपलोड|प्रकाशित करें|भुगतान करें|कॉल करें|بھیجیں|خریدیں|حذف کریں|جاری رکھیں|ہاں|ٹھیک ہے|اجازت دیں|تصدیق کریں|اپ لوڈ|شائع کریں|ادائیگی کریں)(?![A-Za-z])"""
         )
         if (sensitiveActionPattern.containsMatchIn(targetText)) return false
         val root = rootInActiveWindow ?: return false
@@ -72,7 +72,7 @@ class FridayAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         var field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (field == null) field = findFirstEditable(root)
-        if (field == null || field.isPassword || !field.isEnabled) return false
+        if (field == null || !field.isVisibleToUser || field.isPassword || !field.isEnabled) return false
         field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
