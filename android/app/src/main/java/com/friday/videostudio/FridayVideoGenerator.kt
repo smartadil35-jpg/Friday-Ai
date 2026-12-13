@@ -15,11 +15,51 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Native generator using configured Flash endpoints only; never falls back to a paid model. */
 object FridayVideoGenerator {
     private val worker = Executors.newSingleThreadExecutor()
+
+    /**
+     * Verify the selected server-side provider key before asking the LLM for a
+     * production prompt or submitting a billable generation request.
+     * This checks configuration only; it cannot guarantee remaining provider credits.
+     */
+    private fun verifyProviderConfigured(providerIndex: Int) {
+        val path = when (providerIndex) {
+            0 -> "/trading/video/provider"
+            1 -> "/trading/video/cogvideox/provider"
+            2 -> "/trading/video/kie/provider"
+            3 -> "/trading/video/leonardo/provider"
+            else -> throw IllegalArgumentException("Unknown FRIDAY video provider.")
+        }
+        val latch = CountDownLatch(1)
+        val payload = AtomicReference<JSONObject?>()
+        val failure = AtomicReference<String?>()
+        FridayAiSession.get(path) { result, error ->
+            payload.set(result)
+            failure.set(error)
+            latch.countDown()
+        }
+        if (!latch.await(30, TimeUnit.SECONDS)) {
+            throw IllegalStateException("Provider configuration check timed out. No video-generation request was submitted.")
+        }
+        failure.get()?.let {
+            throw IllegalStateException("Could not check video provider: $it. No video-generation request was submitted.")
+        }
+        val config = payload.get()
+            ?: throw IllegalStateException("Provider configuration response was empty. No video-generation request was submitted.")
+        if (!config.optBoolean("configured", false)) {
+            val providerName = config.optString("provider", "selected provider")
+            throw IllegalStateException(
+                "$providerName API key is not configured on the FRIDAY server. Add its key in Render Environment and redeploy. No video was generated."
+            )
+        }
+    }
 
     fun show(context: Context, initialPrompt: String? = null) {
         FridayAiSession.initialize(context)
@@ -101,6 +141,8 @@ object FridayVideoGenerator {
                 progress.show()
                 worker.execute {
                     try {
+                        // Fail before using LLM time or provider credits when the selected API key is missing.
+                        verifyProviderConfigured(providerIndex)
                         val agentTask = """
                             Create an advanced production-ready video package for this brief:
                             "$description"
