@@ -53,7 +53,8 @@ jobs:
           if duplicates:
               raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
           required = {
-              "agentMapPanel", "systemMonitorPanel", "agentRun",
+              "agentMapPanel", "systemMonitorPanel", "agentRun", "cogVideoPanel",
+              "cogPrompt", "cogRatio", "cogGenerate", "cogResults",
               "agentLaneLeft", "agentLaneRight", "refreshSystem",
               "systemStatusGrid", "providerStatusList", "systemIssueList",
               "systemErrorLog"
@@ -61,7 +62,15 @@ jobs:
           missing = sorted(required - set(checker.ids))
           if missing:
               raise SystemExit("Missing required dashboard IDs: " + ", ".join(missing))
-          print(f"HTML structure checked; {len(checker.ids)} unique IDs found.")
+
+          static_refs = set(re.findall(r"querySelector\(\s*['\"]#([A-Za-z0-9_-]+)['\"]\s*\)", scripts[0]))
+          static_refs.update(re.findall(r"getElementById\(\s*['\"]([^'\"]+)['\"]\s*\)", scripts[0]))
+          missing_refs = sorted(static_refs - set(checker.ids))
+          if missing_refs:
+              raise SystemExit("JavaScript references missing HTML IDs: " + ", ".join(missing_refs))
+          if source.count('<nav class="bottomnav">') != 1:
+              raise SystemExit("Expected exactly one bottom navigation bar.")
+          print(f"HTML structure checked; {len(checker.ids)} unique IDs and {len(static_refs)} static DOM references found.")
           PY
       - name: Check dashboard JavaScript syntax
         run: node --check /tmp/friday-dashboard.js
