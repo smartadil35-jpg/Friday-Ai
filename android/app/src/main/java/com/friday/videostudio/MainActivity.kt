@@ -630,15 +630,15 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        navDock.addView(navItem("⌂\\nHOME") { scroll.smoothScrollTo(0, 0) },
+        navDock.addView(navItem("⌂\nHOME") { scroll.smoothScrollTo(0, 0) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("✧\\nSTUDIO") { FridayVideoGenerator.show(this) },
+        navDock.addView(navItem("✧\nSTUDIO") { FridayVideoGenerator.show(this) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◷\\nAUTOMATION") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
+        navDock.addView(navItem("◷\nAUTOMATION") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◇\\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
+        navDock.addView(navItem("◇\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▦\\nMORE") { drawerScroll.visibility = android.view.View.VISIBLE },
+        navDock.addView(navItem("▦\nMORE") { drawerScroll.visibility = android.view.View.VISIBLE },
             LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(navDock, android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM).apply {
             setMargins(dp(10), 0, dp(10), dp(6))
