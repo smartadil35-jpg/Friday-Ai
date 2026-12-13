@@ -357,7 +357,7 @@ class MainActivity : AppCompatActivity() {
             text = if (FridayAiSession.isReady())
                 "FRIDAY AI Brain connected. Waiting for your next command."
             else
-                "FRIDAY is standing by. Connect AI Brain and set your owner passphrase for protected listening."
+                "FRIDAY is standing by. Connect AI Brain to enable assistant features and automation."
             textSize = 12f
             setTextColor(Color.rgb(250, 230, 248))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -377,7 +377,6 @@ class MainActivity : AppCompatActivity() {
         val storageStats = android.os.StatFs(filesDir.absolutePath)
         val freeStorage = android.text.format.Formatter.formatFileSize(this, storageStats.availableBytes)
         val aiReady = FridayAiSession.isReady()
-        val phraseReady = !voicePrefs.getString("owner_hash", null).isNullOrBlank()
         val micReady = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val deviceReady = FridayAccessibilityService.instance != null
 
@@ -612,10 +611,10 @@ class MainActivity : AppCompatActivity() {
             ) { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
             featureCard(
                 "◉  VOICE ASSISTANT",
-                "Microphone: ${if (micReady) "Allowed" else "Permission needed"}\nOwner phrase: ${if (phraseReady) "Configured" else "Not set"}\nHinglish / Hindi / Urdu / English",
-                "OWNER PHRASE",
+                "Microphone: ${if (micReady) "Allowed" else "Permission needed"}\nWake word: Friday\nHinglish / Hindi / Urdu / English",
+                "START VOICE ASSISTANT",
                 Color.rgb(65, 190, 255), art = "voice"
-            ) { showOwnerPassphraseDialog() }
+            ) { startFridayListening() }
         )
 
         addDashboardRow(
@@ -944,94 +943,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startFridayListening() {
-        if (voicePrefs.getString("owner_hash", null).isNullOrBlank()) {
-            Toast.makeText(this, "Pehle owner passphrase set karo.", Toast.LENGTH_LONG).show()
-            showOwnerPassphraseDialog()
-            return
-        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
-            status.text = "Protection active: Friday, private passphrase, then command."
+            status.text = "FRIDAY voice assistant active. Say Friday, then your command."
         } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
     }
 
     private fun showOwnerModeDialog() {
-        val savedHash = voicePrefs.getString("owner_hash", null)
-        val savedSalt = voicePrefs.getString("owner_salt", null)
-        if (savedHash.isNullOrBlank() || savedSalt.isNullOrBlank()) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Set up FRIDAY Owner Mode")
-                .setMessage("Owner Mode abhi configured nahi hai. Pehle apna private passphrase set karo.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Set passphrase") { _, _ -> showOwnerPassphraseDialog() }
-                .show()
-            return
-        }
-
-        val field = EditText(this).apply {
-            hint = "Enter your private owner passphrase"
-            inputType = 0x00000081
-        }
+        voicePrefs.edit().putBoolean("owner_unlocked", true).apply()
         android.app.AlertDialog.Builder(this)
-            .setTitle("FRIDAY • Owner verification")
-            .setMessage("Apna saved owner passphrase enter karo.")
-            .setView(field)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Unlock") { _, _ ->
-                val phrase = field.text.toString().lowercase(Locale.ROOT)
-                    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-                    .replace(Regex("\\s+"), " ")
-                val salt = runCatching { Base64.decode(savedSalt, Base64.NO_WRAP) }.getOrNull()
-                val expected = runCatching { Base64.decode(savedHash, Base64.NO_WRAP) }.getOrNull()
-                val valid = if (phrase.isNotBlank() && salt != null && expected != null) {
-                    val spec = PBEKeySpec(phrase.toCharArray(), salt, 120000, 256)
-                    try {
-                        val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                            .generateSecret(spec).encoded
-                        java.security.MessageDigest.isEqual(expected, actual)
-                    } finally {
-                        spec.clearPassword()
-                    }
-                } else false
-
-                if (valid) {
-                    voicePrefs.edit().putBoolean("owner_unlocked", true).apply()
-                    android.app.AlertDialog.Builder(this)
-                        .setTitle("Owner verification successful")
-                        .setMessage("FRIDAY ne tumhara passphrase verify kar liya. Owner session is active on this device.")
-                        .setPositiveButton("Continue", null)
-                        .show()
-                } else {
-                    voicePrefs.edit().putBoolean("owner_unlocked", false).apply()
-                    Toast.makeText(this, "Incorrect owner passphrase. Try again.", Toast.LENGTH_LONG).show()
-                }
-            }
+            .setTitle("FRIDAY • Owner Mode")
+            .setMessage("Owner Mode is active on this device. Passphrase protection has been removed as requested.")
+            .setPositiveButton("Continue", null)
             .show()
-    }
-
-    private fun showOwnerPassphraseDialog() {
-        val field = EditText(this).apply { hint = "Private phrase (minimum 8 characters)"; inputType = 0x00000081 }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("FRIDAY owner passphrase")
-            .setMessage("Secret phrase set karo. Ye phrase-lock hai, asli voice biometric nahi; koi phrase sun kar copy kar sakta hai.")
-            .setView(field)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                val secret = field.text.toString().lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
-                if (secret.length < 8) {
-                    Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
-                } else {
-                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-                    val spec = PBEKeySpec(secret.toCharArray(), salt, 120000, 256)
-                    val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-                    voicePrefs.edit()
-                        .putString("owner_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                        .putString("owner_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
-                        .apply()
-                    spec.clearPassword()
-                    Toast.makeText(this, "Passphrase saved locally.", Toast.LENGTH_LONG).show()
-                }
-            }.show()
     }
 
     @Suppress("DEPRECATION")
@@ -1060,7 +984,6 @@ class MainActivity : AppCompatActivity() {
         val ai = if (FridayAiSession.isReady()) "Connected" else "Not signed in"
         val mic = if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
             "Allowed" else "Not allowed"
-        val phrase = if (!voicePrefs.getString("owner_hash", null).isNullOrBlank()) "Configured" else "Not configured"
         val accessibility = if (FridayAccessibilityService.instance != null) "Enabled" else "Not enabled"
         val message = """
             FRIDAY AI Brain: $ai
@@ -1069,7 +992,6 @@ class MainActivity : AppCompatActivity() {
             Battery: $batteryPercent
             Network: $network
             Microphone permission: $mic
-            Owner passphrase: $phrase
             FRIDAY Accessibility bridge: $accessibility
 
             CPU/GPU temperature and utilisation are not exposed to ordinary Android apps here, so FRIDAY does not invent those readings.
