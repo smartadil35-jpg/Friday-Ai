@@ -10,7 +10,7 @@ This integration is being built on `feat/friday-full-vision-integration`. It is 
 
 - Home: animated magenta FRIDAY neural-core animation; the feature controls are in the hamburger drawer.
 - Tap-to-talk now uses an FRIDAY-branded in-app listening dialog instead of launching the separate Google voice UI. Recognized commands use local app/device handlers first, then fall back to the shared authenticated FRIDAY AI session. Speech recognition may still be provided by Google Speech Services/device services; this is not offline recognition.
-- Voice and device controls: Hinglish, Hindi, Urdu and English recognition options, owner passphrase for background wake listening, foreground listening service and Android Accessibility integration (must be enabled by the owner in Android settings).
+- Voice and device controls: Hinglish, Hindi, Urdu and English recognition options, passphrase-free background wake-word listening (after microphone/notification permission), foreground listening service and Android Accessibility integration (must be enabled by the owner in Android settings).
 - App commands include opening common apps. “Instagram kholo aur meri profile dikhao” opens Instagram and best-effort taps the visible Profile tab; if Instagram is logged out, the app changes its layout, or Android blocks accessibility, the owner must finish the step.
 - Video Studio: gallery import, trims, mute, resolution/aspect presets, multi-clip editor, multi-genre video generation prompts, AI Editor Director (saved/copyable edit plans), and YouTube controller.
 - Selected FRIDAY mark: the owner's chosen female-Android logo crop is packaged as a drawable and used for the launcher icon and home header.
@@ -19,7 +19,7 @@ This integration is being built on `feat/friday-full-vision-integration`. It is 
 - X/Twitter Manager: drafts posts, threads and a content calendar. Publishing requires the official X API, OAuth and prepaid usage credits; no account password is collected and no post is sent automatically.
 - YouTube Auto Setup: AI drafts a name suggestion, channel description/keywords and banner/avatar design prompts. After review it can apply description/keywords and upload an owner-selected JPEG/PNG banner (max 6 MB). Channel title and profile image remain YouTube Studio actions; the avatar prompt is not auto-generated or uploaded.
 - Specialist Agent Hub: Video Generator, Video Editor, Website Developer, Instagram Manager, Facebook Manager, X/Twitter Manager, Upwork Freelancer, YouTube Studio, Trading Education and Research Analyst. Instagram/Facebook/X/website/Upwork agents prepare drafts/plans unless the relevant official API, owner OAuth and approval gates are configured; no fake publishing or client actions.
-- One shared owner login is used by the AI Brain and authenticated backend agents. Server bearer sessions currently expire after eight hours.
+- One shared owner login is used by the AI Brain and authenticated backend agents. Server bearer sessions last 30 days so scheduled jobs can continue across days; the token is encrypted at rest with Android Keystore. The AI Brain account password is still required for the initial server sign-in.
 
 ## Daily content automation (IST)
 
