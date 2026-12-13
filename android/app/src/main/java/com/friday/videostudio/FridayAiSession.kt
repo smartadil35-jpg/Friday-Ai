@@ -19,6 +19,9 @@ object FridayAiSession {
 
     fun isReady(): Boolean = !serverUrl.isNullOrBlank() && !bearerToken.isNullOrBlank()
 
+    internal fun currentServerUrl(): String? = serverUrl
+    internal fun currentBearerToken(): String? = bearerToken
+
     fun clear() {
         serverUrl = null
         bearerToken = null
