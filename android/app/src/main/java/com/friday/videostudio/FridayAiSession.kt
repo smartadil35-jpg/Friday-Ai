@@ -56,6 +56,7 @@ object FridayAiSession {
                         "FRIDAY login expired. Open the app and sign in to AI Brain again."
                     } else if (code !in 200..299) {
                         val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                        FridaySystemMonitor.recordError("Voice AI HTTP $code", detail)
                         "AI request failed: $detail"
                     } else {
                         JSONObject(raw).optString("reply", "FRIDAY returned an empty answer.")
@@ -65,6 +66,7 @@ object FridayAiSession {
                     connection.disconnect()
                 }
             } catch (error: Exception) {
+                FridaySystemMonitor.recordError("Voice AI connection", error.message ?: "network error")
                 "FRIDAY AI connection failed: ${error.message ?: "network error"}"
             }
             callback(answer)
