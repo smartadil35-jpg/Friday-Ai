@@ -310,26 +310,26 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.rgb(255, 100, 225))
             setPadding(dp(2), dp(4), 0, dp(8))
         })
-        addDashboardRow("AI AGENTS", "10 specialists") {
+        addDashboardRow("AI AGENTS", "10 specialists", {
             startActivity(Intent(this, FridayAgentHubActivity::class.java))
-        }, "AUTOMATION", "Daily schedule") {
+        }, "AUTOMATION", "Daily schedule", {
             startActivity(Intent(this, FridayAutomationActivity::class.java))
-        }
-        addDashboardRow("VIDEO STUDIO", "Create / edit video") {
+        })
+        addDashboardRow("VIDEO STUDIO", "Create / edit video", {
             FridayVideoGenerator.show(this)
-        }, "YOUTUBE", "Channel & uploads") {
+        }, "YOUTUBE", "Channel & uploads", {
             FridayYoutubeController.show(this)
-        }
-        addDashboardRow("SOCIAL MEDIA", "Instagram • Facebook • X") {
+        })
+        addDashboardRow("SOCIAL MEDIA", "Instagram • Facebook • X", {
             startActivity(Intent(this, FridayAgentHubActivity::class.java))
-        }, "TRADING & FINANCE", "Research workspace") {
+        }, "TRADING & FINANCE", "Research workspace", {
             startActivity(Intent(this, FridayAgentHubActivity::class.java))
-        }
-        addDashboardRow("RESEARCH & TRENDS", "Discover topics") {
+        })
+        addDashboardRow("RESEARCH & TRENDS", "Discover topics", {
             startActivity(Intent(this, FridayAgentHubActivity::class.java))
-        }, "DEVICE CONTROL", "Phone permissions") {
+        }, "DEVICE CONTROL", "Phone permissions", {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+        })
 
 
         val voiceCard = panel()
