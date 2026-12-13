@@ -400,10 +400,10 @@ class MainActivity : AppCompatActivity() {
                     canvas.drawCircle(cx, cy, unit * 0.43f, p)
                     p.alpha = 255
                     p.style = android.graphics.Paint.Style.STROKE
-                    p.strokeWidth = dp(1.2).toFloat()
+                    p.strokeWidth = dp(1).toFloat() * 1.2f
                     canvas.drawCircle(cx, cy, unit * 0.39f, p)
                     p.alpha = 110
-                    p.strokeWidth = dp(0.8).toFloat()
+                    p.strokeWidth = dp(1).toFloat() * 0.8f
                     canvas.drawCircle(cx, cy, unit * 0.31f, p)
                     p.alpha = 255
                     p.style = android.graphics.Paint.Style.STROKE
