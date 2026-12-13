@@ -75,8 +75,32 @@ val assembleFridayLogoAsset = tasks.register("assembleFridayLogoAsset") {
         outputLogo.writeBytes(bytes)
     }
 }
+val assembleFridayReferenceHero = tasks.register("assembleFridayReferenceHero") {
+    val partsDirectory = file("src/main/friday-brand-assets/hero")
+    val outputHero = file("src/main/res/drawable-nodpi/friday_reference_hero.webp")
+    inputs.dir(partsDirectory)
+    outputs.file(outputHero)
+    doLast {
+        val parts = partsDirectory.listFiles()
+            ?.filter { it.name.matches(Regex("part-\\d+\\.b64")) }
+            ?.sortedBy { it.name }
+            ?: error("FRIDAY reference hero source parts are missing.")
+        require(parts.size == 9) { "Expected 9 FRIDAY hero parts; found ${parts.size}." }
+        val encoded = parts.joinToString(separator = "") { it.readText().trim() }
+        require(encoded.length == 51512) { "FRIDAY hero base64 length mismatch: ${encoded.length}." }
+        val bytes = Base64.getDecoder().decode(encoded)
+        require(bytes.size == 38632) { "FRIDAY hero asset size mismatch: ${bytes.size} bytes." }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        require(digest == "3a4e23e10a65d4a5e7851754ea396efea13573528a7474cad7ab91289c4b4e3d") {
+            "FRIDAY hero image checksum mismatch: $digest"
+        }
+        outputHero.parentFile.mkdirs()
+        outputHero.writeBytes(bytes)
+    }
+}
 tasks.named("preBuild").configure {
-    dependsOn(assembleFridayLogoAsset)
+    dependsOn(assembleFridayLogoAsset, assembleFridayReferenceHero)
 }
 
 dependencies {
