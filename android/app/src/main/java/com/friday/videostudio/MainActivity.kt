@@ -590,13 +590,13 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        navDock.addView(navItem("⌂\\nHOME") { scroll.smoothScrollTo(0, 0) },
+        navDock.addView(navItem("⌂\nHOME") { scroll.smoothScrollTo(0, 0) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◇\\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
+        navDock.addView(navItem("◇\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▣\\nSTUDIO") { FridayVideoGenerator.show(this) },
+        navDock.addView(navItem("▣\nSTUDIO") { FridayVideoGenerator.show(this) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("∞\\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
+        navDock.addView(navItem("∞\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
         val coreButton = TextView(this).apply {
             text = "F"
@@ -616,16 +616,16 @@ class MainActivity : AppCompatActivity() {
         navDock.addView(coreButton, LinearLayout.LayoutParams(0, dp(44), 1.15f).apply {
             marginStart = dp(2); marginEnd = dp(2)
         })
-        navDock.addView(navItem("▥\\nDATA") {
+        navDock.addView(navItem("▥\nDATA") {
             FridayYoutubeController.analytics(this) { message ->
                 runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
             }
         }, LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▦\\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
+        navDock.addView(navItem("▦\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▤\\nFILES") { chooseVideo() },
+        navDock.addView(navItem("▤\nFILES") { chooseVideo() },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("⚙\\nSETTINGS") {
+        navDock.addView(navItem("⚙\nSETTINGS") {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
         }, LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(navDock, android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM).apply {
