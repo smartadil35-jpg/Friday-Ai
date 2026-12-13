@@ -1,6 +1,6 @@
 # FRIDAY backend (foundation)
 
-This is the first server-side foundation: a FastAPI API, seven specialist profiles, deterministic routing, and automated tests.
+This is the first server-side foundation: a FastAPI API, nine specialist profiles, deterministic routing, and automated tests.
 
 ## Run locally
 ```bash
@@ -12,7 +12,7 @@ export FRIDAY_LLM_API_KEY="your-server-side-provider-key"
 uvicorn friday.main:app --reload
 ```
 
-Open `/docs`, `/health`, or `/agents`. Send `POST /chat` with `{"message":"Hello Friday" }`.
+Open `/docs`, `/health`, `/agents`, or the authenticated `/system/diagnostics` route. Send `POST /chat` with `{"message":"Hello Friday" }`.
 
 ## Configuration
 - `FRIDAY_LLM_API_KEY`: required secret; never put it in frontend code or Git.
