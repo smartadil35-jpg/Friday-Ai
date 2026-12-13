@@ -12,6 +12,11 @@ def auth_headers(monkeypatch):
     return {"Authorization": "Bearer " + create_session("test-user")}
 
 
+def test_planner_routes_instagram_reels_to_instagram_specialist():
+    assert main.AGENTS["social"].name == "Instagram Studio"
+    assert main.choose_agent("Create Instagram Reels captions and hooks") == "social"
+
+
 def test_planner_builds_research_then_youtube_workflow():
     assert build_task_plan("Research latest sources and create a YouTube Shorts script") == ["research", "youtube"]
 
