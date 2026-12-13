@@ -7,7 +7,7 @@ from friday.agents import (
 
 
 def test_agent_registry_has_expected_specialists():
-    assert {"general", "research", "coding", "creative", "youtube", "trading", "finance", "security"} <= set(AGENTS)
+    assert {"general", "research", "coding", "creative", "youtube", "social", "trading", "finance", "security"} <= set(AGENTS)
 
 
 def test_router_selects_youtube():
