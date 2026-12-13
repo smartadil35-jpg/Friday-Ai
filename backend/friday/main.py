@@ -526,7 +526,7 @@ async def agnes_trading_video_status(request: AgnesVideoStatusRequest):
             "model": AGNES_VIDEO_MODEL,
             "video_id": request.video_id,
             "status": str(data.get("status", "unknown")).lower(),
-            "url": data.get("url"),
+            "url": _safe_provider_video_url(data.get("url")),
             "error": (data.get("error") or data.get("message")) if str(data.get("status", "")).lower() in {"failed", "error", "cancelled"} else None,
         }
     except httpx.HTTPStatusError as exc:
@@ -613,6 +613,7 @@ async def cogvideox_status(request: CogVideoXStatusRequest):
         raw_status = str(data.get("task_status") or data.get("status") or "PROCESSING").upper()
         results = data.get("video_result") or []
         video_url = results[0].get("url") if results and isinstance(results[0], dict) else data.get("url")
+        video_url = _safe_provider_video_url(video_url)
         return {
             "provider": "zhipu", "model": COGVIDEOX_MODEL, "task_id": request.task_id,
             "status": {"SUCCESS": "completed", "FAIL": "failed"}.get(raw_status, raw_status.lower()),
@@ -736,7 +737,7 @@ async def kie_video_status(request: KieVideoStatusRequest):
                 result_data = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
                 urls = result_data.get("resultUrls") or result_data.get("result_urls") or []
                 if urls and isinstance(urls[0], str):
-                    video_url = urls[0]
+                    video_url = _safe_provider_video_url(urls[0])
             except (ValueError, AttributeError, TypeError):
                 logger.warning("KIE task result JSON was not parseable")
         return {
@@ -750,6 +751,19 @@ async def kie_video_status(request: KieVideoStatusRequest):
         }
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve KIE video task status.") from exc
+
+
+def _safe_provider_video_url(value: object) -> str | None:
+    """Only return HTTPS media links supplied by a video provider."""
+    if not isinstance(value, str) or not value or len(value) > 2000:
+        return None
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    return value
 
 
 MARKET_SOURCE_DOMAINS = [
