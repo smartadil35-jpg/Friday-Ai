@@ -19,7 +19,70 @@ button{border:0;border-radius:999px;padding:12px 16px;font-size:12px;font-weight
 label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight:800;margin:11px 0 6px}input,select,textarea{width:100%;padding:11px;border-radius:10px;background:#071326;color:#eef4ff;border:1px solid #2a4e70;font:inherit;font-size:12px;outline:none}input:focus,select:focus,textarea:focus{border-color:#38ddf2;box-shadow:0 0 0 3px #2ed5ed1c}.researchresults{margin-top:10px;font-size:12px;line-height:1.5;color:#cfe2fa;overflow-wrap:anywhere}.researchresults a{color:#7cc7ff}.muted,.hint{font-size:11px;color:var(--muted);line-height:1.5}.section-divider{height:1px;background:#285779;margin:15px 0}.workflow-link{display:block;text-align:center;padding:11px;margin-top:12px;border:1px solid #3b698b;border-radius:999px;color:#9cecff;text-decoration:none;font-weight:800;font-size:11px}
 .bottomnav{position:fixed;z-index:10;bottom:0;left:0;right:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:4px;background:#050a14ee;backdrop-filter:blur(20px);border-top:1px solid #245071}.bottomnav button{flex:1;max-width:145px;margin:0;padding:7px 3px;background:transparent;border:1px solid transparent;color:#91a9c8;box-shadow:none;font-size:16px}.bottomnav button small{display:block;font-size:9px;margin-top:3px}.bottomnav button.active{color:#6aeaff;border-color:#26718c;background:#0d304c;box-shadow:0 0 18px #24d8f52a}.loginbox{border-color:#41688b}
 @media(max-width:560px){body{padding:9px 9px 85px}main{gap:10px}.hero{min-height:190px;padding:15px}.hero h2{font-size:22px}.orb{width:92px;height:92px;right:13px;top:47px}.hero-copy{max-width:68%}.hero-help{right:13px;bottom:12px;padding:9px 13px}.stats{gap:5px}.stat{padding:8px}.stat .num{font-size:17px}.stat small{font-size:8px}.grid2{grid-template-columns:1fr}.productivity-ring{width:112px;height:112px}.panel{padding:12px}.focus-card{padding:12px}.progress-track{width:190px}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}</style></head><body>
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* FRIDAY agent network + live diagnostics */
+.agent-network-panel{border-color:#28698a;background:linear-gradient(145deg,#081a30f7,#080e20f7)}
+.agent-network-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.agent-network-head small{display:block;color:#94b2ce;font-size:9px;margin-top:4px}
+.agent-network{display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}
+.agent-lane{display:grid;gap:9px;min-width:0}
+.agent-node{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;padding:9px;border:1px solid #2a718c;border-radius:13px;background:linear-gradient(115deg,#0d2944,#101b36);min-width:0;box-shadow:inset 0 1px #d3faff12;transition:border-color .2s,box-shadow .2s}
+.agent-lane--left .agent-node:after,.agent-lane--right .agent-node:before{content:"";position:absolute;top:50%;width:14px;height:2px;background:linear-gradient(90deg,#2bcae8,#b66cff);opacity:.9}
+.agent-lane--left .agent-node:after{right:-15px}.agent-lane--right .agent-node:before{left:-15px}
+.agent-logo{width:32px;height:32px;border-radius:10px;background:#102e4b;border:1px solid #39718f;display:grid;place-items:center;overflow:hidden;color:#d7faff;font-size:19px;font-weight:900}
+.agent-logo img{width:21px;height:21px;object-fit:contain}.agent-copy{min-width:0}
+.agent-copy strong{display:block;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-copy small{display:block;font-size:8px;line-height:1.35;color:#90abc7;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.agent-state{display:inline-block;margin-top:5px;padding:3px 6px;border-radius:20px;background:#153750;color:#83e7f4;font-size:7px;font-weight:900;letter-spacing:.08em}
+.agent-node.is-completed{border-color:#2bd4c1;box-shadow:0 0 15px #20d6c126}.agent-node.is-completed .agent-state{background:#0b514c;color:#8affdf}
+.agent-node.is-failed{border-color:#ff637f;box-shadow:0 0 15px #ff637f2a}.agent-node.is-failed .agent-state{background:#63283a;color:#ffafbd}
+.agent-node.is-running{border-color:#bd81ff;box-shadow:0 0 18px #aa6cff36}.agent-node.is-running .agent-state{background:#432d69;color:#e4c5ff}
+.network-hub{position:relative;display:flex;align-items:center;flex-direction:column;text-align:center;gap:7px;padding:12px 4px}
+.network-hub:before,.network-hub:after{content:"";position:absolute;left:50%;width:2px;height:calc(50% - 43px);background:linear-gradient(#2bdcf0,#b66cff);opacity:.8}
+.network-hub:before{top:0}.network-hub:after{bottom:0}
+.hub-orb{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-size:25px;font-weight:950;color:#f4ffff;background:radial-gradient(circle at 32% 27%,#dfffff,#66eaff 12%,#18a9e7 35%,#4e45bd 70%,#100d38);border:1px solid #a8f6ff;box-shadow:0 0 20px #1ccfff88,0 0 46px #845aff55}
+.network-hub strong{font-size:10px;letter-spacing:.12em;color:#bffaff}.network-hub small{font-size:8px;letter-spacing:.12em;color:#a88aff;font-weight:900}
+.network-live{font-size:7px;color:#80e6c8;border:1px solid #286d68;background:#0a302e;padding:4px 8px;border-radius:20px;letter-spacing:.08em}
+.network-note{font-size:9px;color:#89a8c8;line-height:1.5;margin:12px 0 0;text-align:center}
+.agent-placeholder{padding:13px;border:1px dashed #315976;border-radius:12px;color:#86a8c7;font-size:9px;text-align:center}
+.system-monitor{border-color:#3a5279}.system-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.system-monitor-head button{margin:0;padding:8px 12px;font-size:9px}
+.system-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.system-status-card{border:1px solid #284b6d;border-radius:13px;padding:10px;background:#09182c;min-width:0}
+.system-status-card small{display:block;color:#86a4c2;font-size:8px;letter-spacing:.07em;font-weight:850}
+.system-status-card strong{display:block;color:#eafaff;font-size:12px;margin-top:6px;overflow-wrap:anywhere}
+.system-status-card em{display:block;color:#91abc7;font-size:8px;line-height:1.4;margin-top:4px;font-style:normal}
+.system-status-card.ok{border-color:#287a70}.system-status-card.ok strong{color:#8df2d0}
+.system-status-card.warn{border-color:#81683b}.system-status-card.warn strong{color:#ffd28a}
+.system-status-card.bad{border-color:#824457}.system-status-card.bad strong{color:#ff9caf}
+.system-subhead{margin:14px 0 7px;font-size:9px;color:#a6c6df;letter-spacing:.1em;font-weight:900}
+.provider-status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.provider-status{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:8px 10px;background:#0a1b30;border:1px solid #244766;border-radius:10px;font-size:9px;color:#c8dcef}
+.provider-status b{font-size:7px;letter-spacing:.07em;padding:4px 6px;border-radius:20px;background:#513d25;color:#ffd28a;white-space:nowrap}
+.provider-status b.ready{background:#10443e;color:#8ef0d4}
+.system-issue-list{display:grid;gap:6px}
+.system-issue{border-left:3px solid #cf9d54;padding:7px 9px;background:#171d2a;border-radius:0 8px 8px 0;color:#e4d2ad;font-size:9px;line-height:1.45}
+.system-issue.error{border-color:#ff6686;background:#2a1722;color:#ffc1cd}.system-issue.info{border-color:#49b8d8;background:#102335;color:#aedcf1}
+.system-error-log{border:1px solid #283e5d;background:#070f1e;border-radius:11px;padding:9px;max-height:165px;overflow:auto}
+.system-error-item{padding:7px 0;border-bottom:1px solid #1e3049;color:#ffb6c4;font-size:9px;line-height:1.45;overflow-wrap:anywhere}
+.system-error-item:last-child{border-bottom:0}.system-error-item time{display:block;color:#7894b4;font-size:8px;margin-bottom:3px}
+.platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.platform-card{display:flex;align-items:center;gap:10px;padding:11px;background:#0a1a2e;border:1px solid #294966;border-radius:13px;min-width:0}
+.platform-logo{width:38px;height:38px;flex:none;display:grid;place-items:center;background:#112a43;border:1px solid #315a79;border-radius:11px}
+.platform-logo img{width:25px;height:25px;object-fit:contain}
+.platform-copy{min-width:0}.platform-copy strong{display:block;font-size:10px}.platform-copy small{display:block;margin-top:4px;color:#91a9c5;font-size:8px;line-height:1.35}
+.platform-state{margin-left:auto;flex:none;color:#ffd28a;background:#4a3923;border-radius:20px;padding:4px 6px;font-size:7px;font-weight:900;letter-spacing:.06em}
+@media(max-width:560px){
+ .agent-network{grid-template-columns:1fr;gap:8px}.network-hub{order:-1;padding:4px}
+ .network-hub:before,.network-hub:after,.agent-lane--left .agent-node:after,.agent-lane--right .agent-node:before{display:none}
+ .hub-orb{width:58px;height:58px}.agent-lane{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .agent-node{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px}
+ .agent-logo{width:28px;height:28px;border-radius:8px}.agent-logo img{width:18px;height:18px}
+ .agent-copy strong{font-size:9px}.agent-copy small{font-size:7px}
+ .system-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .provider-status-list{grid-template-columns:1fr}.platform-grid{grid-template-columns:1fr}
+}
+</style></head><body>
 <section id="loginGate" hidden aria-label="FRIDAY login">
  <form class="loginCard" id="loginForm">
   <h2>FRIDAY Secure Login</h2>
@@ -33,6 +96,42 @@ label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight
 <main id="top">
 <header class="dashhead"><div><div class="brand">FRIDAY · THINK · PLAN · CREATE</div><div class="greeting">Good evening ✦</div><h1>Welcome back</h1></div><div class="datepill">✦ MY WORKSPACE</div></header>
 <section class="hero"><div class="hero-copy"><div class="eyebrow">YOUR PERSONAL AI COMPANION</div><h2>Make today<br>extraordinary.</h2><p>Plan your work, create videos and let Friday handle the busywork.</p><div class="status" id="status">Ready when you are.</div><button id="mic">🎙 Talk to Friday</button></div><div class="orb" id="orb"><span>F</span></div><button class="secondary hero-help" id="help">? Help</button></section>
+
+<section class="panel agent-network-panel" id="agentMapPanel">
+ <div class="agent-network-head">
+  <div><strong>🧠 FRIDAY AGENT NETWORK</strong><small>Connected specialist profiles · live task states</small></div>
+  <span class="eyebrow" id="agentCount">Checking registry…</span>
+ </div>
+ <div class="agent-network" aria-label="Friday specialist agent network">
+  <div class="agent-lane agent-lane--left" id="agentLaneLeft"><div class="agent-placeholder">Sign in to load registered agents.</div></div>
+  <div class="network-hub"><div class="hub-orb">F</div><strong>FRIDAY CORE</strong><small>ORCHESTRATOR</small><span class="network-live" id="networkCoreState">WAITING FOR API</span></div>
+  <div class="agent-lane agent-lane--right" id="agentLaneRight"><div class="agent-placeholder">Specialist profiles will appear here.</div></div>
+ </div>
+ <p class="network-note">These are registered specialist profiles in one orchestrated backend, not separate autonomous servers. Agent cards turn green/red from completed/failed task results.</p>
+</section>
+<section class="panel system-monitor" id="systemMonitorPanel">
+ <div class="system-monitor-head">
+  <div><strong>🛠 SYSTEM HEALTH & ERROR MONITOR</strong><div class="muted">Real server checks · configuration flags · errors from this session</div></div>
+  <button class="secondary" id="refreshSystem" type="button">↻ Refresh checks</button>
+ </div>
+ <div class="system-status-grid" id="systemStatusGrid" aria-live="polite">
+  <div class="system-status-card warn"><small>BACKEND API</small><strong>Not checked</strong><em>Set the server URL to begin.</em></div>
+ </div>
+ <div class="system-subhead">PROVIDER CONFIGURATION</div>
+ <div class="provider-status-list" id="providerStatusList"><div class="agent-placeholder">Login to check server-side provider setup.</div></div>
+ <div class="system-subhead">CURRENT ISSUES / WARNINGS</div>
+ <div class="system-issue-list" id="systemIssueList"><div class="system-issue info">No checks have run yet.</div></div>
+ <div class="system-subhead">RECENT ERRORS</div>
+ <div class="system-error-log" id="systemErrorLog" aria-live="polite"><div class="muted">No runtime errors recorded in this session.</div></div>
+ <p class="network-note">“Key configured” confirms only that a server secret exists; it does not guarantee provider uptime, quota, billing status, or successful generation.</p>
+</section>
+<section class="panel" id="platformsPanel">
+ <div class="panelhead"><strong>🌐 PLATFORM CONNECTIONS</strong><span class="eyebrow">REAL INTEGRATION STATUS</span></div>
+ <div class="platform-grid">
+  <div class="platform-card"><div class="platform-logo"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="YouTube logo"></div><div class="platform-copy"><strong>YouTube</strong><small>YouTube specialist profile exists. Direct OAuth upload is not connected yet.</small></div><span class="platform-state">NOT LINKED</span></div>
+  <div class="platform-card"><div class="platform-logo"><img src="https://cdn.simpleicons.org/instagram/E4405F" alt="Instagram logo"></div><div class="platform-copy"><strong>Instagram</strong><small>Reels publishing integration is not configured in this build.</small></div><span class="platform-state">NOT LINKED</span></div>
+ </div>
+</section>
 <section class="focus-card"><div><div class="eyebrow">TODAY'S FOCUS</div><h2>Complete 3 key tasks</h2><div class="progress-track"><span></span></div><small>2 / 3 tasks completed</small></div><div class="focus-ring">2/3</div></section>
 <section class="stats"><div class="stat"><div class="stat-icon">✓</div><div class="num">12</div><small>Tasks Done</small><div class="mini-bars"><i></i><i></i><i></i><i></i><i></i></div></div><div class="stat"><div class="stat-icon">◷</div><div class="num">4h 28m</div><small>Focus Time</small><div class="sparkline">⌁⌁⌁⌁</div></div><div class="stat"><div class="stat-icon">♨</div><div class="num">7</div><small>Day Streak</small><div class="mini-bars purple"><i></i><i></i><i></i><i></i><i></i></div></div><div class="stat"><div class="stat-icon">☆</div><div class="num">92%</div><small>Productivity</small><div class="sparkline purple">⌁⌁⌁⌁</div></div></section>
 <div class="grid2 dashboard-grid"><section class="panel task-panel"><div class="panelhead"><strong>☷ TASKS</strong><span class="eyebrow">SEE ALL +</span></div><div class="task-tabs"><span class="selected">Today</span><span>Upcoming</span><span>Completed</span></div><div class="taskrow"><span class="task-check done">✓</span><span>Design app UI screens<small>10:00 AM – 12:00 PM</small></span></div><div class="taskrow"><span class="task-check"></span><span>Workout & Meditation<small>1:00 PM – 2:00 PM</small></span></div><div class="taskrow"><span class="task-check done">✓</span><span>Work on Friday project<small>2:30 PM – 5:00 PM</small></span></div><div class="taskrow"><span class="task-check"></span><span>Read a book<small>8:00 PM – 8:30 PM</small></span></div></section>
@@ -236,6 +335,8 @@ agentRun.addEventListener('click',async()=>{
   const response=await secureFetch(base+'/orchestrate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});
   const data=await response.json();
   if(!response.ok)throw Error(data.detail||'Workflow request failed');
+  updateAgentStatuses(data.stages||[]);
+  if(data.status!=="completed")logFridayError("Multi-agent task",data.message||"Workflow returned a partial result.");
   agentResults.replaceChildren();
   const summary=document.createElement('p');
   summary.textContent='Status: '+data.status+' · Completed: '+data.completed_stages+'/'+data.plan.length+' · Plan: '+data.plan.join(' → ');
@@ -247,7 +348,7 @@ agentRun.addEventListener('click',async()=>{
    article.append(heading,output);agentResults.appendChild(article);
   });
   if(data.message){const note=document.createElement('p');note.textContent=data.message;agentResults.appendChild(note)}
- }catch(e){agentResults.textContent='Workflow error: '+(e.message||'Please try again.')}
+ }catch(e){logFridayError("Multi-agent task",e);agentResults.textContent="Workflow error: "+(e.message||"Please try again.")}
  finally{agentRun.disabled=false;agentRun.textContent='🤖 Run multi-agent task'}
 });
 document.querySelector('#autoCreateBtn').addEventListener('click',async()=>{
@@ -308,4 +409,140 @@ try{recognition=new SR();recognition.lang='hi-IN';recognition.interimResults=fal
 mic.addEventListener('click',listen);document.querySelector('#help').addEventListener('click',()=>say('You can ask me for the time, date, or a web search. Say Friday before your request if you like.'));
 document.querySelectorAll('.bottomnav button').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.bottomnav button').forEach(b=>b.classList.remove('active'));button.classList.add('active');const target=button.dataset.target;if(target==='top'){window.scrollTo({top:0,behavior:'smooth'});return}const el=document.getElementById(target);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}));
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+
+/* Live agent network and central diagnostics */
+const agentVisuals={
+ general:{glyph:"F"},research:{glyph:"⌕"},
+ coding:{logo:"https://cdn.simpleicons.org/github/FFFFFF",glyph:"GH"},
+ creative:{glyph:"✦"},youtube:{logo:"https://cdn.simpleicons.org/youtube/FF0033",glyph:"▶"},
+ trading:{glyph:"↗"},finance:{glyph:"₹"},security:{glyph:"⬡"}
+};
+const fridayErrors=[];
+function logFridayError(area,error){
+ const message=String(error&&error.message?error.message:error||"Unknown error").slice(0,500);
+ fridayErrors.unshift({area,message,at:new Date()});
+ if(fridayErrors.length>8)fridayErrors.length=8;
+ renderFridayErrors();
+}
+function renderFridayErrors(){
+ const box=document.querySelector("#systemErrorLog");if(!box)return;box.replaceChildren();
+ if(!fridayErrors.length){const p=document.createElement("div");p.className="muted";p.textContent="No runtime errors recorded in this session.";box.appendChild(p);return}
+ fridayErrors.forEach(item=>{
+  const row=document.createElement("div");row.className="system-error-item";
+  const time=document.createElement("time");time.textContent=item.at.toLocaleString("en-IN")+" · "+item.area;
+  const detail=document.createElement("div");detail.textContent=item.message;
+  row.append(time,detail);box.appendChild(row);
+ });
+}
+function renderAgentPlaceholder(message){
+ ["agentLaneLeft","agentLaneRight"].forEach(id=>{const lane=document.getElementById(id);if(!lane)return;lane.replaceChildren();const p=document.createElement("div");p.className="agent-placeholder";p.textContent=message;lane.appendChild(p)});
+ document.getElementById("agentCount").textContent="LOGIN REQUIRED";
+}
+function renderAgentNetwork(agents){
+ const left=document.getElementById("agentLaneLeft"),right=document.getElementById("agentLaneRight");left.replaceChildren();right.replaceChildren();
+ agents.forEach((agent,index)=>{
+  const meta=agentVisuals[agent.id]||{glyph:"✦"};
+  const card=document.createElement("article");card.className="agent-node";card.dataset.agent=agent.id;
+  const logo=document.createElement("div");logo.className="agent-logo";
+  if(meta.logo){const img=document.createElement("img");img.src=meta.logo;img.alt=(agent.name||agent.id)+" logo";img.onerror=()=>{logo.replaceChildren();logo.textContent=meta.glyph||"✦"};logo.appendChild(img)}
+  else{logo.textContent=meta.glyph||"✦"}
+  const copy=document.createElement("div");copy.className="agent-copy";
+  const name=document.createElement("strong");name.textContent=agent.name||agent.id;
+  const description=document.createElement("small");description.textContent=agent.description||"Specialist profile";
+  const state=document.createElement("span");state.className="agent-state";state.textContent="REGISTERED";
+  copy.append(name,description,state);card.append(logo,copy);(index%2===0?left:right).appendChild(card);
+ });
+ document.getElementById("agentCount").textContent=agents.length+" registered profiles";
+ document.getElementById("networkCoreState").textContent="API CONFIRMED";
+}
+function updateAgentStatuses(stages){
+ const states=new Map((stages||[]).map(stage=>[stage.agent,stage]));
+ document.querySelectorAll(".agent-node[data-agent]").forEach(card=>{
+  card.classList.remove("is-completed","is-failed","is-running");
+  const state=card.querySelector(".agent-state"),stage=states.get(card.dataset.agent);
+  if(!stage){state.textContent="REGISTERED";return}
+  if(stage.status==="completed"){card.classList.add("is-completed");state.textContent="COMPLETED"}
+  else if(stage.status==="failed"){card.classList.add("is-failed");state.textContent="FAILED"}
+  else if(stage.status==="running"){card.classList.add("is-running");state.textContent="RUNNING"}
+ });
+}
+function addSystemStatus(label,value,note,tone){
+ const card=document.createElement("div");card.className="system-status-card "+(tone||"warn");
+ const title=document.createElement("small");title.textContent=label;
+ const strong=document.createElement("strong");strong.textContent=value;
+ const detail=document.createElement("em");detail.textContent=note||"";
+ card.append(title,strong,detail);document.getElementById("systemStatusGrid").appendChild(card);
+}
+function renderProviderStatus(providers){
+ const box=document.getElementById("providerStatusList");box.replaceChildren();
+ (providers||[]).forEach(provider=>{
+  const row=document.createElement("div");row.className="provider-status";
+  const name=document.createElement("span");name.textContent=provider.name;
+  const state=document.createElement("b");state.textContent=provider.configured?"KEY CONFIGURED":"KEY MISSING";
+  if(provider.configured)state.classList.add("ready");row.append(name,state);box.appendChild(row);
+ });
+ if(!providers||!providers.length){const p=document.createElement("div");p.className="agent-placeholder";p.textContent="No provider diagnostics returned.";box.appendChild(p)}
+}
+function renderSystemIssues(items){
+ const box=document.getElementById("systemIssueList");box.replaceChildren();
+ if(!items.length){const p=document.createElement("div");p.className="system-issue info";p.textContent="No configuration warnings detected by the available checks.";box.appendChild(p);return}
+ items.forEach(item=>{const p=document.createElement("div");p.className="system-issue "+(item.type||"");p.textContent=item.text;box.appendChild(p)});
+}
+async function refreshSystemMonitor(){
+ const button=document.getElementById("refreshSystem"),grid=document.getElementById("systemStatusGrid");
+ if(button){button.disabled=true;button.textContent="Checking…"}grid.replaceChildren();
+ const base=localStorage.getItem("friday_backend_url"),token=sessionStorage.getItem(authTokenKey);
+ if(!base){
+  addSystemStatus("BACKEND API","NOT SET","Add the deployed HTTPS server URL in Settings.","bad");
+  addSystemStatus("AI PROVIDER","UNKNOWN","Cannot check without a backend URL.","warn");
+  addSystemStatus("SECURE SESSION","NOT SIGNED IN","Save the server URL, then sign in.","warn");
+  addSystemStatus("AGENT PROFILES","LOCKED","Agent registry loads after secure login.","warn");
+  renderProviderStatus([]);renderSystemIssues([{type:"error",text:"Backend URL is missing. Open Settings and save the deployed FRIDAY API HTTPS URL."}]);
+  renderAgentPlaceholder("Save the backend URL and sign in to load the real agent registry.");
+  if(button){button.disabled=false;button.textContent="↻ Refresh checks"}return;
+ }
+ try{
+  const [healthResponse,authResponse]=await Promise.all([fetch(base+"/health"),fetch(base+"/auth/status")]);
+  const health=await healthResponse.json(),auth=await authResponse.json();
+  if(!healthResponse.ok)throw Error(health.detail||"Backend health request failed (HTTP "+healthResponse.status+")");
+  const apiOk=health.status==="ok";let diagnostic=null,diagnosticError=null;
+  if(token){
+   const response=await secureFetch(base+"/system/diagnostics"),data=await response.json();
+   if(response.ok)diagnostic=data;
+   else{diagnosticError=data.detail||"Private diagnostics request failed (HTTP "+response.status+")";if(response.status===401)sessionStorage.removeItem(authTokenKey)}
+  }
+  addSystemStatus("BACKEND API",apiOk?"ONLINE":"UNHEALTHY","Service "+(health.version||"")+" · HTTPS response received.",apiOk?"ok":"bad");
+  addSystemStatus("AI ENGINE",health.ai_configured?"KEY CONFIGURED":"KEY MISSING",diagnostic&&diagnostic.ai?diagnostic.ai.provider+" · "+(diagnostic.ai.model||""):"Server configuration flag.",health.ai_configured?"ok":"bad");
+  const sessionOk=Boolean(token&&diagnostic);
+  addSystemStatus("SECURE SESSION",sessionOk?"AUTHENTICATED":auth.configured?"LOGIN REQUIRED":"LOGIN NOT CONFIGURED",sessionOk?"Signed session accepted by the diagnostics route.":auth.configured?"Sign in to load agents and provider checks.":"Set login secrets in Render.",sessionOk?"ok":"warn");
+  addSystemStatus("AGENT PROFILES",diagnostic?String(diagnostic.agent_count):"LOCKED",diagnostic?"Registered specialist prompt profiles.":"Sign in to retrieve the agent registry.",diagnostic?"ok":"warn");
+  const issues=[];
+  if(!apiOk)issues.push({type:"error",text:"Backend did not report status=ok."});
+  if(!health.ai_configured)issues.push({type:"error",text:"AI provider key is missing. Configure OPENAI_API_KEY or FRIDAY_LLM_API_KEY in Render Environment."});
+  if(!auth.configured)issues.push({type:"error",text:"Secure login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD (12+ characters), and FRIDAY_AUTH_SECRET (32+ characters) in Render."});
+  if(diagnostic){
+   renderAgentNetwork(diagnostic.agents||[]);renderProviderStatus(diagnostic.providers||[]);
+   (diagnostic.providers||[]).filter(p=>!p.configured).forEach(p=>issues.push({type:"",text:p.name+" key is not configured; that integration will remain unavailable."}));
+   if(diagnostic.research&&!diagnostic.research.tavily_configured)issues.push({type:"",text:"Tavily search key is missing; web research may be unavailable."});
+  }else{
+   renderAgentPlaceholder(diagnosticError?"Secure diagnostics unavailable. "+diagnosticError:"Sign in to load all registered specialist profiles.");
+   renderProviderStatus([]);if(diagnosticError)issues.push({type:"error",text:diagnosticError});
+  }
+  if(!token)issues.push({type:"info",text:"Sign in securely to view all specialist agents and provider configuration."});
+  renderSystemIssues(issues);
+ }catch(error){
+  addSystemStatus("BACKEND API","OFFLINE",error.message||"Health check failed.","bad");
+  addSystemStatus("AI ENGINE","UNKNOWN","Backend check did not complete.","warn");
+  addSystemStatus("SECURE SESSION",token?"UNVERIFIED":"NOT SIGNED IN","No authenticated diagnostics available.","warn");
+  addSystemStatus("AGENT PROFILES","UNAVAILABLE","Cannot load the registry while the API is unreachable.","bad");
+  renderAgentPlaceholder("Backend not reachable. Check deployment URL and CORS, then refresh.");
+  renderProviderStatus([]);renderSystemIssues([{type:"error",text:"Backend health check failed: "+(error.message||"Unknown connection error")}]);
+  logFridayError("System health check",error);
+ }finally{if(button){button.disabled=false;button.textContent="↻ Refresh checks"}}
+}
+document.getElementById("refreshSystem").addEventListener("click",refreshSystemMonitor);
+window.addEventListener("error",event=>logFridayError("JavaScript",event.message||"Unhandled browser error"));
+window.addEventListener("unhandledrejection",event=>logFridayError("Async task",event.reason||"Unhandled promise rejection"));
+renderFridayErrors();
+refreshSystemMonitor();
 </script></body></html>
