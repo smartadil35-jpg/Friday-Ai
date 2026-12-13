@@ -31,7 +31,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ready = false
     private var commandMode = false
-    private var authenticationMode = false
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
@@ -93,9 +92,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onError(error: Int) { listening = false; restart() }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
+                val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.map { it.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ") }
+                    .orEmpty()
+                handle(phrases)
                 restart()
             }
         })
@@ -113,29 +113,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
-    private fun handle(phrase: String) {
+    private fun handle(phrases: List<String>) {
+        val phrase = phrases.firstOrNull().orEmpty()
         if (phrase.isBlank()) return
-        if (authenticationMode) {
-            authenticationMode = false
-            if (verifyOwnerPhrase(phrase)) {
-                commandMode = true
-                say(when (languageIndex) {
-                    1 -> "पहचान phrase सही है। अब command बताइए।"
-                    2 -> "پاس فریز درست ہے۔ اب حکم بتائیں۔"
-                    3 -> "Passphrase accepted. Give your command."
-                    else -> "Phrase sahi hai boss. Ab command bolo."
-                })
-            } else {
-                commandMode = false
-                say(when (languageIndex) {
-                    1 -> "गलत phrase। Access denied।"
-                    2 -> "غلط phrase۔ رسائی مسترد۔"
-                    3 -> "Wrong passphrase. Access denied."
-                    else -> "Galat phrase. Access denied."
-                })
-            }
-            return
-        }
         if (commandMode) {
             commandMode = false
             runCommand(phrase)
@@ -143,28 +123,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         if (wakeWords.any { phrase.contains(it) }) {
-            authenticationMode = true
-            say(when (languageIndex) {
-                1 -> "Owner passphrase बोलिए।"
-                2 -> "اپنا owner passphrase بولیں۔"
-                3 -> "Please say your owner passphrase."
-                else -> "Apna private owner phrase bolo."
-            })
+            val command = phrase.substringAfter("friday", "").trim()
+            if (command.isNotBlank()) {
+                runCommand(command)
+            } else {
+                commandMode = true
+                say(when (languageIndex) {
+                    1 -> "जी, बताइए क्या करना है।"
+                    2 -> "جی، بتائیے کیا کرنا ہے۔"
+                    3 -> "Yes, what should I do?"
+                    else -> "Ji boss, kya karna hai?"
+                })
+            }
         }
-    }
-
-    private fun verifyOwnerPhrase(candidate: String): Boolean {
-        return runCatching {
-            val prefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
-            val saltText = prefs.getString("owner_salt", null) ?: return false
-            val expectedText = prefs.getString("owner_hash", null) ?: return false
-            val salt = Base64.decode(saltText, Base64.NO_WRAP)
-            val expected = Base64.decode(expectedText, Base64.NO_WRAP)
-            val spec = PBEKeySpec(candidate.trim().toCharArray(), salt, 120000, 256)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            spec.clearPassword()
-            java.security.MessageDigest.isEqual(expected, actual)
-        }.getOrDefault(false)
     }
 
     private fun runCommand(phrase: String) {
@@ -181,6 +152,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openApp("org.telegram.messenger", "Opening Telegram.")
             listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
                 openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
+            listOf("instagram", "insta", "انستا", "انسٹاگرام").any { phrase.contains(it) } &&
+                listOf("profile", "meri profile", "my profile", "प्रोफाइल", "پروفائل").any { phrase.contains(it) } ->
+                openInstagramProfile()
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
             listOf("upload latest video", "latest video upload", "upload latest", "video upload karo", "वीडियो अपलोड करो", "लेटेस्ट वीडियो अपलोड", "تازہ ویڈیو اپلوڈ").any { phrase.contains(it) } -> {
@@ -349,6 +323,34 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             camera.setTorchMode(id, enabled)
             say(if (enabled) "Flashlight on." else "Flashlight off.")
         }.onFailure { say("Flashlight control failed.") }
+    }
+
+    /** Opens Instagram and best-effort taps the visible Profile tab only after the owner asks. */
+    private fun openInstagramProfile() {
+        val intent = packageManager.getLaunchIntentForPackage("com.instagram.android")
+        if (intent == null) {
+            say("Instagram install nahi hai.")
+            return
+        }
+        runCatching {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            say("Instagram khol raha hoon. Profile tab kholne ki koshish karta hoon.")
+            android.os.Handler(mainLooper).postDelayed({
+                val service = FridayAccessibilityService.instance
+                val tapped = service?.clickVisibleLabel("Profile") == true ||
+                    service?.clickVisibleLabel("Profile tab") == true
+                if (tapped) {
+                    android.os.Handler(mainLooper).postDelayed({
+                        val current = FridayAccessibilityService.instance
+                        if (current != null) say(current.readVisibleText())
+                        else say("Profile khul gaya.")
+                    }, 1200)
+                } else {
+                    say("Instagram khul gaya. Profile tab nahi mila; screen par Profile bolo ya khud tap karo.")
+                }
+            }, 1800)
+        }.onFailure { say("Instagram open nahi ho paya.") }
     }
 
     private fun openApp(pkg: String, reply: String) {

@@ -29,6 +29,14 @@ services:
         sync: false
       - key: AGNES_BASE_URL
         value: https://apihub.agnes-ai.com/v1
+      - key: ZHIPU_API_KEY
+        sync: false
+      - key: KIE_API_KEY
+        sync: false
+      - key: LEONARDO_API_KEY
+        sync: false
+      - key: LEONARDO_VIDEO_MODEL
+        value: auto-preset-video
       - key: YOUTUBE_CLIENT_ID
         sync: false
       - key: YOUTUBE_CLIENT_SECRET

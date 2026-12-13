@@ -3,7 +3,7 @@ import os
 from fastapi.testclient import TestClient
 
 from friday import main
-from friday.auth import create_session, verify_session
+from friday.auth import TOKEN_TTL_SECONDS, create_session, verify_session
 
 
 def configure_auth(monkeypatch):
@@ -15,8 +15,10 @@ def configure_auth(monkeypatch):
 def test_signed_session_is_valid_and_expires(monkeypatch):
     configure_auth(monkeypatch)
     token = create_session("adil", now=1000)
+    assert TOKEN_TTL_SECONDS == 30 * 24 * 60 * 60
     assert verify_session(token, now=1001)
-    assert not verify_session(token, now=1000 + 8 * 60 * 60)
+    assert verify_session(token, now=1000 + TOKEN_TTL_SECONDS - 1)
+    assert not verify_session(token, now=1000 + TOKEN_TTL_SECONDS)
     assert not verify_session(token + "x", now=1001)
 
 
@@ -37,6 +39,7 @@ def test_login_and_protected_route(monkeypatch):
         "username": "adil", "password": "a-long-test-password"
     })
     assert login.status_code == 200
+    assert login.json()["expires_in"] == TOKEN_TTL_SECONDS
     token = login.json()["access_token"]
     assert client.post("/orchestrate", json={"message": "hello"}).status_code == 401
     response = client.post(

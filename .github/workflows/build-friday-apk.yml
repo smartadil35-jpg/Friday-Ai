@@ -6,6 +6,7 @@ on:
       - feat/friday-single-login-agent-suite
       - feat/friday-pro-video-editor
       - feat/friday-agent-hub-completion
+      - feat/friday-full-vision-integration
 permissions:
   contents: read
 jobs:

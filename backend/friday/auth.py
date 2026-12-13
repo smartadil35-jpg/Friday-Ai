@@ -6,7 +6,10 @@ import json
 import os
 import time
 
-TOKEN_TTL_SECONDS = 8 * 60 * 60
+# A month-long signed session allows the owner's scheduled background pipeline
+# to run across days without storing the account password on the Android device.
+# The client encrypts this bearer token with an Android Keystore AES-GCM key.
+TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 
 
 def auth_configured() -> bool:

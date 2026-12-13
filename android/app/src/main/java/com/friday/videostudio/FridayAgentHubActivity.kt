@@ -25,6 +25,7 @@ class FridayAgentHubActivity : AppCompatActivity() {
         AgentChoice("Website Developer", "website_developer", "Create responsive website files, SEO, accessibility, tests and deployment instructions. Do not deploy without approval."),
         AgentChoice("Instagram Manager", "instagram_manager", "Prepare Instagram Reels/posts, captions, hashtags, alt text and a posting calendar. Draft only; no publishing."),
         AgentChoice("Facebook Manager", "facebook_manager", "Prepare Facebook Page posts/Reels, captions, hashtags and a calendar. Draft only; no publishing."),
+        AgentChoice("X / Twitter Manager", "x_twitter_manager", "Create X posts and threads, content calendars and reply drafts. Publishing requires official X API OAuth and owner approval."),
         AgentChoice("Upwork Freelancer", "upwork_freelancer", "Prepare an honest profile, assess job fit and draft a tailored proposal. Do not submit or message clients."),
         AgentChoice("YouTube Studio", "youtube", "Prepare YouTube ideas, scripts, titles, descriptions, tags, thumbnails and channel strategy."),
         AgentChoice("Trading Education", "trading", "Create safe Hindi/Hinglish trading education. No buy/sell signals or guaranteed returns."),
@@ -37,24 +38,24 @@ class FridayAgentHubActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         FridayAiSession.initialize(applicationContext)
         title = "FRIDAY Agent Hub"
-        window.statusBarColor = Color.rgb(4, 22, 39)
-        window.navigationBarColor = Color.rgb(4, 22, 39)
+        window.statusBarColor = Color.rgb(9, 3, 15)
+        window.navigationBarColor = Color.rgb(9, 3, 15)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 28)
-            setBackgroundColor(Color.rgb(239, 246, 250))
+            setBackgroundColor(Color.rgb(9, 3, 15))
         }
         root.addView(TextView(this).apply {
             text = "FRIDAY  /  SPECIALIST AGENT HUB"
             textSize = 20f
-            setTextColor(Color.rgb(4, 44, 69))
+            setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "One owner login • nine specialist routes • external actions remain approval-gated"
+            text = "One owner login • ten specialist routes • external actions remain approval-gated"
             textSize = 12f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(220, 190, 220))
             setPadding(0, 6, 0, 12)
         })
 
@@ -62,7 +63,7 @@ class FridayAgentHubActivity : AppCompatActivity() {
             adapter = ArrayAdapter(this@FridayAgentHubActivity,
                 android.R.layout.simple_spinner_dropdown_item, agents.map { it.label })
         }
-        root.addView(TextView(this).apply { text = "CHOOSE SPECIALIST"; setTextColor(Color.rgb(0, 105, 140)) })
+        root.addView(TextView(this).apply { text = "CHOOSE SPECIALIST"; setTextColor(Color.rgb(255, 95, 220)) })
         root.addView(agent)
 
         task = EditText(this).apply {
@@ -71,19 +72,25 @@ class FridayAgentHubActivity : AppCompatActivity() {
             maxLines = 8
             gravity = Gravity.TOP
             textSize = 14f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(220, 190, 220))
             setPadding(12, 12, 12, 12)
         }
         root.addView(task, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
         root.addView(TextView(this).apply {
             text = "External account actions, posting, proposals, messages, purchases and deployment are never reported as complete without an authorized integration and confirmation."
             textSize = 11f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(220, 190, 220))
             setPadding(0, 10, 0, 10)
         })
         val run = Button(this).apply {
             text = "Run selected FRIDAY agent"
             isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                colors = intArrayOf(Color.rgb(145, 16, 125), Color.rgb(45, 7, 55))
+                cornerRadius = 18f
+                setStroke(1, Color.rgb(255, 55, 210))
+            }
             setOnClickListener { runAgent() }
         }
         root.addView(run)
@@ -103,6 +110,10 @@ class FridayAgentHubActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
+        val requestedAgentId = intent.getStringExtra("agent_id")
+        val requestedIndex = agents.indexOfFirst { it.id == requestedAgentId }
+        if (requestedIndex >= 0) agent.setSelection(requestedIndex)
+        task.setText(intent.getStringExtra("task").orEmpty())
     }
 
     private fun runAgent() {

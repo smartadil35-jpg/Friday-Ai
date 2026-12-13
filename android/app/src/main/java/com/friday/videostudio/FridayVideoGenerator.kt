@@ -15,13 +15,53 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Native generator using configured Flash endpoints only; never falls back to a paid model. */
 object FridayVideoGenerator {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context) {
+    /**
+     * Verify the selected server-side provider key before asking the LLM for a
+     * production prompt or submitting a billable generation request.
+     * This checks configuration only; it cannot guarantee remaining provider credits.
+     */
+    private fun verifyProviderConfigured(providerIndex: Int) {
+        val path = when (providerIndex) {
+            0 -> "/trading/video/provider"
+            1 -> "/trading/video/cogvideox/provider"
+            2 -> "/trading/video/kie/provider"
+            3 -> "/trading/video/leonardo/provider"
+            else -> throw IllegalArgumentException("Unknown FRIDAY video provider.")
+        }
+        val latch = CountDownLatch(1)
+        val payload = AtomicReference<JSONObject?>()
+        val failure = AtomicReference<String?>()
+        FridayAiSession.get(path) { result, error ->
+            payload.set(result)
+            failure.set(error)
+            latch.countDown()
+        }
+        if (!latch.await(30, TimeUnit.SECONDS)) {
+            throw IllegalStateException("Provider configuration check timed out. No video-generation request was submitted.")
+        }
+        failure.get()?.let {
+            throw IllegalStateException("Could not check video provider: $it. No video-generation request was submitted.")
+        }
+        val config = payload.get()
+            ?: throw IllegalStateException("Provider configuration response was empty. No video-generation request was submitted.")
+        if (!config.optBoolean("configured", false)) {
+            val providerName = config.optString("provider", "selected provider")
+            throw IllegalStateException(
+                "$providerName API key is not configured on the FRIDAY server. Add its key in Render Environment and redeploy. No video was generated."
+            )
+        }
+    }
+
+    fun show(context: Context, initialPrompt: String? = null) {
         FridayAiSession.initialize(context)
         val prefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
         val layout = LinearLayout(context).apply {
@@ -38,11 +78,12 @@ object FridayVideoGenerator {
         }
         val prompt = field("Describe the video in detail (English usually works best)").apply {
             minLines = 3; maxLines = 5; gravity = android.view.Gravity.TOP
+            setText(initialPrompt?.takeIf { it.isNotBlank() } ?: prefs.getString("last_prompt", ""))
         }
         val provider = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Agnes Flash 720P", "CogVideoX Flash", "KIE Grok Imagine (480p)"))
-            setSelection(prefs.getInt("provider", 0).coerceIn(0, 2))
+                listOf("Agnes Flash 720P", "CogVideoX Flash (duration not controllable)", "KIE Grok Imagine (480p)", "Leonardo Auto Video (API credits)"))
+            setSelection(prefs.getInt("provider", 0).coerceIn(0, 3))
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -62,10 +103,18 @@ object FridayVideoGenerator {
         layout.addView(ratio)
 
         val dialog = AlertDialog.Builder(context).setTitle("FRIDAY • AI Video Generator")
-            .setMessage("Uses configured Flash models only. Provider queues, limits and charges may apply; check your provider account. No automatic paid fallback.")
+            .setMessage("Choose a configured provider. Save Provider stores your choice for the 4 PM daily automation without starting a paid generation. Generate starts a real provider job; credits or charges may apply.")
             .setView(ScrollView(context).apply { addView(layout) })
-            .setNegativeButton("Cancel", null).setPositiveButton("Generate", null).create()
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Save for Daily Automation", null)
+            .setPositiveButton("Generate", null).create()
         dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                prefs.edit().putInt("provider", provider.selectedItemPosition).apply()
+                val chosen = provider.selectedItem?.toString() ?: "selected provider"
+                Toast.makeText(context, "$chosen saved for FRIDAY daily automation. No video was generated.", Toast.LENGTH_LONG).show()
+                dialog.dismiss()
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val description = prompt.text.toString().trim()
                 if (description.length < 20) {
@@ -82,9 +131,16 @@ object FridayVideoGenerator {
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
+                if (providerIndex == 1) {
+                    AlertDialog.Builder(context)
+                        .setTitle("CogVideoX duration limit")
+                        .setMessage("FRIDAY ke current CogVideoX Flash API request mein duration field supported nahi hai. Isliye exact 10-second clip confirm nahi ho sakta. 10-second workflow ke liye Agnes, KIE ya Leonardo select karo.")
+                        .setPositiveButton("OK", null).show()
+                    return@setOnClickListener
+                }
                 val secondsValue = listOf(6, 10, 12)[seconds.selectedItemPosition]
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
-                prefs.edit().putInt("provider", providerIndex).apply()
+                prefs.edit().putInt("provider", providerIndex).putString("last_prompt", description).apply()
                 dialog.dismiss()
                 val progress = AlertDialog.Builder(context).setTitle("FRIDAY generating video")
                     .setMessage("Secure login, job submission aur provider status check ho raha hai…")
@@ -92,6 +148,8 @@ object FridayVideoGenerator {
                 progress.show()
                 worker.execute {
                     try {
+                        // Fail before using LLM time or provider credits when the selected API key is missing.
+                        verifyProviderConfigured(providerIndex)
                         val agentTask = """
                             Create an advanced production-ready video package for this brief:
                             "$description"
@@ -128,8 +186,9 @@ object FridayVideoGenerator {
                         val agnes = providerIndex == 0
                         val cogVideoX = providerIndex == 1
                         val kie = providerIndex == 2
+                        val leonardo = providerIndex == 3
                         val generationPrompt = videoPackage.optString("video_prompt")
-                            .take(if (cogVideoX) 512 else 3000)
+                            .take(when { cogVideoX -> 512; leonardo -> 2500; else -> 3000 })
                         if (generationPrompt.length < 10) {
                             throw IllegalStateException("Video Generator ne usable prompt nahi diya.")
                         }
@@ -137,20 +196,24 @@ object FridayVideoGenerator {
                         val createPath = when {
                             agnes -> "/trading/video/create"
                             cogVideoX -> "/trading/video/cogvideox/create"
-                            else -> "/trading/video/kie/create"
+                            kie -> "/trading/video/kie/create"
+                            else -> "/trading/video/leonardo/create"
                         }
                         val createBody = JSONObject().put("prompt", generationPrompt).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
                         if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
+                        if (leonardo) createBody.put("seconds", secondsValue)
                         val job = FridayAiSession.postBlocking(createPath, createBody)
-                        val id = job.optString(if (agnes) "video_id" else "task_id")
+                        val idKey = when { agnes -> "video_id"; leonardo -> "generation_id"; else -> "task_id" }
+                        val id = job.optString(idKey)
                         if (id.isBlank() || id == "null") throw IllegalStateException("Provider did not return a job ID.")
                         val statusPath = when {
                             agnes -> "/trading/video/status"
                             cogVideoX -> "/trading/video/cogvideox/status"
-                            else -> "/trading/video/kie/status"
+                            kie -> "/trading/video/kie/status"
+                            else -> "/trading/video/leonardo/status"
                         }
-                        val idField = if (agnes) "video_id" else "task_id"
+                        val idField = idKey
                         var resultUrl: String? = null
                         var state = "queued"
                         var error: String? = null
@@ -165,7 +228,7 @@ object FridayVideoGenerator {
                         (context as? android.app.Activity)?.runOnUiThread {
                             progress.dismiss()
                             if (resultUrl != null) {
-                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; else -> "KIE Grok Imagine 480p" }
+                                val modelName = when { agnes -> "Agnes Flash"; cogVideoX -> "CogVideoX Flash"; kie -> "KIE Grok Imagine 480p"; else -> "Leonardo Auto Video" }
                                 val hashtags = (videoPackage.optJSONArray("hashtags")?.let { array ->
                                     (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
                                 } ?: emptyList()).joinToString(" ")

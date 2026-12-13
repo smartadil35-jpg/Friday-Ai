@@ -8,7 +8,7 @@ FRIDAY uses one owner identity configured on the backend:
 - `FRIDAY_LOGIN_PASSWORD`
 - `FRIDAY_AUTH_SECRET` (at least 32 characters)
 
-The Android app signs in through `POST /auth/login` once. The resulting bearer session is encrypted at rest with an Android Keystore AES-GCM key and reused by the AI Brain, voice service and authenticated controllers. Passwords are never saved on the phone. The server session currently expires after eight hours; when it expires, FRIDAY asks the owner to sign in again. This is one login system, not one permanent session.
+The Android app signs in through `POST /auth/login` once. The resulting bearer session is encrypted at rest with an Android Keystore AES-GCM key and reused by the AI Brain, voice service and authenticated controllers. Passwords are never saved on the phone. The signed server session lasts 30 days so WorkManager-based daily automation can continue across days. The session token is encrypted at rest with Android Keystore; the account password is not stored on the phone. This is one login system, not a permanent session.
 
 The separate local owner voice phrase is a wake-word/device-access check, not a second account login. It remains separate so a spoken wake word alone cannot authorize sensitive device commands.
 
