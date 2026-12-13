@@ -236,6 +236,11 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
                 ?: throw IllegalStateException("Video Generator did not return a usable prompt.")
             provider = applicationContext.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
                 .getInt("provider", 0).coerceIn(0, 3)
+            if (provider == 1) {
+                throw IllegalStateException(
+                    "CogVideoX Flash duration cannot be set by the current API adapter, so FRIDAY skipped it for the exact 10-second daily workflow. Open Video Generator and choose Agnes, KIE or Leonardo."
+                )
+            }
             val body = JSONObject().put(
                 "prompt", providerPrompt.take(when { provider == 1 -> 512; provider == 3 -> 2500; else -> 3000 })
             ).put("aspect_ratio", "9:16")
