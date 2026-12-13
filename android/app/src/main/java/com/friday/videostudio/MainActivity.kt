@@ -212,11 +212,6 @@ class MainActivity : AppCompatActivity() {
             drawerScroll.visibility = if (drawerScroll.visibility == android.view.View.VISIBLE)
                 android.view.View.GONE else android.view.View.VISIBLE
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
-        top.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.friday_neural_logo)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            contentDescription = "FRIDAY selected female Android logo"
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         top.addView(brand)
         top.addView(TextView(this).apply {
             text = "● STANDBY"
@@ -679,30 +674,32 @@ class MainActivity : AppCompatActivity() {
         fun navItem(label: String, action: () -> Unit): TextView = TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
-            textSize = 10f
+            textSize = 8.5f
+            maxLines = 2
+            includeFontPadding = false
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setPadding(dp(3), dp(8), dp(3), dp(8))
+            setPadding(dp(1), dp(6), dp(1), dp(6))
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
-        navDock.addView(navItem("⌂\\nHOME") { scroll.smoothScrollTo(0, 0) },
+        navDock.addView(navItem("⌂\nHOME") { scroll.smoothScrollTo(0, 0) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("✧\\nSTUDIO") { FridayVideoGenerator.show(this) },
+        navDock.addView(navItem("✧\nSTUDIO") { FridayVideoGenerator.show(this) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◷\\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
+        navDock.addView(navItem("◷\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◇\\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
+        navDock.addView(navItem("◇\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▥\\nANALYTICS") {
+        navDock.addView(navItem("▥\nANALYTICS") {
             FridayYoutubeController.analytics(this) { message ->
                 runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
             }
         }, LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▦\\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
+        navDock.addView(navItem("▦\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("♛\\nPRO") { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
+        navDock.addView(navItem("♛\nPRO") { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(navDock, android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM).apply {
             setMargins(dp(10), 0, dp(10), dp(6))
@@ -1089,7 +1086,7 @@ class MainActivity : AppCompatActivity() {
         showTapVoiceDialog()
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { status.text = "FRIDAY sun raha hai…"; tapVoiceDialogText?.text = "FRIDAY sun raha hai…\nApni command bolo." } }
-            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…"; tapVoiceDialogText?.text = "Awaaz mil gayi.\\nFRIDAY samajh raha hai…" } }
+            override fun onBeginningOfSpeech() { runOnUiThread { status.text = "Awaaz mil gayi. FRIDAY samajh raha hai…"; tapVoiceDialogText?.text = "Awaaz mil gayi.\nFRIDAY samajh raha hai…" } }
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { runOnUiThread { status.text = "FRIDAY command process kar raha hai…" } }
