@@ -111,6 +111,10 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FridayAiSession.initialize(applicationContext)
+        languageSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageLabels)
+            setSelection(0)
+        }
         window.statusBarColor = Color.rgb(9, 3, 15)
         window.navigationBarColor = Color.rgb(9, 3, 15)
         window.decorView.systemUiVisibility = 0
@@ -260,14 +264,25 @@ class MainActivity : AppCompatActivity() {
             }
         })
         heroCard.addView(heroTop)
+        val heroSource = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.friday_reference_hero)
+        val heroLeft = (heroSource.width * 0.07f).toInt()
+        val heroTop = (heroSource.height * 0.045f).toInt()
+        val heroRight = (heroSource.width * 0.93f).toInt()
+        val heroBottom = (heroSource.height * 0.97f).toInt()
+        val heroPortrait = android.graphics.Bitmap.createBitmap(
+            heroSource, heroLeft, heroTop,
+            (heroRight - heroLeft).coerceAtLeast(1),
+            (heroBottom - heroTop).coerceAtLeast(1)
+        )
+        heroSource.recycle()
         val heroImage = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.friday_reference_hero)
+            setImageBitmap(heroPortrait)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
-            contentDescription = "FRIDAY female android command centre from the selected owner reference"
+            contentDescription = "FRIDAY central female android and holographic globe artwork"
             setBackgroundColor(Color.rgb(6, 2, 12))
         }
-        heroCard.addView(heroImage, LinearLayout.LayoutParams(-1, dp(390)))
+        heroCard.addView(heroImage, LinearLayout.LayoutParams(-1, dp(320)))
         heroCard.addView(TextView(this).apply {
             text = "NEURAL CORE  •  V3.0 ULTIMATE  •  VOICE / DEVICE / CREATION"
             textSize = 9f
@@ -299,12 +314,34 @@ class MainActivity : AppCompatActivity() {
         content.addView(voiceDock, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(4)
         })
+        val languageRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf("HINGLISH", "HINDI", "URDU", "ENGLISH").forEachIndexed { index, label ->
+            val languageButton = actionButton(label) {
+                languageSpinner.setSelection(index)
+                announce("FRIDAY voice language set to $label")
+            }.apply {
+                textSize = 8f
+                minHeight = dp(34)
+                minimumHeight = dp(34)
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+            }
+            languageRow.addView(languageButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                if (index > 0) marginStart = dp(4)
+                if (index < 3) marginEnd = dp(4)
+            })
+        }
+        content.addView(languageRow, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(4)
+        })
         content.addView(TextView(this).apply {
-            text = "Hinglish  •  Hindi  •  Urdu  •  English     |     Say “Hey FRIDAY” when background listening is enabled"
+            text = "Select a language, then tap to speak. Background wake-word needs microphone permission."
             textSize = 9f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(225, 177, 222))
-            setPadding(0, dp(5), 0, dp(12))
+            setPadding(0, dp(4), 0, dp(12))
         })
 
         // Live activity is driven by the existing FRIDAY status callbacks.
@@ -403,16 +440,16 @@ class MainActivity : AppCompatActivity() {
 
         addDashboardRow(
             featureCard(
-                "✧  AI AGENTS  •  10/10",
+                "✧  AI AGENTS  •  10 SPECIALISTS",
                 "Research • Script • Video • Editor • YouTube\nInstagram • Facebook • X • Trading • Upwork",
                 "OPEN AGENTS"
             ) { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             featureCard(
                 "▣  SYSTEM MONITOR",
-                "AI Brain: ${if (aiReady) "Connected" else "Sign-in needed"}\nRAM: $ramUsedPct% used\nFree storage: $freeStorage",
-                "DEVICE STATUS",
+                "AI Brain: ${if (aiReady) "Connected" else "Sign-in needed"}\nRAM: $ramUsedPct% used\nFree storage: $freeStorage\nBattery and network: live",
+                "VIEW LIVE STATUS",
                 Color.rgb(65, 190, 255)
-            ) { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+            ) { showSystemMonitor() }
         )
 
         addDashboardRow(
@@ -424,12 +461,9 @@ class MainActivity : AppCompatActivity() {
             featureCard(
                 "◉  VOICE ASSISTANT",
                 "Microphone: ${if (micReady) "Allowed" else "Permission needed"}\nOwner phrase: ${if (phraseReady) "Configured" else "Not set"}\nHinglish / Hindi / Urdu / English",
-                "SET VOICE SECURITY",
+                "OWNER PHRASE",
                 Color.rgb(65, 190, 255)
-            ) {
-                drawerScroll.visibility = android.view.View.VISIBLE
-                drawerScroll.post { drawerScroll.smoothScrollTo(0, 0) }
-            }
+            ) { showOwnerPassphraseDialog() }
         )
 
         addDashboardRow(
@@ -472,10 +506,7 @@ class MainActivity : AppCompatActivity() {
                 "Owner phrase protection: ${if (phraseReady) "Configured" else "Setup required"}\nNo in-app subscription is required for the owner.",
                 "OWNER SETTINGS",
                 Color.rgb(255, 204, 70)
-            ) {
-                drawerScroll.visibility = android.view.View.VISIBLE
-                drawerScroll.post { drawerScroll.smoothScrollTo(0, 0) }
-            },
+            ) { showOwnerPassphraseDialog() },
             featureCard(
                 "✦  LEARNING & GROWTH",
                 "Ask FRIDAY AI Brain for explanations, study plans, skills and improvement ideas.",
@@ -495,21 +526,25 @@ class MainActivity : AppCompatActivity() {
         })
         fun quickAction(label: String, action: () -> Unit): Button =
             actionButton(label, action).apply { textSize = 10f; minHeight = dp(42); minimumHeight = dp(42) }
+        val quickScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
         val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val quickItems = listOf(
             "CREATE VIDEO" to { FridayVideoGenerator.show(this) },
             "EDIT VIDEO" to { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
-            "AI VIDEO" to { FridayVideoGenerator.show(this, "Create an original cinematic video with timed scenes and natural dialogue.") },
-            "UPLOAD" to { FridayYoutubeController.show(this) }
+            "GENERATE AI" to { FridayVideoGenerator.show(this, "Create an original cinematic video with timed scenes and natural dialogue.") },
+            "UPLOAD" to { FridayYoutubeController.uploadLatest(this) },
+            "AUTO PUBLISH" to { startActivity(Intent(this, FridayAutomationActivity::class.java)) }
         )
-        quickItems.forEachIndexed { index, item ->
-            quickRow.addView(quickAction(item.first) { item.second() },
-                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                    if (index > 0) marginStart = dp(4)
-                    if (index < quickItems.lastIndex) marginEnd = dp(4)
-                })
+        quickItems.forEach { item ->
+            quickRow.addView(
+                quickAction(item.first) { item.second() }.apply { textSize = 9f; maxLines = 2 },
+                LinearLayout.LayoutParams(dp(84), dp(48)).apply { marginEnd = dp(6) }
+            )
         }
-        content.addView(quickRow, LinearLayout.LayoutParams(-1, -2).apply {
+        quickScroll.addView(quickRow)
+        content.addView(quickScroll, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(10)
         })
 
@@ -791,6 +826,54 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "Passphrase saved locally.", Toast.LENGTH_LONG).show()
                 }
             }.show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showSystemMonitor() {
+        val memoryInfo = android.app.ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memoryInfo)
+        val ramUsed = memoryInfo.totalMem - memoryInfo.availMem
+        val ramPercent = if (memoryInfo.totalMem > 0L)
+            (ramUsed * 100L / memoryInfo.totalMem).toInt() else 0
+        val storage = android.os.StatFs(filesDir.absolutePath)
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryLevel = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val batteryScale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0)
+            "${batteryLevel * 100 / batteryScale}%" else "Unavailable"
+        val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
+        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val network = when {
+            capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi connected"
+            capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Mobile data connected"
+            capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet connected"
+            else -> "No active network detected"
+        }
+        val ai = if (FridayAiSession.isReady()) "Connected" else "Not signed in"
+        val mic = if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+            "Allowed" else "Not allowed"
+        val phrase = if (!voicePrefs.getString("owner_hash", null).isNullOrBlank()) "Configured" else "Not configured"
+        val accessibility = if (FridayAccessibilityService.instance != null) "Enabled" else "Not enabled"
+        val message = """
+            FRIDAY AI Brain: $ai
+            RAM used: $ramPercent% (${android.text.format.Formatter.formatFileSize(this, ramUsed)} / ${android.text.format.Formatter.formatFileSize(this, memoryInfo.totalMem)})
+            App-volume free storage: ${android.text.format.Formatter.formatFileSize(this, storage.availableBytes)}
+            Battery: $batteryPercent
+            Network: $network
+            Microphone permission: $mic
+            Owner passphrase: $phrase
+            FRIDAY Accessibility bridge: $accessibility
+
+            CPU/GPU temperature and utilisation are not exposed to ordinary Android apps here, so FRIDAY does not invent those readings.
+        """.trimIndent()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY • LIVE SYSTEM MONITOR")
+            .setMessage(message)
+            .setNegativeButton("CLOSE", null)
+            .setPositiveButton("ACCESSIBILITY SETTINGS") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
     }
 
     private fun openApp(packageName: String, spokenName: String = "App") {
