@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from friday import main
+from datetime import datetime, timedelta, timezone
 
 
 client = TestClient(main.app)
@@ -26,15 +27,16 @@ def test_research_script_automatically_uses_live_sources(monkeypatch):
 
     async def fake_search(topic=None, market="gold"):
         return [{
-            "title": "Market update",
-            "url": "https://example.com/market-update",
-            "excerpt": "A source-provided market news excerpt.",
+            "title": "Nifty and Sensex market update",
+            "url": "https://www.moneycontrol.com/news/business/markets/nifty-update",
+            "excerpt": "Indian stock market trading activity.",
+            "published_date": datetime.now(timezone.utc).date().isoformat(),
         }]
 
     async def fake_chat(request):
         assert request.agent == "trading"
         assert "Market update" in request.message
-        assert "https://example.com/market-update" in request.message
+        assert "https://www.moneycontrol.com/news/business/markets/nifty-update" in request.message
         return main.ChatResponse(
             reply="Test script with source citation.",
             agent="trading",
@@ -48,6 +50,32 @@ def test_research_script_automatically_uses_live_sources(monkeypatch):
     response = client.post("/trading/research-script", json={"topic": "Nifty"}, headers=auth_headers(monkeypatch))
     assert response.status_code == 200
     assert "source citation" in response.json()["reply"]
+
+
+def test_research_script_rejects_untrusted_or_undated_caller_sources(monkeypatch):
+    monkeypatch.setattr(main, "TAVILY_API_KEY", "test-key")
+    headers = auth_headers(monkeypatch)
+    invalid_sources = [
+        {
+            "title": "Gold price update",
+            "url": "https://example.com/gold",
+            "excerpt": "Gold bullion market update.",
+            "published_date": datetime.now(timezone.utc).date().isoformat(),
+        },
+        {
+            "title": "Gold price update",
+            "url": "https://www.kitco.com/news/gold-price",
+            "excerpt": "Gold bullion market update.",
+            "published_date": None,
+        },
+    ]
+    for source in invalid_sources:
+        response = client.post(
+            "/trading/research-script",
+            json={"market": "gold", "sources": [source]},
+            headers=headers,
+        )
+        assert response.status_code == 400
 
 
 def test_market_source_filter_rejects_linkedin_and_unrelated_pages():
@@ -68,8 +96,14 @@ def test_market_source_filter_rejects_linkedin_and_unrelated_pages():
     )
 
 
-def test_published_date_requires_a_real_non_future_date():
-    assert main._valid_published_date("2026-12-03T09:30:00Z") == "2026-12-03"
+def test_published_date_requires_a_real_recent_non_future_date():
+    today = datetime.now(timezone.utc).date()
+    recent = (today - timedelta(days=3)).isoformat()
+    stale = (today - timedelta(days=8)).isoformat()
+    future = (today + timedelta(days=1)).isoformat()
+    assert main._valid_published_date(recent) == recent
+    assert main._valid_published_date(stale) is None
+    assert main._valid_published_date(future) is None
     assert main._valid_published_date("not-a-date") is None
     assert main._valid_published_date(None) is None
 
