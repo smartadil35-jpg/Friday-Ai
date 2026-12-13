@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
 
         // Attach the complete dashboard before adding the ScrollView to the root.
         // Without this, only the fixed bottom navigation is visible on device.
-        scroll.addView(content, android.widget.ScrollView.LayoutParams(
+        scroll.addView(content, android.view.ViewGroup.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         ))
