@@ -63,10 +63,18 @@ object FridayVideoGenerator {
         layout.addView(ratio)
 
         val dialog = AlertDialog.Builder(context).setTitle("FRIDAY • AI Video Generator")
-            .setMessage("Uses configured Flash models only. Provider queues, limits and charges may apply; check your provider account. No automatic paid fallback.")
+            .setMessage("Choose a configured provider. Save Provider stores your choice for the 4 PM daily automation without starting a paid generation. Generate starts a real provider job; credits or charges may apply.")
             .setView(ScrollView(context).apply { addView(layout) })
-            .setNegativeButton("Cancel", null).setPositiveButton("Generate", null).create()
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Save for Daily Automation", null)
+            .setPositiveButton("Generate", null).create()
         dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                prefs.edit().putInt("provider", provider.selectedItemPosition).apply()
+                val chosen = provider.selectedItem?.toString() ?: "selected provider"
+                Toast.makeText(context, "$chosen saved for FRIDAY daily automation. No video was generated.", Toast.LENGTH_LONG).show()
+                dialog.dismiss()
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val description = prompt.text.toString().trim()
                 if (description.length < 20) {
