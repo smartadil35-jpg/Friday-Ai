@@ -1,12 +1,7 @@
 name: Android Video Studio Build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - ".github/workflows/android-video-studio.yml"
-  workflow_dispatch:
+  workflow_dispatch::
 
 concurrency:
   group: friday-android-build
