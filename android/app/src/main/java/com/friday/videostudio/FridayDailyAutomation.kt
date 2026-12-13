@@ -85,6 +85,32 @@ object FridayAutomationScheduler {
         )
     }
 
+    /** Retry long-running provider jobs and downstream stages without starting duplicate paid jobs. */
+    fun scheduleRetry(context: Context, phase: String, delayMinutes: Long = 15): Boolean {
+        val cutoffHour = when (phase) {
+            "create", "quality", "upload" -> 22
+            else -> return false
+        }
+        val zone = ZoneId.of(ZONE)
+        val now = ZonedDateTime.now(zone)
+        val cutoff = now.withHour(cutoffHour).withMinute(0).withSecond(0).withNano(0)
+        val target = now.plusMinutes(delayMinutes)
+        if (!target.isBefore(cutoff)) return false
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<FridayAutomationWorker>()
+            .setConstraints(constraints)
+            .setInputData(Data.Builder().putString("phase", phase).build())
+            .setInitialDelay(Duration.between(now, target).toMillis().coerceAtLeast(1000), TimeUnit.MILLISECONDS)
+            .addTag("friday_daily_automation")
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "friday_daily_$phase", ExistingWorkPolicy.APPEND_OR_REPLACE, request
+        )
+        return true
+    }
+
     fun timeFor(phase: String): Pair<Int, Int>? =
         stages.firstOrNull { it.first == phase }?.let { it.second to it.third }
 }
@@ -95,6 +121,7 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
     override fun doWork(): Result {
         val phase = inputData.getString("phase") ?: return Result.success()
         val time = FridayAutomationScheduler.timeFor(phase)
+        var retryRequested = false
         try {
             FridayAiSession.initialize(applicationContext)
             val pipelineOn = prefs.getBoolean("pipeline_enabled", false)
@@ -106,17 +133,26 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
                 notify("FRIDAY needs sign-in", "Open AI Brain and sign in again; $phase did not run.")
                 return Result.success()
             }
-            when (phase) {
-                "research" -> researchAndScript()
-                "create" -> createVideo()
-                "quality" -> qualityReview()
-                "upload" -> uploadPrivate()
-                "self_review" -> selfReview()
+            retryRequested = when (phase) {
+                "research" -> { researchAndScript(); false }
+                "create" -> !createVideo()
+                "quality" -> !qualityReview()
+                "upload" -> !uploadPrivate()
+                "self_review" -> { selfReview(); false }
+                else -> false
             }
         } catch (error: Exception) {
             val message = error.message?.take(240) ?: "Unknown error"
             record(phase, "Failed: $message")
             notify("FRIDAY $phase failed", message)
+            val todayStart = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))
+                .toLocalDate().atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
+            retryRequested = when (phase) {
+                "create" -> !prefs.getString("pending_video_job", null).isNullOrBlank()
+                "quality" -> prefs.getLong("latest_video_at", 0L) >= todayStart &&
+                    prefs.getString("latest_quality_review", "").isNullOrBlank()
+                else -> false
+            }
         } finally {
             val stillEnabled = when (phase) {
                 "self_review" -> prefs.getBoolean("self_improve_enabled", true)
@@ -124,7 +160,10 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
                     prefs.getBoolean("auto_private_upload", false)
                 else -> prefs.getBoolean("pipeline_enabled", false)
             }
-            if (time != null && stillEnabled) {
+            if (stillEnabled && retryRequested &&
+                FridayAutomationScheduler.scheduleRetry(applicationContext, phase)) {
+                record(phase, "Still waiting for the previous stage/provider. FRIDAY will retry automatically in about 15 minutes.")
+            } else if (time != null && stillEnabled) {
                 FridayAutomationScheduler.scheduleNext(
                     applicationContext, phase, time.first, time.second
                 )
@@ -149,7 +188,8 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         notify("FRIDAY research ready", "Today's research and script are saved. Video creation starts at 4 PM.")
     }
 
-    private fun createVideo() {
+    /** Returns false only when the provider job or the day's research is still pending. */
+    private fun createVideo(): Boolean {
         val existingJob = prefs.getString("pending_video_job", null)
         val provider: Int
         val jobId: String
@@ -171,7 +211,10 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             record("create", "Resuming existing video generation job $jobId.")
         } else {
             val script = prefs.getString("latest_research_script", "").orEmpty()
-            if (script.isBlank()) throw IllegalStateException("Today's research script is missing. 3 PM research may not have completed.")
+            if (script.isBlank()) {
+                record("create", "Waiting: today's research script is not ready yet.")
+                return false
+            }
             val packagePrompt = """
                 Turn this research into a generation-ready EXACTLY 10-second original vertical teaser clip.
                 Include a clear first-2-second hook, 2-3 timed scenes, natural Hindi/Hinglish dialogue and exact timestamps.
@@ -239,7 +282,14 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             if (videoUrl != null || state in listOf("failed", "error", "cancelled")) break
         }
         if (videoUrl == null) {
-            throw IllegalStateException(providerError ?: "Video job $jobId is still $state. The ID is saved; next run will resume it instead of creating another paid job.")
+            if (state in listOf("failed", "error", "cancelled")) {
+                prefs.edit().remove("pending_video_job")
+                    .remove("pending_video_provider").remove("pending_video_provider_index")
+                    .remove("pending_video_package").apply()
+                throw IllegalStateException(providerError ?: "Video generation job $jobId ended with status $state. The failed job was cleared; no duplicate retry will be charged.")
+            }
+            record("create", "Provider job $jobId is still $state. Saved job will be checked again; no new paid job will be submitted.")
+            return false
         }
 
         val savedName = saveRemoteVideo(videoUrl!!)
@@ -263,14 +313,18 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
             .apply()
         record("create", "Generated a 10-second vertical clip and saved it to Movies/FRIDAY.")
         notify("FRIDAY video ready", "Today's 10-second clip and YouTube SEO draft are saved in Movies/FRIDAY.")
+        return true
     }
 
-    private fun qualityReview() {
+    /** Returns false while today's generated clip has not arrived yet. */
+    private fun qualityReview(): Boolean {
         val script = prefs.getString("latest_research_script", "").orEmpty()
         val metadata = prefs.getString("latest_video_package", "").orEmpty()
-        if (script.isBlank() || metadata.isBlank()) {
-            record("quality", "Skipped: today's script or generated video metadata is missing.")
-            return
+        val todayStart = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))
+            .toLocalDate().atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
+        if (script.isBlank() || metadata.isBlank() || prefs.getLong("latest_video_at", 0L) < todayStart) {
+            record("quality", "Waiting: today's generated video is not ready yet. FRIDAY will retry automatically.")
+            return false
         }
         val prompt = """
             Perform a final script and SEO quality audit for a Hindi/Hinglish educational YouTube Short.
@@ -288,25 +342,34 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         prefs.edit().putString("latest_quality_review", review).apply()
         record("quality", "Script/SEO QA report ready. Rendered media has not been visually inspected by the AI.")
         notify("FRIDAY quality check ready", review.take(220).ifBlank { "Open FRIDAY to review the QA report." })
+        return true
     }
 
-    private fun uploadPrivate() {
+    /** Returns false while the clip or its QA result is still pending. */
+    private fun uploadPrivate(): Boolean {
         if (!prefs.getBoolean("auto_private_upload", false)) {
             record("upload", "Skipped: automatic PRIVATE upload is not enabled.")
-            return
+            return true
         }
         val todayStart = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))
             .toLocalDate().atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant().toEpochMilli()
         val generatedAt = prefs.getLong("latest_video_at", 0L)
         val expectedName = prefs.getString("latest_video_filename", "").orEmpty()
         if (generatedAt < todayStart || expectedName.isBlank()) {
-            throw IllegalStateException("Aaj ka FRIDAY-generated video nahi mila. Purana video auto-upload nahi hoga.")
+            record("upload", "Waiting: today's FRIDAY-generated clip is not ready. Older videos will never be auto-uploaded.")
+            return false
         }
         val qa = prefs.getString("latest_quality_review", "").orEmpty()
+        if (qa.isBlank()) {
+            record("upload", "Waiting: today's quality review is not ready. PRIVATE upload is held.")
+            return false
+        }
         val qaPass = Regex("\\bPASS\\b", RegexOption.IGNORE_CASE).containsMatchIn(qa) &&
             !Regex("NEEDS\\s+FIX|\\bFAIL\\b|NOT\\s+PASS", RegexOption.IGNORE_CASE).containsMatchIn(qa)
         if (!qaPass) {
-            throw IllegalStateException("Quality audit PASS nahi hua. PRIVATE upload roka gaya; pehle QA report check karo.")
+            record("upload", "Blocked: QA did not return PASS. PRIVATE upload was not sent.")
+            notify("FRIDAY upload blocked", "Today's QA did not pass. Review the quality report before uploading.")
+            return true
         }
         if (Build.VERSION.SDK_INT < 29) throw IllegalStateException("Automatic FRIDAY folder upload requires Android 10 or newer.")
         val readPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
@@ -356,6 +419,7 @@ class FridayAutomationWorker(context: Context, params: WorkerParameters) : Worke
         if (uploadError != null) throw IllegalStateException(uploadError!!)
         record("upload", "Uploaded the FRIDAY video to YouTube as PRIVATE. ${uploadUrl.orEmpty()}")
         notify("FRIDAY private upload complete", "Video uploaded as PRIVATE. It is not publicly visible until you change its visibility.")
+        return true
     }
 
     private fun selfReview() {
