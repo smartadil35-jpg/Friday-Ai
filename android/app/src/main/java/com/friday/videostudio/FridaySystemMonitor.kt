@@ -211,6 +211,7 @@ object FridaySystemMonitor {
                 val glyph = when (id) {
                     "youtube" -> "▶"
                     "coding" -> "GH"
+                    "social" -> "◎"
                     "research" -> "⌕"
                     "creative" -> "✦"
                     "trading" -> "↗"
@@ -222,6 +223,14 @@ object FridaySystemMonitor {
                 val node = card(context, accent)
                 val heading = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val logo: android.view.View = when (id) {
+                    "coding" -> ImageView(context).apply {
+                        setImageResource(R.drawable.ic_github)
+                        setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(28, 36, 46))
+                            cornerRadius = dp(context, 8).toFloat()
+                        }
+                    }
                     "youtube" -> ImageView(context).apply {
                         setImageResource(R.drawable.ic_youtube)
                         setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
