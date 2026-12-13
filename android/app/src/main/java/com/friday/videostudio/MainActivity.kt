@@ -654,7 +654,7 @@ class MainActivity : AppCompatActivity() {
         addDashboardRow(
             featureCard(
                 "♛  OWNER PRIVILEGES",
-                "Owner phrase protection: ${if (phraseReady) "Configured" else "Setup required"}\nNo in-app subscription is required for the owner.",
+                "Owner controls are available directly on this device.\nNo passphrase setup or verification required.",
                 "OWNER SETTINGS",
                 Color.rgb(255, 204, 70), art = "owner"
             ) { showOwnerModeDialog() },
