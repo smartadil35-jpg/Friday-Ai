@@ -219,7 +219,7 @@ document.querySelector('#researchBtn').addEventListener('click',async()=>{
    const excerpt=document.createElement('p');excerpt.textContent=source.excerpt||'';
    article.append(title,meta,document.createElement('br'),link,excerpt);researchResults.appendChild(article);
   });
- }catch(e){researchResults.textContent='Research error: '+(e.message||'Please try again.')}
+ }catch(e){logFridayError("Market research",e);researchResults.textContent="Research error: "+(e.message||"Please try again.")}
 });
 const agnesGenerate=document.querySelector('#agnesGenerate');
 const agnesResults=document.querySelector('#agnesResults');
@@ -286,7 +286,7 @@ agnesGenerate.addEventListener('click',async()=>{
    agnesResults.append(row);
    if(item.url){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open / download '+item.label;link.style.display='block';agnesResults.append(link);}
   }
- }catch(e){const error=document.createElement('p');error.textContent='Video generation: '+(e.message||'Please try again.');agnesResults.append(error);}
+ }catch(e){logFridayError("Agnes video generation",e);const error=document.createElement("p");error.textContent="Video generation: "+(e.message||"Please try again.");agnesResults.append(error);}
  finally{agnesGenerate.disabled=false;agnesGenerate.textContent='✨ Generate AI video clip(s)';}
 });
 const cogGenerate=document.querySelector('#cogGenerate'),cogResults=document.querySelector('#cogResults');
@@ -318,7 +318,7 @@ if(cogGenerate&&cogResults){cogGenerate.addEventListener('click',async()=>{
    cogResults.textContent='CogVideoX status: '+state.status+' · checking again…';
   }
   cogResults.textContent='Video abhi processing mein hai. Task ID: '+job.task_id+'. Dobara Generate mat dabana; baad mein status check karna.';
- }catch(e){cogResults.textContent='CogVideoX error: '+(e.message||'Try again later.')}
+ }catch(e){logFridayError("CogVideoX generation",e);cogResults.textContent="CogVideoX error: "+(e.message||"Try again later.")}
  finally{cogGenerate.disabled=false;cogGenerate.textContent='✨ Generate free video · CogVideoX'}
 });}
 const agentRun=document.querySelector('#agentRun');
@@ -363,7 +363,7 @@ document.querySelector('#autoCreateBtn').addEventListener('click',async()=>{
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Auto-create failed');
   const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply;
   researchResults.replaceChildren(pre);
- }catch(e){researchResults.textContent='Auto-create error: '+(e.message||'Try again later.')}
+ }catch(e){logFridayError("Research-to-script",e);researchResults.textContent="Auto-create error: "+(e.message||"Try again later.")}
  finally{btn.disabled=false;btn.textContent='⚡ Auto-create researched Shorts package'}
 });
 document.querySelector('#scriptBtn').addEventListener('click',async()=>{
@@ -376,14 +376,14 @@ document.querySelector('#scriptBtn').addEventListener('click',async()=>{
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Script generation failed');
   const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply;
   researchResults.replaceChildren(pre);
- }catch(e){researchResults.textContent='Script error: '+(e.message||'Check AI provider configuration and quota.')}
+ }catch(e){logFridayError("Shorts script",e);researchResults.textContent="Script error: "+(e.message||"Check AI provider configuration and quota.")}
 });
 const voiceSelect=document.querySelector('#voiceSelect');
 function loadVoices(){if(!('speechSynthesis'in window))return;availableVoices=speechSynthesis.getVoices();const saved=localStorage.getItem('friday_voice_index');const previous=voiceSelect.value;voiceSelect.innerHTML='<option value="">Best available Hindi voice</option>';availableVoices.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=v.name+' ('+v.lang+')';voiceSelect.appendChild(o)});const wanted=saved!==null?saved:previous;if(wanted!==''&&Number(wanted)<availableVoices.length)voiceSelect.value=wanted;else{const best=availableVoices.findIndex(v=>/^hi[-_]IN$/i.test(v.lang)&&/microsoft|google|natural|neural/i.test(v.name));if(best>=0)voiceSelect.value=String(best)}}
 if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 voiceSelect.addEventListener('change',()=>{if(voiceSelect.value!=='')localStorage.setItem('friday_voice_index',voiceSelect.value);else localStorage.removeItem('friday_voice_index')});
 function say(text){transcript.textContent=text;if(!document.querySelector('#speakReplies')?.checked)return;if(!('speechSynthesis'in window)){statusEl.textContent='Speech output is not supported in this browser.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);const chosen=voiceSelect.value!==''?availableVoices[Number(voiceSelect.value)]:null;const lang=/[\\u0900-\\u097F]/.test(text)?'hi-IN':'en-IN';const natural=availableVoices.filter(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2)));const preferred=natural.find(v=>/^hi[-_]IN$/i.test(v.lang)&&/microsoft|google/i.test(v.name))||natural.find(v=>/^hi[-_]IN$/i.test(v.lang)&&/natural|neural/i.test(v.name))||natural.find(v=>/^hi[-_]IN$/i.test(v.lang))||natural[0];u.voice=chosen||preferred||null;u.lang=(u.voice&&u.voice.lang)||lang;u.rate=0.82;u.pitch=1.0;u.volume=1;u.onstart=()=>statusEl.textContent='Friday is speaking…';u.onend=()=>statusEl.textContent='Ready when you are.';speechSynthesis.speak(u)}
-async function reply(raw){const q=raw.toLowerCase().replace(/^friday[ ,]*/,'').trim();let answer;const base=localStorage.getItem('friday_backend_url');if(base&&q&&!/\\b(time|clock|date|day|help|what can you do)\\b/.test(q)){statusEl.textContent='Friday is thinking…';try{const r=await secureFetch(base+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:raw})});const d=await r.json();if(!r.ok)throw Error(d.detail||'AI server error');say(d.reply);statusEl.textContent='Answered by '+d.agent_name;return}catch(e){const msg=e&&e.message?e.message:'Unknown connection error';say('Friday error: '+msg);statusEl.textContent='AI request failed. Check the message above.';return}}
+async function reply(raw){const q=raw.toLowerCase().replace(/^friday[ ,]*/,'').trim();let answer;const base=localStorage.getItem('friday_backend_url');if(base&&q&&!/\\b(time|clock|date|day|help|what can you do)\\b/.test(q)){statusEl.textContent='Friday is thinking…';try{const r=await secureFetch(base+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:raw})});const d=await r.json();if(!r.ok)throw Error(d.detail||'AI server error');say(d.reply);statusEl.textContent='Answered by '+d.agent_name;return}catch(e){logFridayError("AI chat",e);const msg=e&&e.message?e.message:"Unknown connection error";say("Friday error: "+msg);statusEl.textContent='AI request failed. Check the message above.';return}}
 if(!q){answer="I didn't catch that. Please say it again."}
 else if(/\b(time|clock)\b/.test(q)){answer='Abhi samay hai '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})+'.'}
 else if(/\b(date|day)\b/.test(q)){answer='Aaj '+new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' hai.'}
