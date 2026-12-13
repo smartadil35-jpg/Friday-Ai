@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.0
+## Implemented in version 0.9.4
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service.
@@ -10,6 +10,14 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Locally stored owner passphrase hash (PBKDF2 with random salt). This is a passphrase check, **not speaker biometric recognition**.
 - Authenticated FRIDAY AI Brain chat. After signing in, an in-memory session can answer unrecognized natural-language voice commands.
 - Text-to-speech uses the selected language where the Android TTS engine supports it.
+
+### Agent Network & System Diagnostics
+- The main screen includes an **Agent Network & Error Monitor** entry.
+- After connecting with the HTTPS backend and FRIDAY login, it checks the public API health and protected diagnostics endpoint.
+- Displays the registered specialist prompt profiles, including YouTube Studio and Instagram Studio with their brand marks, plus provider-key presence flags and configuration warnings.
+- The diagnostics response contains only configuration booleans and public agent metadata; it never returns provider key values.
+- Recent errors from supported native AI and diagnostics flows are retained in memory for the current app process only.
+- YouTube direct OAuth upload and Instagram publishing remain unlinked until their official integrations and account permissions are configured.
 
 ### Supported phone actions
 - Launch YouTube, Instagram, WhatsApp, Chrome, Maps, Gmail, Telegram, Contacts and Camera (where installed).
