@@ -1,7 +1,7 @@
 name: Android Video Studio Build
 
 on:
-  workflow_dispatch::
+  workflow_dispatch:
 
 concurrency:
   group: friday-android-build
