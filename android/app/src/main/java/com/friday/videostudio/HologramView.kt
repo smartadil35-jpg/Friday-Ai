@@ -3,8 +3,7 @@ package com.friday.videostudio
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.drawable.Drawable
 import android.graphics.RectF
 import android.view.View
 import kotlin.math.sin
@@ -16,8 +15,8 @@ class HologramView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
     }
     private var phase = 0f
-    private val selectedFridayLogo: Bitmap? =
-        BitmapFactory.decodeResource(context.resources, R.drawable.friday_selected_logo)
+    private val selectedFridayLogo: Drawable? =
+        context.getDrawable(R.drawable.friday_neural_logo)
 
     private fun drawAndroidAvatar(canvas: Canvas, cx: Float, centerY: Float) {
         val face = RectF(cx - 43f, centerY - 57f, cx + 43f, centerY + 56f)
@@ -163,7 +162,14 @@ class HologramView(context: Context) : View(context) {
             paint.style = Paint.Style.FILL
             paint.alpha = 242
             paint.color = 0xFFFFFFFF.toInt()
-            canvas.drawBitmap(logo, null, logoRect, paint)
+            val save = canvas.save()
+            canvas.clipRect(logoRect)
+            logo.setBounds(
+                logoRect.left.toInt(), logoRect.top.toInt(),
+                logoRect.right.toInt(), logoRect.bottom.toInt()
+            )
+            logo.draw(canvas)
+            canvas.restoreToCount(save)
         } else {
             drawAndroidAvatar(canvas, cx, cy - 24f)
         }
