@@ -1,6 +1,11 @@
 name: Android Video Studio Build
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-video-studio.yml"
   workflow_dispatch:
 
 permissions:
