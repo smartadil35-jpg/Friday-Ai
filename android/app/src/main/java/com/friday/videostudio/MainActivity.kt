@@ -156,6 +156,39 @@ class MainActivity : AppCompatActivity() {
         drawerContent.addView(actionButton("SPECIALIST AGENT HUB") {
             startActivity(Intent(this, FridayAgentHubActivity::class.java))
         })
+        drawerContent.addView(sectionTitle("FRIDAY COMMAND MENU"))
+        drawerContent.addView(actionButton("⌂  HOME DASHBOARD") {
+            drawerScroll.visibility = android.view.View.GONE
+            scroll.smoothScrollTo(0, 0)
+        })
+        drawerContent.addView(actionButton("▦  AI AGENTS  •  10 SPECIALISTS") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java))
+        })
+        drawerContent.addView(actionButton("◷  DAILY AUTOMATION") {
+            startActivity(Intent(this, FridayAutomationActivity::class.java))
+        })
+        drawerContent.addView(actionButton("▣  VIDEO STUDIO  •  CREATE / EDIT") {
+            startActivity(Intent(this, FridayProEditorActivity::class.java))
+        })
+        drawerContent.addView(actionButton("▶  YOUTUBE SETUP") { FridayYoutubeController.show(this) })
+        drawerContent.addView(actionButton("◎  SOCIAL MEDIA") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java).putExtra("agent_id", "instagram_manager"))
+        })
+        drawerContent.addView(actionButton("✎  CONTENT CREATOR") { FridayVideoGenerator.show(this) })
+        drawerContent.addView(actionButton("⌁  TRADING & FINANCE") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java).putExtra("agent_id", "trading"))
+        })
+        drawerContent.addView(actionButton("⌕  RESEARCH & TRENDS") {
+            startActivity(Intent(this, FridayAgentHubActivity::class.java).putExtra("agent_id", "research"))
+        })
+        drawerContent.addView(actionButton("✧  SELF IMPROVEMENT") { startActivity(Intent(this, FridayAutomationActivity::class.java)) })
+        drawerContent.addView(actionButton("▣  DEVICE CONTROL") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        drawerContent.addView(actionButton("☁  FILES & CLOUD  •  GALLERY IMPORT") { chooseVideo() })
+        drawerContent.addView(actionButton("⚙  SETTINGS") {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        })
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -173,7 +206,7 @@ class MainActivity : AppCompatActivity() {
             text = "AI ASSISTANT"
             textSize = 9f
             letterSpacing = 0.12f
-            setTextColor(Color.rgb(105, 171, 195))
+            setTextColor(Color.rgb(255, 108, 225))
         })
         top.addView(actionButton("☰") {
             drawerScroll.visibility = if (drawerScroll.visibility == android.view.View.VISIBLE)
@@ -593,8 +626,32 @@ class MainActivity : AppCompatActivity() {
         drawerContent.addView(sectionTitle("VIDEO / CREATOR STUDIO"))
         drawerContent.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
-        content.addView(actionButton("◉  TAP TO TALK TO FRIDAY") { listen() },
-            LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(14); bottomMargin = dp(14) })
+        val voiceDock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
+                colors = intArrayOf(Color.rgb(48, 4, 48), Color.rgb(13, 4, 20))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(255, 48, 210))
+            }
+        }
+        voiceDock.addView(actionButton("VISION") { chooseVideo() },
+            LinearLayout.LayoutParams(0, dp(46), 0.85f).apply { marginEnd = dp(5) })
+        voiceDock.addView(actionButton("◉  TAP TO TALK") { listen() },
+            LinearLayout.LayoutParams(0, dp(52), 1.7f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        voiceDock.addView(actionButton("CAMERA") { openCamera() },
+            LinearLayout.LayoutParams(0, dp(46), 0.85f).apply { marginStart = dp(5) })
+        content.addView(voiceDock,
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(6) })
+        content.addView(TextView(this).apply {
+            text = "Tap to Talk to FRIDAY  •  Say Hey FRIDAY when background listening is enabled"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(238, 172, 226))
+            setPadding(0, dp(4), 0, dp(12))
+        })
         content.addView(TextView(this).apply {
             text = "F R I D A Y   //   SYSTEMS READY"
             textSize = 10f
@@ -630,15 +687,22 @@ class MainActivity : AppCompatActivity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        navDock.addView(navItem("⌂\nHOME") { scroll.smoothScrollTo(0, 0) },
+        navDock.addView(navItem("⌂\\nHOME") { scroll.smoothScrollTo(0, 0) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("✧\nSTUDIO") { FridayVideoGenerator.show(this) },
+        navDock.addView(navItem("✧\\nSTUDIO") { FridayVideoGenerator.show(this) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◷\nAUTOMATION") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
+        navDock.addView(navItem("◷\\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◇\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
+        navDock.addView(navItem("◇\\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▦\nMORE") { drawerScroll.visibility = android.view.View.VISIBLE },
+        navDock.addView(navItem("▥\\nANALYTICS") {
+            FridayYoutubeController.analytics(this) { message ->
+                runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+            }
+        }, LinearLayout.LayoutParams(0, -1, 1f))
+        navDock.addView(navItem("▦\\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
+            LinearLayout.LayoutParams(0, -1, 1f))
+        navDock.addView(navItem("♛\\nPRO") { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(navDock, android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM).apply {
             setMargins(dp(10), 0, dp(10), dp(6))
