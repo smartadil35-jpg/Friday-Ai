@@ -450,7 +450,10 @@ class MainActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(preview)
-        }.onFailure { status.text = "No compatible video player found: ${it.message}" }
+        }.onFailure {
+            FridaySystemMonitor.recordError("Video preview", it.message ?: "No compatible video player")
+            status.text = "No compatible video player found: ${it.message}"
+        }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -488,10 +491,12 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (e: Exception) {
                     tempFile.delete()
+                    FridaySystemMonitor.recordError("Video export save", e.message ?: "Gallery save failed")
                     status.text = "Gallery save failed: ${e.message}"
                 }
             }
             override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {
+                FridaySystemMonitor.recordError("Video export", exportException.message ?: "Media3 export failed")
                 status.text = "Export failed: ${exportException.message}"
                 tempFile.delete()
             }
@@ -543,6 +548,7 @@ class MainActivity : AppCompatActivity() {
             val edited = editedBuilder.build()
             transformer?.start(edited, tempFile.absolutePath)
         } catch (e: Exception) {
+            FridaySystemMonitor.recordError("Video export start", e.message ?: "Could not start export")
             status.text = "Export start failed: ${e.message}"
             tempFile.delete()
         }
