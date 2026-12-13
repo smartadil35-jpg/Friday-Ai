@@ -229,6 +229,18 @@ class MainActivity : AppCompatActivity() {
         statusCard.addView(status)
         content.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
+        val monitorCard = panel()
+        monitorCard.addView(sectionTitle("AGENT NETWORK / SYSTEM DIAGNOSTICS"))
+        monitorCard.addView(TextView(this).apply {
+            text = "Connected specialist map, real backend health, provider configuration, warnings and recent app errors."
+            textSize = 11f
+            setTextColor(Color.rgb(151, 178, 201))
+        })
+        monitorCard.addView(actionButton("🧠  Open Agent Network & Error Monitor") {
+            FridaySystemMonitor.show(this)
+        })
+        content.addView(monitorCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
         val voiceCard = panel()
         voiceCard.addView(sectionTitle("VOICE & SECURITY"))
         voiceCard.addView(TextView(this).apply {
