@@ -375,11 +375,151 @@ class MainActivity : AppCompatActivity() {
         val micReady = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val deviceReady = FridayAccessibilityService.instance != null
 
+        // Small, original neon illustrations are drawn natively for each feature card.
+        // They are real Android artwork, not a screenshot pasted into the dashboard.
+        fun featureArtwork(kind: String, accent: Int): android.view.View =
+            object : android.view.View(this) {
+                private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    val w = width.toFloat()
+                    val h = height.toFloat()
+                    if (w <= 0f || h <= 0f) return
+                    val cx = w / 2f
+                    val cy = h / 2f
+                    val unit = minOf(w, h)
+                    val bg = android.graphics.RectF(0f, 0f, w, h)
+                    p.style = android.graphics.Paint.Style.FILL
+                    p.shader = android.graphics.LinearGradient(0f, 0f, w, h,
+                        intArrayOf(Color.rgb(48, 7, 54), Color.rgb(8, 8, 24)),
+                        null, android.graphics.Shader.TileMode.CLAMP)
+                    canvas.drawRoundRect(bg, dp(13).toFloat(), dp(13).toFloat(), p)
+                    p.shader = null
+                    p.color = accent
+                    p.alpha = 35
+                    canvas.drawCircle(cx, cy, unit * 0.43f, p)
+                    p.alpha = 255
+                    p.style = android.graphics.Paint.Style.STROKE
+                    p.strokeWidth = dp(1.2).toFloat()
+                    canvas.drawCircle(cx, cy, unit * 0.39f, p)
+                    p.alpha = 110
+                    p.strokeWidth = dp(0.8).toFloat()
+                    canvas.drawCircle(cx, cy, unit * 0.31f, p)
+                    p.alpha = 255
+                    p.style = android.graphics.Paint.Style.STROKE
+                    p.strokeWidth = dp(2).toFloat()
+                    p.strokeCap = android.graphics.Paint.Cap.ROUND
+                    p.strokeJoin = android.graphics.Paint.Join.ROUND
+                    val s = unit / 64f
+                    canvas.save()
+                    canvas.translate(cx, cy)
+                    canvas.scale(s, s)
+                    fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+                        canvas.drawLine(x1, y1, x2, y2, p)
+                    }
+                    fun circle(x: Float, y: Float, r: Float, fill: Boolean = false) {
+                        p.style = if (fill) android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
+                        canvas.drawCircle(x, y, r, p)
+                        p.style = android.graphics.Paint.Style.STROKE
+                    }
+                    fun rr(l: Float, t: Float, r: Float, b: Float, radius: Float, fill: Boolean = false) {
+                        p.style = if (fill) android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
+                        canvas.drawRoundRect(l, t, r, b, radius, radius, p)
+                        p.style = android.graphics.Paint.Style.STROKE
+                    }
+                    when (kind) {
+                        "agents", "learning" -> {
+                            circle(0f, -1f, 12f)
+                            circle(-5f, -3f, 2.5f, true); circle(5f, -3f, 2.5f, true)
+                            line(-8f, 5f, -3f, 8f); line(-3f, 8f, 3f, 8f); line(3f, 8f, 8f, 5f)
+                            listOf(-1, 0, 1).forEach { i ->
+                                val x = i * 15f
+                                line(x, -19f, x, -14f); circle(x, -22f, 2f, true)
+                            }
+                            if (kind == "learning") {
+                                line(-19f, 17f, 0f, 21f); line(0f, 21f, 19f, 17f)
+                                line(0f, 21f, 0f, 12f)
+                            }
+                        }
+                        "monitor" -> {
+                            rr(-17f, -16f, 17f, 13f, 4f)
+                            line(-6f, 13f, -6f, 19f); line(6f, 13f, 6f, 19f); line(-11f, 20f, 11f, 20f)
+                            line(-11f, 5f, -5f, -2f); line(-5f, -2f, 1f, 3f); line(1f, 3f, 10f, -8f)
+                            circle(10f, -8f, 2f, true)
+                        }
+                        "video" -> {
+                            rr(-19f, -14f, 19f, 15f, 4f)
+                            line(-12f, -14f, -7f, -20f); line(-2f, -14f, 3f, -20f); line(8f, -14f, 13f, -20f)
+                            val path = android.graphics.Path().apply {
+                                moveTo(-4f, -7f); lineTo(9f, 0f); lineTo(-4f, 7f); close()
+                            }
+                            p.style = android.graphics.Paint.Style.FILL
+                            canvas.drawPath(path, p)
+                            p.style = android.graphics.Paint.Style.STROKE
+                        }
+                        "voice" -> {
+                            rr(-6f, -20f, 6f, 9f, 6f)
+                            canvas.drawArc(-13f, -7f, 13f, 17f, 0f, 180f, false, p)
+                            line(0f, 17f, 0f, 22f); line(-8f, 22f, 8f, 22f)
+                            listOf(0, 1, 2, 3, 4).forEach { i ->
+                                val x = -22f + i * 11f
+                                val bar = floatArrayOf(6f, 12f, 18f, 12f, 6f)[i]
+                                line(x, -bar / 2f, x, bar / 2f)
+                            }
+                        }
+                        "social" -> {
+                            val nodes = listOf(-15f to -12f, 15f to -12f, 0f to 15f)
+                            line(-15f, -12f, 15f, -12f); line(-15f, -12f, 0f, 15f); line(15f, -12f, 0f, 15f)
+                            nodes.forEach { circle(it.first, it.second, 7f, true) }
+                            circle(0f, -12f, 2f, true); circle(-15f, -12f, 2f, true); circle(15f, -12f, 2f, true)
+                        }
+                        "trading" -> {
+                            line(-21f, 19f, 21f, 19f); line(-21f, 19f, -21f, -17f)
+                            val bars = listOf(-14f to 12f, -5f to 21f, 4f to 29f, 13f to 17f)
+                            bars.forEach { (x, top) -> rr(x, 18f-top, x+6f, 18f, 2f, true) }
+                            line(-16f, -4f, -6f, -10f); line(-6f, -10f, 3f, -5f); line(3f, -5f, 17f, -17f)
+                        }
+                        "device" -> {
+                            rr(-13f, -22f, 13f, 22f, 5f)
+                            line(-5f, -15f, 5f, -15f); circle(0f, 16f, 1.8f, true)
+                            line(-7f, -4f, 7f, -4f); line(-7f, 2f, 7f, 2f); line(-7f, 8f, 3f, 8f)
+                        }
+                        "files" -> {
+                            val path = android.graphics.Path().apply {
+                                moveTo(-21f, -12f); lineTo(-5f, -12f); lineTo(0f, -6f)
+                                lineTo(21f, -6f); lineTo(17f, 17f); lineTo(-19f, 17f); close()
+                            }
+                            canvas.drawPath(path, p)
+                            line(-18f, -1f, 17f, -1f)
+                            line(-10f, 6f, 10f, 6f)
+                        }
+                        "owner" -> {
+                            val path = android.graphics.Path().apply {
+                                moveTo(0f, -22f); lineTo(18f, -15f); lineTo(16f, 7f)
+                                lineTo(0f, 21f); lineTo(-16f, 7f); lineTo(-18f, -15f); close()
+                            }
+                            canvas.drawPath(path, p)
+                            rr(-9f, -2f, 9f, 12f, 3f)
+                            canvas.drawArc(-6f, -12f, 6f, 2f, 180f, 180f, false, p)
+                            circle(0f, 4f, 2f, true)
+                        }
+                        else -> {
+                            circle(0f, 0f, 16f)
+                            circle(0f, 0f, 7f)
+                            line(-23f, 0f, -16f, 0f); line(16f, 0f, 23f, 0f)
+                            line(0f, -23f, 0f, -16f); line(0f, 16f, 0f, 23f)
+                        }
+                    }
+                    canvas.restore()
+                }
+            }
+        }
         fun featureCard(
             title: String,
             detail: String,
             actionLabel: String,
             accent: Int = Color.rgb(255, 65, 214),
+            art: String = "core",
             action: () -> Unit
         ): LinearLayout {
             val card = panel().apply {
@@ -400,14 +540,21 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(accent)
                 setPadding(0, 0, 0, dp(7))
             })
-            card.addView(TextView(this).apply {
+            val detailRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            detailRow.addView(featureArtwork(art, accent),
+                LinearLayout.LayoutParams(dp(62), dp(66)).apply { marginEnd = dp(8) })
+            detailRow.addView(TextView(this).apply {
                 text = detail
-                textSize = 10f
-                maxLines = 4
+                textSize = 9.2f
+                maxLines = 5
                 minLines = 3
                 setTextColor(Color.rgb(239, 221, 240))
                 setLineSpacing(dp(2).toFloat(), 1f)
-            }, LinearLayout.LayoutParams(-1, 0, 1f))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(detailRow, LinearLayout.LayoutParams(-1, 0, 1f))
             card.addView(actionButton(actionLabel) { action() },
                 LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
             return card
@@ -442,13 +589,13 @@ class MainActivity : AppCompatActivity() {
             featureCard(
                 "✧  AI AGENTS  •  10 SPECIALISTS",
                 "Research • Script • Video • Editor • YouTube\nInstagram • Facebook • X • Trading • Upwork",
-                "OPEN AGENTS"
+                "OPEN AGENTS", art = "agents"
             ) { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             featureCard(
                 "▣  SYSTEM MONITOR",
                 "AI Brain: ${if (aiReady) "Connected" else "Sign-in needed"}\nRAM: $ramUsedPct% used\nFree storage: $freeStorage\nBattery and network: live",
                 "VIEW LIVE STATUS",
-                Color.rgb(65, 190, 255)
+                Color.rgb(65, 190, 255), art = "monitor"
             ) { showSystemMonitor() }
         )
 
@@ -456,13 +603,13 @@ class MainActivity : AppCompatActivity() {
             featureCard(
                 "▤  VIDEO EDITOR PRO",
                 "Multi-clip editor • Trim • Crop • Audio\nAI Edit Director and export controls",
-                "OPEN VIDEO EDITOR"
+                "OPEN VIDEO EDITOR", art = "video"
             ) { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
             featureCard(
                 "◉  VOICE ASSISTANT",
                 "Microphone: ${if (micReady) "Allowed" else "Permission needed"}\nOwner phrase: ${if (phraseReady) "Configured" else "Not set"}\nHinglish / Hindi / Urdu / English",
                 "OWNER PHRASE",
-                Color.rgb(65, 190, 255)
+                Color.rgb(65, 190, 255), art = "voice"
             ) { showOwnerPassphraseDialog() }
         )
 
@@ -470,7 +617,7 @@ class MainActivity : AppCompatActivity() {
             featureCard(
                 "◎  SOCIAL AUTOMATION",
                 "Instagram • Facebook • X / Twitter\nPrepare posts, Reels, threads and calendars. Publishing needs approved official connections.",
-                "OPEN SOCIAL AGENTS"
+                "OPEN SOCIAL AGENTS", art = "social"
             ) {
                 startActivity(Intent(this, FridayAgentHubActivity::class.java)
                     .putExtra("agent_id", "instagram_manager"))
@@ -479,7 +626,7 @@ class MainActivity : AppCompatActivity() {
                 "⌁  TRADING & FINANCE",
                 "Trading education • Market research\nRisk-aware explainers and finance learning. No automatic trades.",
                 "OPEN TRADING",
-                Color.rgb(65, 225, 175)
+                Color.rgb(65, 225, 175), art = "trading"
             ) {
                 startActivity(Intent(this, FridayAgentHubActivity::class.java)
                     .putExtra("agent_id", "trading"))
@@ -491,12 +638,12 @@ class MainActivity : AppCompatActivity() {
                 "▣  DEVICE CONTROL",
                 "Accessibility bridge: ${if (deviceReady) "Enabled" else "Not enabled"}\nPhone actions require Android permission.",
                 "OPEN DEVICE SETTINGS",
-                Color.rgb(65, 190, 255)
+                Color.rgb(65, 190, 255), art = "device"
             ) { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             featureCard(
                 "▰  FILE MANAGEMENT",
                 "Import videos from Gallery\nPreview and export approved edits to Movies/FRIDAY.",
-                "OPEN GALLERY"
+                "OPEN GALLERY", art = "files"
             ) { chooseVideo() }
         )
 
@@ -505,13 +652,13 @@ class MainActivity : AppCompatActivity() {
                 "♛  OWNER PRIVILEGES",
                 "Owner phrase protection: ${if (phraseReady) "Configured" else "Setup required"}\nNo in-app subscription is required for the owner.",
                 "OWNER SETTINGS",
-                Color.rgb(255, 204, 70)
+                Color.rgb(255, 204, 70), art = "owner"
             ) { showOwnerPassphraseDialog() },
             featureCard(
                 "✦  LEARNING & GROWTH",
                 "Ask FRIDAY AI Brain for explanations, study plans, skills and improvement ideas.",
                 "OPEN AI BRAIN",
-                Color.rgb(65, 190, 255)
+                Color.rgb(65, 190, 255), art = "learning"
             ) { FridayBrain.show(this) }
         )
 
