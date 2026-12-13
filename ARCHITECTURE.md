@@ -36,6 +36,7 @@ There is no fixed maximum number of specialist agents. Add a specialist when it 
 - Presentation: create slide decks.
 - Image/Media: create or edit media through authorized providers.
 - Video/YouTube: scripts, storyboards, editing pipeline, metadata; publishing only after exact approval.
+- Instagram Studio: original Reels concepts, hooks, captions and hashtags; publishing only through an approved, connected integration.
 - Finance Admin: budgeting and calculations only; no autonomous transfers, purchases, loans or trades.
 - Device Assistant: Android intents and supported settings only, with OS permission and user confirmation.
 - Security: permission checks, secret scanning, prompt-injection defense and audit.
@@ -85,14 +86,15 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - Logs without secrets or unnecessary personal data.
 - Honest status: planned, implemented, tested, blocked, or failed.
 
-## Current status (2026-12-08)
+## Current status (2026-12-13)
 - Mobile PWA: existing dashboard remains available for agent/workflow and server settings. It is separate from the native Android app.
 - Backend: authenticated chat, bounded specialist orchestration, live research routes and provider adapters are implemented. External provider health/quotas depend on deployment configuration and live service status.
-- Specialist roles: eight prompt profiles exist; they are not eight independent autonomous services.
+- Specialist roles: nine prompt profiles exist, including YouTube Studio and Instagram Studio; they are not independent autonomous services.
 - Orchestration: deterministic plans and sequential specialist hand-off are implemented with stop-on-failure; no automatic paid-model fallback.
-- Native Android app v0.8.0: wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll, explicit read-screen, tap-by-visible-label and non-password text-entry actions.
+- Native Android app v0.9.4 (CI build pending): wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll, explicit read-screen, tap-by-visible-label and non-password text-entry actions.
 - Native device actions: supported app launches, Home/Back/Recents/Notifications/Quick Settings/Lock Screen/Power Menu/scroll, volume, time, battery status, flashlight (camera permission), and dialer launch for a phone number.
 - Native Video Studio: gallery selection, preview, trim start/end, remove original audio, output resolution selection, aspect-ratio crop, MP4 export. AI video can submit to Agnes Flash or CogVideoX Flash, poll provider status, and save completed clips to Movies/FRIDAY.
+- Native Agent Network & Diagnostics: signed-session health checks, nine registered specialist profiles, provider-secret presence flags, configuration warnings, and a session-local error log. No secret values are returned to the app.
 - CI: GitHub Actions compiles debug APKs. The latest release build must be checked by commit SHA; compilation does not prove real-device behavior or provider availability.
 - Not implemented: speaker biometric verification, unrestricted third-party UI control, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish).
 - User setup still required: enable Accessibility and microphone/camera permissions as needed; configure Render login, LLM provider and either Agnes or CogVideoX provider secret. Never place API keys in this public repository.
