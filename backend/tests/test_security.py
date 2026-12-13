@@ -59,6 +59,23 @@ def test_wrong_password_is_rejected_without_session(monkeypatch):
     assert "access_token" not in response.json()
 
 
+def test_video_submission_and_polling_routes_are_rate_limited():
+    protected_video_routes = {
+        "/trading/video/create", "/trading/video/status",
+        "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
+        "/trading/video/kie/create", "/trading/video/kie/status",
+    }
+    assert protected_video_routes <= main._RATE_LIMIT_PATHS
+
+
+def test_video_provider_links_must_be_safe_https_urls():
+    assert main._safe_provider_video_url("https://cdn.example.org/video.mp4") == "https://cdn.example.org/video.mp4"
+    assert main._safe_provider_video_url("http://cdn.example.org/video.mp4") is None
+    assert main._safe_provider_video_url("javascript:alert(1)") is None
+    assert main._safe_provider_video_url("https://user:pass@example.org/video.mp4") is None
+    assert main._safe_provider_video_url(None) is None
+
+
 def test_login_attempts_are_rate_limited(monkeypatch):
     configure_auth(monkeypatch)
     main._request_times.clear()
