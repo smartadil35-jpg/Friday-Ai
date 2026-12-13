@@ -91,6 +91,8 @@ AGENTS = {
         "You are FRIDAY's creative specialist. Produce original, audience-aware work and follow the user's requested format."),
     "youtube": Agent("YouTube Studio", "Video ideas, scripts, titles, descriptions, and channel strategy",
         "You are FRIDAY's YouTube specialist. Give practical creator advice. Do not promise virality or guaranteed earnings."),
+    "social": Agent("Instagram Studio", "Instagram Reels ideas, hooks, captions, hashtags, and publishing preparation",
+        "You are FRIDAY's Instagram specialist. Create original Reels concepts, concise hooks, captions, and relevant hashtags. Do not promise virality or automatic publishing. Clearly state that publishing requires an authorized Instagram integration and user approval."),
     "trading": Agent("Trading Education Studio", "India-focused trading education, safe Shorts scripts, and market explainers",
         TRADING_PROMPT),
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
@@ -111,6 +113,7 @@ def choose_agent(message: str) -> str:
         return "trading"
 
     rules = [
+        ("social", ("instagram", "insta", "reels")),
         ("youtube", ("youtube", "thumbnail", "video idea", "views", "channel", "shorts")),
         ("coding", ("code", "python", "javascript", "bug", "github", "program", "api")),
         ("research", ("research", "compare", "latest", "source", "investigate")),
