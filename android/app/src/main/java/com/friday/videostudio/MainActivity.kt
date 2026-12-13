@@ -203,7 +203,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
-            text = "AI ASSISTANT"
+            text = "AI COMMAND CENTER"
             textSize = 9f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(255, 108, 225))
@@ -214,18 +214,18 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginEnd = dp(10) })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● STANDBY"
-            textSize = 10f
-            setTextColor(Color.rgb(89, 235, 178))
+            text = "♛ OWNER: ADIL"
+            textSize = 9f
+            setTextColor(Color.WHITE)
             setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(13, 48, 43)); cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), Color.rgb(42, 145, 115))
+                setColor(Color.rgb(58, 7, 56)); cornerRadius = dp(30).toFloat()
+                setStroke(dp(1), Color.rgb(255, 55, 215))
             }
         })
         content.addView(top)
         content.addView(TextView(this).apply {
-            text = "PINK NEURAL CORE  /  VOICE • DEVICE • CREATION"
+            text = "V3.0 ULTIMATE  /  AI • VOICE • DEVICE • CREATION"
             textSize = 10f
             letterSpacing = 0.08f
             setTextColor(Color.rgb(255, 99, 225))
@@ -568,44 +568,66 @@ class MainActivity : AppCompatActivity() {
         val navDock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
                 orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
-                colors = intArrayOf(Color.rgb(34, 7, 42), Color.rgb(8, 3, 13))
+                colors = intArrayOf(Color.rgb(37, 6, 44), Color.rgb(7, 3, 13))
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(225, 48, 190))
+                setStroke(dp(1), Color.rgb(255, 54, 213))
             }
         }
         fun navItem(label: String, action: () -> Unit): TextView = TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
-            textSize = 8.5f
+            textSize = 7.2f
             maxLines = 2
             includeFontPadding = false
+            letterSpacing = 0.01f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setPadding(dp(1), dp(6), dp(1), dp(6))
+            setPadding(dp(1), dp(5), dp(1), dp(5))
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
-        navDock.addView(navItem("⌂\nHOME") { scroll.smoothScrollTo(0, 0) },
+        navDock.addView(navItem("⌂\\nHOME") { scroll.smoothScrollTo(0, 0) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("✧\nSTUDIO") { FridayVideoGenerator.show(this) },
+        navDock.addView(navItem("◇\\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◷\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
+        navDock.addView(navItem("▣\\nSTUDIO") { FridayVideoGenerator.show(this) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("◇\nAGENTS") { startActivity(Intent(this, FridayAgentHubActivity::class.java)) },
+        navDock.addView(navItem("∞\\nAUTO") { startActivity(Intent(this, FridayAutomationActivity::class.java)) },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▥\nANALYTICS") {
+        val coreButton = TextView(this).apply {
+            text = "F"
+            gravity = Gravity.CENTER
+            textSize = 20f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                colors = intArrayOf(Color.rgb(255, 54, 218), Color.rgb(83, 7, 85))
+                setStroke(dp(2), Color.rgb(255, 174, 242))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { listen() }
+        }
+        navDock.addView(coreButton, LinearLayout.LayoutParams(0, dp(44), 1.15f).apply {
+            marginStart = dp(2); marginEnd = dp(2)
+        })
+        navDock.addView(navItem("▥\\nDATA") {
             FridayYoutubeController.analytics(this) { message ->
                 runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
             }
         }, LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("▦\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
+        navDock.addView(navItem("▦\\nTOOLS") { drawerScroll.visibility = android.view.View.VISIBLE },
             LinearLayout.LayoutParams(0, -1, 1f))
-        navDock.addView(navItem("♛\nPRO") { startActivity(Intent(this, FridayProEditorActivity::class.java)) },
+        navDock.addView(navItem("▤\\nFILES") { chooseVideo() },
             LinearLayout.LayoutParams(0, -1, 1f))
+        navDock.addView(navItem("⚙\\nSETTINGS") {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        }, LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(navDock, android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM).apply {
             setMargins(dp(10), 0, dp(10), dp(6))
         })
