@@ -150,7 +150,7 @@ class MainActivity : AppCompatActivity() {
         })
         top.addView(brand)
         top.addView(TextView(this).apply {
-            text = "● LOCAL READY"
+            text = "● CORE STANDBY"
             textSize = 11f
             setTextColor(Color.rgb(89, 235, 178))
             setPadding(dp(10), dp(7), dp(10), dp(7))
@@ -373,7 +373,7 @@ class MainActivity : AppCompatActivity() {
         content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         content.addView(TextView(this).apply {
-            text = "F R I D A Y   //   SYSTEMS READY"
+            text = "F R I D A Y   //   CORE LOADED • SETUP REQUIRED"
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(87, 121, 146))
