@@ -282,6 +282,14 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Camera permission already granted. Say: Friday, flashlight on.", Toast.LENGTH_LONG).show()
             }
         })
+        phoneCard.addView(actionButton("Allow screen brightness control") {
+            if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.System.canWrite(this)) {
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")))
+            } else {
+                Toast.makeText(this, "Brightness permission already allowed.", Toast.LENGTH_LONG).show()
+            }
+        })
         phoneCard.addView(actionButton("Enable FRIDAY screen & device control") {
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
             status.text = "FRIDAY service enable karo. Screen labels sirf explicit Read screen/Tap command par access hote hain; sensitive actions blocked hain."
