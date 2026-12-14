@@ -58,7 +58,7 @@ object FridayBrain {
                 setHintTextColor(Color.rgb(130, 157, 179))
             }
 
-        lateinit var renderChat: (String, String) -> Unit
+        var renderChat: ((String, String) -> Unit)? = null
 
         fun showLogin(message: String? = null) {
             root.removeAllViews()
@@ -104,7 +104,7 @@ object FridayBrain {
                 if (existingToken != null) {
                     prefs.edit().putString("server_url", base).putString("username", user).apply()
                     videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
-                    renderChat(base, user)
+                    renderChat?.invoke(base, user)
                     return@setOnClickListener
                 }
                 if (pass.isBlank()) {
