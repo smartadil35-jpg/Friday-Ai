@@ -263,7 +263,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "آپ کیا کر سکتی ہیں"
             ).any { phrase.contains(it) } -> say(capabilitiesReply())
             listOf(
-                "use latest video", "latest gallery video", "find latest video", "select latest video",
+                "use latest video", "latest video", "latest gallery video", "find latest video", "select latest video",
                 "open latest video", "newest video", "gallery ka latest video",
                 "नया वीडियो चुनो", "सबसे नया वीडियो", "تازہ ترین ویڈیو", "گیلری کی نئی ویڈیو"
             ).any { phrase.contains(it) } -> openFridaySection("latest_video", "Boss, gallery ka latest video select karne ke liye FRIDAY khol rahi hoon.")
