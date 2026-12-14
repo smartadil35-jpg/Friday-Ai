@@ -2,8 +2,10 @@ package com.friday.videostudio
 
 import android.app.AlertDialog
 import android.content.Context
+import android.graphics.Color
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -12,101 +14,268 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/** Authenticated FRIDAY AI chat. API keys stay on the server; passwords are never persisted. */
+/**
+ * Interactive FRIDAY chat. Credentials are used only for login; the password is never saved.
+ * The active bearer session and recent conversation context remain in memory only.
+ */
 object FridayBrain {
     private val worker = Executors.newSingleThreadExecutor()
 
     fun show(context: Context) {
+        val activity = context as? android.app.Activity ?: return
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
         val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
-        val box = LinearLayout(context).apply {
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(34, 8, 34, 8)
+            setPadding(dp(18), dp(10), dp(18), dp(8))
         }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle("FRIDAY • AI Brain")
+            .setView(ScrollView(context).apply { addView(root) })
+            .setNegativeButton("Close", null)
+            .create()
+
+        var speaker: TextToSpeech? = null
+        var lastReply = ""
+
+        fun label(value: String, size: Float = 12f, color: Int = Color.rgb(193, 216, 232)) =
+            TextView(context).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                setPadding(0, dp(5), 0, dp(5))
+            }
+
         fun input(hint: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT) =
-            EditText(context).apply { this.hint = hint; inputType = type; textSize = 14f }
-        val server = input("FRIDAY backend URL (https://...)",
-            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI).apply {
-            setText(prefs.getString("server_url", videoPrefs.getString("server_url", "")))
-        }
-        val username = input("FRIDAY login username").apply {
-            setText(prefs.getString("username", videoPrefs.getString("username", "")))
-        }
-        val password = input("FRIDAY login password",
-            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        val prompt = input("Ask FRIDAY anything…").apply { minLines = 3; maxLines = 6; gravity = Gravity.TOP }
-        box.addView(server); box.addView(username); box.addView(password); box.addView(prompt)
-        val dialog = AlertDialog.Builder(context).setTitle("FRIDAY • AI Brain")
-            .setMessage("Online AI requires a working Render backend, login and configured AI provider.")
-            .setView(ScrollView(context).apply { addView(box) })
-            .setNegativeButton("Close", null).setPositiveButton("Ask FRIDAY", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            EditText(context).apply {
+                this.hint = hint
+                inputType = type
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.rgb(130, 157, 179))
+            }
+
+        fun showLogin(message: String? = null) {
+            root.removeAllViews()
+            root.addView(label("SECURE CONNECTION", 11f, Color.rgb(76, 215, 240)))
+            root.addView(label(
+                "Connect FRIDAY to its HTTPS AI backend. Your password is used for sign-in and is never saved by the app.",
+                11f
+            ))
+            val server = input("FRIDAY backend URL (https://...)").apply {
+                setText(prefs.getString("server_url", videoPrefs.getString("server_url", "")))
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            }
+            val username = input("FRIDAY login username").apply {
+                setText(prefs.getString("username", videoPrefs.getString("username", "")))
+            }
+            val password = input(
+                "FRIDAY login password",
+                android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            )
+            val status = label(message ?: "After login, this screen becomes a continuing chat. Recent context stays in memory only.", 10f,
+                Color.rgb(143, 173, 195))
+            val connect = Button(context).apply { text = "Connect to FRIDAY"; isAllCaps = false }
+            root.addView(server)
+            root.addView(username)
+            root.addView(password)
+            root.addView(connect, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            root.addView(status)
+
+            connect.setOnClickListener {
                 val base = server.text.toString().trim().trimEnd('/')
                 val user = username.text.toString().trim()
                 val pass = password.text.toString()
-                val question = prompt.text.toString().trim()
-                if (!base.startsWith("https://") || user.isBlank() || pass.isBlank() || question.isBlank()) {
-                    Toast.makeText(context, "HTTPS URL, login aur question fill karo.", Toast.LENGTH_LONG).show()
+                if (!base.startsWith("https://") || user.isBlank()) {
+                    status.text = "Valid HTTPS backend URL aur username enter karo."
                     return@setOnClickListener
                 }
-                prefs.edit().putString("server_url", base).putString("username", user).apply()
-                videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
-                dialog.dismiss()
-                val progress = AlertDialog.Builder(context).setTitle("FRIDAY is thinking…")
-                    .setMessage("Secure login aur AI response request ho rahi hai.").setCancelable(false).create()
-                progress.show()
+                connect.isEnabled = false
+                connect.text = "Connecting…"
+                status.text = "Secure login verify ho raha hai…"
+                val existingToken = if (FridayAiSession.currentServerUrl() == base) {
+                    FridayAiSession.currentBearerToken()
+                } else null
+                if (existingToken != null) {
+                    prefs.edit().putString("server_url", base).putString("username", user).apply()
+                    videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
+                    showChat(base, user)
+                    return@setOnClickListener
+                }
+                if (pass.isBlank()) {
+                    connect.isEnabled = true
+                    connect.text = "Connect to FRIDAY"
+                    status.text = "Session available nahi hai. Password se sign in karo."
+                    return@setOnClickListener
+                }
                 worker.execute {
                     try {
-                        val token = post("$base/auth/login",
-                            JSONObject().put("username", user).put("password", pass), null)
-                            .getString("access_token")
+                        val token = post(
+                            "$base/auth/login",
+                            JSONObject().put("username", user).put("password", pass),
+                            null
+                        ).getString("access_token")
                         FridayAiSession.setSession(base, token)
-                        val chat = post("$base/chat", JSONObject().put("message", question), token)
-                        val answer = chat.optString("reply", "FRIDAY ne empty response diya.")
-                        val model = chat.optString("model", "AI reply")
-                        (context as? android.app.Activity)?.runOnUiThread {
-                            progress.dismiss()
-                            val replyView = TextView(context).apply {
-                                text = answer
-                                textSize = 16f
-                                setPadding(32, 20, 32, 20)
-                            }
-                            var speaker: TextToSpeech? = null
-                            val languageIndex = context.getSharedPreferences("friday_voice", Context.MODE_PRIVATE)
-                                .getInt("language_index", 0)
-                            val ttsTag = when (languageIndex) {
-                                1 -> "hi-IN"
-                                2 -> "ur-PK"
-                                3 -> "en-IN"
-                                else -> "hi-IN"
-                            }
-                            speaker = TextToSpeech(context) { state ->
-                                if (state == TextToSpeech.SUCCESS) speaker?.language = Locale.forLanguageTag(ttsTag)
-                            }
-                            val replyDialog = AlertDialog.Builder(context).setTitle("FRIDAY • $model")
-                                .setView(ScrollView(context).apply { addView(replyView) })
-                                .setNegativeButton("Close", null)
-                                .setPositiveButton("Speak") { _, _ ->
-                                    speaker?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "friday_answer")
-                                }.create()
-                            replyDialog.setOnDismissListener { speaker?.stop(); speaker?.shutdown() }
-                            replyDialog.show()
+                        prefs.edit().putString("server_url", base).putString("username", user).apply()
+                        videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
+                        activity.runOnUiThread {
+                            password.text?.clear()
+                            if (dialog.isShowing) showChat(base, user)
                         }
-                    } catch (e: Exception) {
-                        if (e.message?.contains("HTTP 401") == true) FridayAiSession.clear()
-                        FridaySystemMonitor.recordError("AI Brain", e.message ?: "Network or provider error")
-                        (context as? android.app.Activity)?.runOnUiThread {
-                            progress.dismiss()
-                            AlertDialog.Builder(context).setTitle("FRIDAY connection error")
-                                .setMessage(e.message ?: "Network / provider error")
-                                .setPositiveButton("OK", null).show()
+                    } catch (error: Exception) {
+                        FridaySystemMonitor.recordError("AI Brain login", error.message ?: "Login failed")
+                        activity.runOnUiThread {
+                            if (!dialog.isShowing) return@runOnUiThread
+                            connect.isEnabled = true
+                            connect.text = "Retry connection"
+                            status.text = error.message ?: "FRIDAY login failed."
                         }
                     }
                 }
             }
         }
+
+        fun showChat(base: String, user: String) {
+            root.removeAllViews()
+            root.addView(label("● AI SESSION ACTIVE", 11f, Color.rgb(85, 227, 182)))
+            root.addView(label(
+                "Recent conversation context is held temporarily in app memory and sent to the configured AI backend with your next question. It is not saved as long-term local memory.",
+                10f, Color.rgb(143, 173, 195)
+            ))
+
+            val transcript = TextView(context).apply {
+                text = "FRIDAY: Hello Boss. Main ready hoon. Baat shuru karo.\n"
+                textSize = 14f
+                setTextColor(Color.rgb(225, 238, 246))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setTextIsSelectable(true)
+                setLineSpacing(dp(3).toFloat(), 1f)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(5, 20, 34))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 125, 158))
+                }
+            }
+            val transcriptScroll = ScrollView(context).apply {
+                isFillViewport = true
+                addView(transcript)
+            }
+            root.addView(transcriptScroll, LinearLayout.LayoutParams(-1, dp(260)).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(8)
+            })
+
+            val question = input("Boss, FRIDAY se kuch bhi poochho…").apply {
+                minLines = 2
+                maxLines = 4
+                gravity = Gravity.TOP
+            }
+            root.addView(question)
+
+            val send = Button(context).apply { text = "Send to FRIDAY"; isAllCaps = false }
+            val speak = Button(context).apply { text = "Speak last reply"; isAllCaps = false }
+            val clear = Button(context).apply { text = "Clear chat context"; isAllCaps = false }
+            val signOut = Button(context).apply { text = "Sign out"; isAllCaps = false }
+            root.addView(send, LinearLayout.LayoutParams(-1, -2))
+            val actions = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            actions.addView(speak, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.addView(clear, LinearLayout.LayoutParams(0, -2, 1f))
+            root.addView(actions)
+            root.addView(signOut, LinearLayout.LayoutParams(-1, -2))
+
+            fun appendLine(who: String, text: String) {
+                transcript.append("\n$who: $text\n")
+                transcriptScroll.post { transcriptScroll.fullScroll(View.FOCUS_DOWN) }
+            }
+
+            send.setOnClickListener {
+                val text = question.text.toString().trim()
+                if (text.isBlank()) {
+                    question.error = "Pehle apna sawal likho."
+                    return@setOnClickListener
+                }
+                question.text?.clear()
+                appendLine("BOSS", text)
+                appendLine("FRIDAY", "Soch rahi hoon…")
+                send.isEnabled = false
+                send.text = "Thinking…"
+                FridayAiSession.ask(text) { answer ->
+                    activity.runOnUiThread {
+                        if (!dialog.isShowing) return@runOnUiThread
+                        val marker = "\nFRIDAY: Soch rahi hoon…\n"
+                        val current = transcript.text.toString()
+                        val index = current.lastIndexOf(marker)
+                        if (index >= 0) transcript.text = current.removeRange(index, current.length)
+                        appendLine("FRIDAY", answer)
+                        lastReply = answer
+                        send.isEnabled = true
+                        send.text = "Send to FRIDAY"
+                    }
+                }
+            }
+
+            speak.setOnClickListener {
+                if (lastReply.isBlank()) {
+                    Toast.makeText(context, "FRIDAY ka reply aane ke baad Speak dabao.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                if (speaker == null) {
+                    speaker = TextToSpeech(context.applicationContext) { state ->
+                        if (state == TextToSpeech.SUCCESS) {
+                            val languageIndex = context.getSharedPreferences("friday_voice", Context.MODE_PRIVATE)
+                                .getInt("language_index", 0)
+                            val tag = when (languageIndex) {
+                                1 -> "hi-IN"
+                                2 -> "ur-PK"
+                                3 -> "en-IN"
+                                else -> "hi-IN"
+                            }
+                            speaker?.language = Locale.forLanguageTag(tag)
+                            val femaleVoice = speaker?.voices.orEmpty().firstOrNull { voice ->
+                                voice.locale.language == Locale.forLanguageTag(tag).language &&
+                                    Regex("female|woman|feminine|zira|heera|kalpana|priya", RegexOption.IGNORE_CASE)
+                                        .containsMatchIn(voice.name)
+                            }
+                            if (femaleVoice != null) speaker?.voice = femaleVoice
+                            speaker?.setPitch(1.08f)
+                            speaker?.setSpeechRate(0.94f)
+                            speaker?.speak(lastReply, TextToSpeech.QUEUE_FLUSH, null, "friday_chat_reply")
+                        }
+                    }
+                } else {
+                    speaker?.speak(lastReply, TextToSpeech.QUEUE_FLUSH, null, "friday_chat_reply")
+                }
+            }
+
+            clear.setOnClickListener {
+                FridayAiSession.clearHistory()
+                transcript.text = "FRIDAY: Context clear kar diya. Nayi conversation shuru karte hain.\n"
+                lastReply = ""
+            }
+            signOut.setOnClickListener {
+                FridayAiSession.clear()
+                speaker?.stop()
+                speaker?.shutdown()
+                speaker = null
+                showLogin("Signed out. Login dobara karo jab AI Brain use karna ho.")
+            }
+            appendLine("SYSTEM", "Connected to $base as $user. Password is not stored.")
+        }
+
+        dialog.setOnDismissListener {
+            speaker?.stop()
+            speaker?.shutdown()
+            speaker = null
+        }
+        showLogin()
         dialog.show()
+        dialog.window?.setLayout((context.resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
     }
 
     private fun post(endpoint: String, body: JSONObject, token: String?): JSONObject {
@@ -122,12 +291,15 @@ object FridayBrain {
             conn.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val raw = stream.bufferedReader().use { it.readText() }
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
                 val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                    .ifBlank { "HTTP $code" }
                 throw IllegalStateException("HTTP $code: $detail")
             }
             JSONObject(raw)
-        } finally { conn.disconnect() }
+        } finally {
+            conn.disconnect()
+        }
     }
 }
