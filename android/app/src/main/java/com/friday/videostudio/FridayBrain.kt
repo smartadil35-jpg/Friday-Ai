@@ -58,6 +58,8 @@ object FridayBrain {
                 setHintTextColor(Color.rgb(130, 157, 179))
             }
 
+        lateinit var renderChat: (String, String) -> Unit
+
         fun showLogin(message: String? = null) {
             root.removeAllViews()
             root.addView(label("SECURE CONNECTION", 11f, Color.rgb(76, 215, 240)))
@@ -138,7 +140,7 @@ object FridayBrain {
             }
         }
 
-        fun showChat(base: String, user: String) {
+        renderChat = { base, user ->
             root.removeAllViews()
             root.addView(label("● AI SESSION ACTIVE", 11f, Color.rgb(85, 227, 182)))
             root.addView(label(
