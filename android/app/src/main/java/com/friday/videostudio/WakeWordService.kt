@@ -191,7 +191,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun normalizeOwnerPhrase(value: String): String = value.lowercase(Locale.ROOT)\n        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")\n        .trim().replace(Regex("\\s+"), " ")\n\n    private fun verifyOwnerPhrase(candidate: String): Boolean {
+    private fun normalizeOwnerPhrase(value: String): String = value.lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+        .trim().replace(Regex("\\s+"), " ")
+
+    private fun verifyOwnerPhrase(candidate: String): Boolean {
         return runCatching {
             val prefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
             val saltText = prefs.getString("owner_salt", null) ?: return false
