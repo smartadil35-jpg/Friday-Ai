@@ -98,7 +98,7 @@ object FridayBrain {
                 connect.isEnabled = false
                 connect.text = "Connecting…"
                 status.text = "Secure login verify ho raha hai…"
-                val existingToken = if (FridayAiSession.currentServerUrl() == base) {
+                val existingToken = if (FridayAiSession.currentServerUrl() == base && FridayAiSession.currentUsername() == user) {
                     FridayAiSession.currentBearerToken()
                 } else null
                 if (existingToken != null) {
@@ -120,7 +120,7 @@ object FridayBrain {
                             JSONObject().put("username", user).put("password", pass),
                             null
                         ).getString("access_token")
-                        FridayAiSession.setSession(base, token)
+                        FridayAiSession.setSession(base, user, token)
                         prefs.edit().putString("server_url", base).putString("username", user).apply()
                         videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                         activity.runOnUiThread {
