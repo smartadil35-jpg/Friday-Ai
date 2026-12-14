@@ -11,6 +11,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.graphics.Color
 import android.view.Gravity
@@ -40,6 +41,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private var selectedUri: android.net.Uri? = null
     private var transformer: Transformer? = null
+    private var responseTts: TextToSpeech? = null
+    private var responseTtsReady = false
+    private var pendingSpeech: String? = null
     private lateinit var trimStart: EditText
     private lateinit var trimEnd: EditText
     private lateinit var languageSpinner: Spinner
@@ -58,7 +62,21 @@ class MainActivity : AppCompatActivity() {
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
             listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> chooseVideo()
             listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
-            else -> status.text = "Command samajh nahi aayi. Try YouTube, camera, settings, latest video, export."
+            else -> {
+                if (phrase.isBlank()) {
+                    status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                } else if (FridayAiSession.isReady()) {
+                    status.text = "FRIDAY AI soch rahi hai…"
+                    FridayAiSession.ask(phrase) { answer ->
+                        runOnUiThread {
+                            status.text = answer
+                            speakReply(answer)
+                        }
+                    }
+                } else {
+                    status.text = "Ye normal sawal hai. Pehle Ask FRIDAY AI Brain mein sign in karo, phir Speak to FRIDAY use karo."
+                }
+            }
         }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -76,6 +94,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun speakReply(text: String) {
+        if (text.isBlank()) return
+        if (responseTtsReady) {
+            responseTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply")
+            return
+        }
+        pendingSpeech = text
+        if (responseTts != null) return
+        responseTts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val index = voicePrefs.getInt("language_index", 0)
+                val tag = when (index) {
+                    1 -> "hi-IN"
+                    2 -> "ur-PK"
+                    3 -> "en-IN"
+                    else -> "hi-IN"
+                }
+                val tts = responseTts
+                if (tts != null) {
+                    tts.language = Locale.forLanguageTag(tag)
+                    val femaleVoice = tts.voices.orEmpty().firstOrNull { voice ->
+                        voice.locale.language == Locale.forLanguageTag(tag).language &&
+                            Regex("female|woman|feminine|zira|heera|kalpana|priya", RegexOption.IGNORE_CASE)
+                                .containsMatchIn(voice.name)
+                    }
+                    if (femaleVoice != null) tts.voice = femaleVoice
+                    tts.setPitch(1.12f)
+                    tts.setSpeechRate(0.92f)
+                    responseTtsReady = true
+                    pendingSpeech?.let { tts.speak(it, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply") }
+                    pendingSpeech = null
+                }
+            } else {
+                FridaySystemMonitor.recordError("Tap-to-talk speech output", "Android TTS initialization failed.")
+            }
+        }
+    }
 
     private fun panel(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
