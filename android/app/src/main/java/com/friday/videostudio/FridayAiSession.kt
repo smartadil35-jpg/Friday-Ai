@@ -6,15 +6,26 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
-/** In-memory authenticated session shared by the foreground voice service and FRIDAY UI. */
+/**
+ * Shared authenticated FRIDAY session for the app chat and foreground voice assistant.
+ * Recent conversation context is held in RAM only; it is never written to app storage.
+ */
 object FridayAiSession {
+    private data class Turn(val user: String, val assistant: String)
+
+    private val stateLock = Any()
     @Volatile private var serverUrl: String? = null
     @Volatile private var bearerToken: String? = null
+    private val history = mutableListOf<Turn>()
     private val worker = Executors.newSingleThreadExecutor()
 
     fun setSession(baseUrl: String, token: String) {
-        serverUrl = baseUrl.trimEnd('/')
-        bearerToken = token
+        val normalized = baseUrl.trimEnd('/')
+        synchronized(stateLock) {
+            if (serverUrl != normalized || bearerToken != token) history.clear()
+            serverUrl = normalized
+            bearerToken = token
+        }
     }
 
     fun isReady(): Boolean = !serverUrl.isNullOrBlank() && !bearerToken.isNullOrBlank()
@@ -23,18 +34,54 @@ object FridayAiSession {
     internal fun currentBearerToken(): String? = bearerToken
 
     fun clear() {
-        serverUrl = null
-        bearerToken = null
+        synchronized(stateLock) {
+            serverUrl = null
+            bearerToken = null
+            history.clear()
+        }
+    }
+
+    /** Clear only the short in-memory conversation while keeping the login active. */
+    fun clearHistory() {
+        synchronized(stateLock) { history.clear() }
     }
 
     fun ask(message: String, callback: (String) -> Unit) {
-        val base = serverUrl
-        val token = bearerToken
-        if (base.isNullOrBlank() || token.isNullOrBlank()) {
-            callback("FRIDAY AI brain login not ready. Open FRIDAY app and sign in first.")
+        val currentMessage = message.trim().take(2500)
+        if (currentMessage.isBlank()) {
+            callback("Boss, apna sawal boliye.")
             return
         }
+
+        val base: String
+        val token: String
+        val prompt: String
+        synchronized(stateLock) {
+            base = serverUrl.orEmpty()
+            token = bearerToken.orEmpty()
+            if (base.isBlank() || token.isBlank()) {
+                callback("FRIDAY AI Brain login not ready. Open FRIDAY app and sign in first.")
+                return
+            }
+            val recent = history.takeLast(4)
+            prompt = if (recent.isEmpty()) {
+                currentMessage
+            } else {
+                buildString {
+                    append("You are continuing an ongoing conversation with Boss. ")
+                    append("Use the recent turns only as context, preserve continuity, ")
+                    append("and answer the latest request directly. Do not repeat the history.\n\n")
+                    recent.forEach { turn ->
+                        append("Boss: ").append(turn.user).append("\n")
+                        append("FRIDAY: ").append(turn.assistant).append("\n")
+                    }
+                    append("Boss (latest): ").append(currentMessage)
+                }.take(10500)
+            }
+        }
+
         worker.execute {
+            var successfulReply: String? = null
             val answer = try {
                 val connection = (URL("$base/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
@@ -46,21 +93,22 @@ object FridayAiSession {
                 }
                 try {
                     connection.outputStream.use {
-                        it.write(JSONObject().put("message", message).toString().toByteArray(StandardCharsets.UTF_8))
+                        it.write(JSONObject().put("message", prompt).toString().toByteArray(StandardCharsets.UTF_8))
                     }
                     val code = connection.responseCode
                     val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                    val raw = stream.bufferedReader().use { it.readText() }
+                    val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                     if (code == 401) {
                         clear()
                         "FRIDAY login expired. Open the app and sign in to AI Brain again."
                     } else if (code !in 200..299) {
                         val detail = runCatching { JSONObject(raw).optString("detail") }.getOrDefault(raw)
+                            .ifBlank { "HTTP $code" }
                         FridaySystemMonitor.recordError("Voice AI HTTP $code", detail)
                         "AI request failed: $detail"
                     } else {
                         JSONObject(raw).optString("reply", "FRIDAY returned an empty answer.")
-                            .take(1200)
+                            .take(1800).also { successfulReply = it }
                     }
                 } finally {
                     connection.disconnect()
@@ -68,6 +116,16 @@ object FridayAiSession {
             } catch (error: Exception) {
                 FridaySystemMonitor.recordError("Voice AI connection", error.message ?: "network error")
                 "FRIDAY AI connection failed: ${error.message ?: "network error"}"
+            }
+
+            successfulReply?.let { reply ->
+                synchronized(stateLock) {
+                    // Do not attach a late response to a newly signed-in or signed-out session.
+                    if (serverUrl == base && bearerToken == token) {
+                        history.add(Turn(currentMessage.take(700), reply.take(1100)))
+                        while (history.size > 4) history.removeAt(0)
+                    }
+                }
             }
             callback(answer)
         }
