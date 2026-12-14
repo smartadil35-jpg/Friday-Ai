@@ -81,15 +81,34 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_LISTENING) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             FridaySystemMonitor.recordError("Voice service", "Microphone permission was revoked before listening started.")
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        val openApp = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = android.app.PendingIntent.getActivity(
+            this, 42, openApp,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopService = Intent(this, WakeWordService::class.java).setAction(ACTION_STOP_LISTENING)
+        val stopPending = android.app.PendingIntent.getService(
+            this, 43, stopService,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
         val note = NotificationCompat.Builder(this, "friday_voice")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("FRIDAY voice assistant active")
-            .setContentText("Say Friday, then your owner phrase and command. Stop listening from the FRIDAY app.")
+            .setContentText("Say Friday, then your owner phrase and command.")
+            .setContentIntent(openPending)
+            .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopPending)
             .setOngoing(true).build()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -531,4 +550,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val ACTION_STOP_LISTENING = "com.friday.videostudio.action.STOP_LISTENING"
+    }
 }
