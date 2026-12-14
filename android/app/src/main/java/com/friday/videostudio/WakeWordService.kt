@@ -65,6 +65,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts?.language = Locale("en", "IN")
             }
+            // Prefer an installed female voice for the selected language; Android/OEM voice packs vary.
+            val voices = tts?.voices.orEmpty()
+            val language = Locale.forLanguageTag(languageTag).language
+            val femaleVoice = voices.firstOrNull { voice ->
+                voice.locale.language == language &&
+                    Regex("female|woman|feminine|zira|heera|kalpana|priya", RegexOption.IGNORE_CASE).containsMatchIn(voice.name)
+            } ?: voices.firstOrNull { voice ->
+                voice.locale.language == language && !voice.isNetworkConnectionRequired
+            }
+            if (femaleVoice != null) tts?.voice = femaleVoice
+            tts?.setPitch(1.12f)
+            tts?.setSpeechRate(0.92f)
         }
     }
 
@@ -387,6 +399,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         } else if (!restarting) {
             restarting = true
         }
+        tts?.setPitch(1.12f)
+        tts?.setSpeechRate(0.92f)
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
         android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
     }
