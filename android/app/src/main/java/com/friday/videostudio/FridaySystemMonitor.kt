@@ -137,7 +137,7 @@ object FridaySystemMonitor {
                         postJson("$base/auth/login", JSONObject()
                             .put("username", user)
                             .put("password", pass), null).getString("access_token").also {
-                            FridayAiSession.setSession(base, it)
+                            FridayAiSession.setSession(base, user, it)
                         }
                     }
                     val health = getJson("$base/health", null)
