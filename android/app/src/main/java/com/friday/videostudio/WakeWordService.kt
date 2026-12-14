@@ -207,6 +207,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun runCommand(phrase: String) {
         when {
+            listOf(
+                "what can you do", "what can you do for me", "what are your features",
+                "your capabilities", "tum kya kar sakti ho", "tum kya kar sakte ho",
+                "tum kya kya kar sakti ho", "tum kya kya kar sakte ho", "kya kya kar sakti ho",
+                "aap kya kar sakti hain", "तुम क्या कर सकती हो", "तुम क्या कर सकते हो",
+                "आप क्या कर सकती हैं", "آپ کیا کر سکتی ہو", "تم کیا کیا کر سکتی ہو",
+                "آپ کیا کر سکتی ہیں"
+            ).any { phrase.contains(it) } -> say(capabilitiesReply())
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
                 openApp("com.whatsapp", "Opening WhatsApp.")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
@@ -299,6 +307,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 })
             }
         }
+    }
+
+    private fun capabilitiesReply(): String = when (languageIndex) {
+        1 -> "मैं FRIDAY हूँ। मैं WhatsApp, YouTube, Instagram, Chrome, Maps और दूसरे उपलब्ध apps खोल सकती हूँ। Home, Back, Recent Apps, notifications, Wi-Fi और Bluetooth settings खोल सकती हूँ। Brightness और volume बदल सकती हूँ, flashlight चला सकती हूँ, screenshot ले सकती हूँ, battery और समय बता सकती हूँ। Accessibility चालू होने पर screen का visible text पढ़ सकती हूँ, सामान्य buttons tap कर सकती हूँ और focused text field में लिख सकती हूँ। AI Brain login और internet उपलब्ध होने पर सवालों के जवाब और research में मदद कर सकती हूँ। कुछ कामों के लिए Android permission या आपकी confirmation जरूरी है।"
+        2 -> "میں FRIDAY ہوں۔ میں WhatsApp، YouTube، Instagram، Chrome، Maps اور دستیاب apps کھول سکتی ہوں۔ Home، Back، Recent Apps، notifications، Wi-Fi اور Bluetooth settings کھول سکتی ہوں۔ Brightness اور volume بدل سکتی ہوں، flashlight چلا سکتی ہوں، screenshot لے سکتی ہوں، battery اور وقت بتا سکتی ہوں۔ Accessibility فعال ہو تو screen کا نظر آنے والا text پڑھ سکتی ہوں، عام buttons tap کر سکتی ہوں اور focused text field میں لکھ سکتی ہوں۔ AI Brain login اور internet دستیاب ہوں تو سوالات اور research میں مدد کر سکتی ہوں۔ کچھ کاموں کے لیے Android permission یا آپ کی confirmation ضروری ہے۔"
+        3 -> "I am FRIDAY. I can open supported apps like WhatsApp, YouTube, Instagram, Chrome and Maps; use Home, Back, Recents and notifications; open Wi-Fi and Bluetooth settings; adjust brightness and volume; control the flashlight; take screenshots; and report battery and time. With Accessibility enabled, I can read visible screen text, tap ordinary buttons and type into a focused text field. With an active AI Brain login and internet, I can answer questions and help with research. Some actions require Android permissions or your confirmation."
+        else -> "Main FRIDAY hoon. Main WhatsApp, YouTube, Instagram, Chrome aur Maps jaise supported apps khol sakti hoon. Home, Back, Recent Apps aur notifications control kar sakti hoon. Wi-Fi aur Bluetooth settings khol sakti hoon, brightness aur volume badal sakti hoon, flashlight chala sakti hoon, screenshot le sakti hoon aur battery aur time bata sakti hoon. Accessibility on hone par screen ka visible text padh sakti hoon, normal buttons tap kar sakti hoon aur text field mein likh sakti hoon. AI Brain login aur internet hone par sawalon ke jawab aur research mein madad kar sakti hoon. Kuch actions ke liye Android permission ya tumhari confirmation zaroori hai."
     }
 
     private fun clickScreenLabel(label: String) {
