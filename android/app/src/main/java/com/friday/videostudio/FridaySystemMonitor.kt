@@ -193,7 +193,7 @@ object FridaySystemMonitor {
         val hub = card(context, Color.rgb(126, 93, 224))
         hub.gravity = Gravity.CENTER
         hub.addView(label(context, "◉  F R I D A Y  ◉", 15f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-        hub.addView(label(context, "ORCHESTRATOR · API CONFIRMED", 8f, Color.rgb(174, 147, 255)).apply { gravity = Gravity.CENTER })
+        hub.addView(label(context, "FRIDAY CORE · API CONFIRMED", 8f, Color.rgb(174, 147, 255)).apply { gravity = Gravity.CENTER })
         output.addView(hub)
         val connector = android.view.View(context).apply { setBackgroundColor(Color.rgb(104, 91, 212)) }
         output.addView(connector, LinearLayout.LayoutParams(dp(context, 2), dp(context, 14)).apply { gravity = Gravity.CENTER })
