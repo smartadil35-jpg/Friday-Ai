@@ -227,6 +227,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openIntent(Intent("android.media.action.IMAGE_CAPTURE"), "Opening camera.")
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } ->
                 openIntent(Intent(android.provider.Settings.ACTION_SETTINGS), "Opening settings.")
+            listOf("wifi settings", "wi-fi settings", "internet settings", "वाईफाई सेटिंग", "وائی فائی سیٹنگ").any { phrase.contains(it) } || phrase.contains("wifi on") || phrase.contains("wifi off") || phrase.contains("wi-fi on") || phrase.contains("wi-fi off") -> openWifiPanel()
+            listOf("bluetooth settings", "bluetooth on", "bluetooth off", "ब्लूटूथ", "بلوٹوتھ").any { phrase.contains(it) } -> openBluetoothPanel()
+            listOf("open downloads", "downloads", "download folder", "डाउनलोड", "ڈاؤن لوڈ").any { phrase.contains(it) } -> openDownloads()
+            listOf("open files", "file manager", "files app", "फाइल मैनेजर", "فائل مینیجر").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), "Opening file picker. Choose a file yourself.")
+            listOf("open gallery", "gallery", "photos", "गैलरी", "گیلری").any { phrase.contains(it) } -> openIntent(Intent(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI).setType("image/*"), "Opening gallery.")
+            listOf("open phone", "dialer", "फोन ऐप", "فون").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_DIAL), "Opening phone dialer.")
+            listOf("open messages", "sms app", "messages", "मैसेज", "پیغامات").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Opening messages.")
+            Regex("""(?:set )?(?:screen )?brightness\\s+(?:to\\s+)?(\\d{1,3})(?:\\s*percent)?""").containsMatchIn(phrase) -> {
+                val level = Regex("""(?:set )?(?:screen )?brightness\\s+(?:to\\s+)?(\\d{1,3})""").find(phrase)!!.groupValues[1].toInt().coerceIn(1, 100)
+                setScreenBrightness(level)
+            }
+            listOf("brightness up", "increase brightness", "screen bright", "रोशनी बढ़ाओ", "برائٹنس بڑھاؤ").any { phrase.contains(it) } -> adjustScreenBrightness(25)
+            listOf("brightness down", "decrease brightness", "dim screen", "रोशनी कम", "برائٹنس کم").any { phrase.contains(it) } -> adjustScreenBrightness(-25)
             listOf("home", "होम", "گھر").any { phrase.contains(it) } ->
                 deviceAction(AccessibilityServiceAction.HOME, "Going home.")
             listOf("back", "पीछे", "واپس").any { phrase.contains(it) } ->
@@ -266,6 +279,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 deviceAction(AccessibilityServiceAction.SCROLL_UP, "Scrolling up.")
             listOf("power menu", "power options", "पावर मेन्यू").any { phrase.contains(it) } ->
                 deviceAction(AccessibilityServiceAction.POWER, "Opening power menu.")
+            listOf("take screenshot", "capture screen", "screenshot", "स्क्रीनशॉट", "اسکرین شاٹ").any { phrase.contains(it) } ->
+                deviceAction(AccessibilityServiceAction.SCREENSHOT, "Screenshot requested. Android will show its system confirmation or save flow.")
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
                 say("FRIDAY listening stopped.")
                 android.os.Handler(mainLooper).postDelayed({ stopSelf() }, 1_800L)
@@ -322,7 +337,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         say(service.readVisibleText())
     }
 
-    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, LOCK, SCROLL_DOWN, SCROLL_UP, POWER }
+    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, LOCK, SCROLL_DOWN, SCROLL_UP, POWER, SCREENSHOT }
 
     private fun deviceAction(action: AccessibilityServiceAction, reply: String) {
         val service = FridayAccessibilityService.instance
@@ -343,8 +358,49 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             AccessibilityServiceAction.SCROLL_DOWN -> service.scrollDown()
             AccessibilityServiceAction.SCROLL_UP -> service.scrollUp()
             AccessibilityServiceAction.POWER -> service.showPowerDialog()
+            AccessibilityServiceAction.SCREENSHOT -> service.takeScreenshot()
         }
         say(if (success) reply else "Android ne ye action allow nahi kiya.")
+    }
+
+    private fun openWifiPanel() {
+        val panel = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+            else Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+        openIntent(panel, "Opening Android internet controls. Confirm Wi-Fi changes on your phone.")
+    }
+
+    private fun openBluetoothPanel() {
+        val panel = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_BLUETOOTH)
+            else Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+        openIntent(panel, "Opening Android Bluetooth controls. Confirm changes on your phone.")
+    }
+
+    private fun openDownloads() {
+        openIntent(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS), "Opening Downloads.")
+    }
+
+    private fun setScreenBrightness(percent: Int) {
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.System.canWrite(this)) {
+            say("Brightness permission needed. Opening FRIDAY modify-system-settings permission.")
+            val intent = Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(intent) }
+            return
+        }
+        val value = (percent.coerceIn(1, 100) * 255 / 100).coerceIn(1, 255)
+        val changed = runCatching { android.provider.Settings.System.putInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, value) }.getOrDefault(false)
+        say(if (changed) "Screen brightness set to $percent percent." else "Android did not allow the brightness change.")
+    }
+
+    private fun adjustScreenBrightness(delta: Int) {
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.System.canWrite(this)) {
+            setScreenBrightness(if (delta > 0) 75 else 35)
+            return
+        }
+        val current = runCatching { android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(128)
+        val next = (current + delta).coerceIn(1, 255)
+        val changed = runCatching { android.provider.Settings.System.putInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, next) }.getOrDefault(false)
+        say(if (changed) "Brightness adjusted." else "Brightness change was blocked by Android.")
     }
 
     private fun adjustVolume(direction: Int) {
