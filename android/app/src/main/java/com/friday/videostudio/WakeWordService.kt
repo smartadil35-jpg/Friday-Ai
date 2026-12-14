@@ -81,17 +81,41 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            FridaySystemMonitor.recordError("Voice service", "Microphone permission was revoked before listening started.")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val note = NotificationCompat.Builder(this, "friday_voice")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("FRIDAY voice assistant active")
-            .setContentText("Say Friday, then a command. Stop listening from the FRIDAY app.")
+            .setContentText("Say Friday, then your owner phrase and command. Stop listening from the FRIDAY app.")
             .setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(42, note, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        else startForeground(42, note)
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { stopSelf(); return START_NOT_STICKY }
-        if (speech == null) createRecognizer()
-        listen()
-        return START_STICKY
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(42, note, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(42, note)
+            }
+        } catch (error: SecurityException) {
+            FridaySystemMonitor.recordError("Voice service foreground start", error.message ?: "Android denied microphone foreground service.")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            FridaySystemMonitor.recordError("Voice service", "Android speech recognition is unavailable on this device.")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return try {
+            if (speech == null) createRecognizer()
+            listen()
+            START_STICKY
+        } catch (error: Exception) {
+            FridaySystemMonitor.recordError("Voice service startup", error.message ?: "Speech recognizer could not start.")
+            stopSelf(startId)
+            START_NOT_STICKY
+        }
     }
 
     private fun createRecognizer() {
