@@ -86,13 +86,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="friday-android-v0.9.12-build-${GITHUB_RUN_NUMBER}"
-          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.12.apk"
+          tag="friday-android-v0.9.13-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.13.apk"
           cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
-          notes="Signed FRIDAY Android v0.9.12 APK with v1+v2 APK signatures. Download the .apk asset directly; do not try to install the Actions artifact ZIP. This is a prerelease pending real-device verification. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          notes="Signed FRIDAY Android v0.9.13 APK with v1+v2 APK signatures. Download the .apk asset directly; do not try to install the Actions artifact ZIP. This is a prerelease pending real-device verification. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$direct_apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$direct_apk" --title "FRIDAY Android v0.9.12 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "$direct_apk" --title "FRIDAY Android v0.9.13 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.12.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.13.apk" >> "$GITHUB_STEP_SUMMARY"
