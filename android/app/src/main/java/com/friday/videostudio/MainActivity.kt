@@ -169,7 +169,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(246)))
+        visualCard.addView(ImageView(this).apply { setImageResource(R.drawable.friday_girl); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; contentDescription = "FRIDAY female AI assistant"; background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.rgb(17, 22, 48)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.rgb(190, 100, 230)) } }, LinearLayout.LayoutParams(-1, dp(246)))
         visualCard.addView(TextView(this).apply {
             text = "◈  FRIDAY NEURAL CORE  ◈"
             textSize = 12f
