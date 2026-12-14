@@ -104,7 +104,7 @@ object FridayBrain {
                 if (existingToken != null) {
                     prefs.edit().putString("server_url", base).putString("username", user).apply()
                     videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
-                    showChat(base, user)
+                    renderChat(base, user)
                     return@setOnClickListener
                 }
                 if (pass.isBlank()) {
@@ -125,7 +125,7 @@ object FridayBrain {
                         videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                         activity.runOnUiThread {
                             password.text?.clear()
-                            if (dialog.isShowing) showChat(base, user)
+                            if (dialog.isShowing) renderChat(base, user)
                         }
                     } catch (error: Exception) {
                         FridaySystemMonitor.recordError("AI Brain login", error.message ?: "Login failed")
