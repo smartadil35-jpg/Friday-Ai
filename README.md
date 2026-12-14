@@ -1,35 +1,68 @@
 # FRIDAY AI
 
-A mobile-first personal voice assistant prototype for Android/Chrome.
+FRIDAY is a native Android personal-assistant prototype with a FastAPI AI backend and a separate web dashboard. The Android app is the main phone experience.
 
-## Current prototype
-- Tap-to-talk voice input using the browser Speech Recognition API where supported.
-- Spoken replies using speech synthesis.
-- Basic safe commands: time, date, help, and web search.
-- Installable PWA shell (HTTPS required).
+## Android app
 
-## Important Android limitation
-FRIDAY cannot power on a fully switched-off phone. Android does not let an ordinary third-party app listen for a wake word while the phone is powered off. This prototype also cannot guarantee always-on listening while the screen is locked or the browser is in the background. Start FRIDAY and tap the microphone while the phone is on. A later native Android app can add permitted lock-screen/foreground-service features, subject to Android and device restrictions.
+Current source version: **0.9.10** (version code 19).
 
-## Run
-Enable GitHub Pages for this repository (Settings → Pages → Deploy from a branch → main → /(root)). Then open the published HTTPS URL in Chrome on Android, allow microphone permission, and use the microphone button. You can install it from Chrome's menu → Add to Home screen.
+Implemented native features:
+- Animated cyan HUD and FRIDAY avatar screen.
+- Tap-to-talk and microphone foreground-service wake phrase flow, subject to Android/OEM background restrictions.
+- Owner passphrase check, stored locally as a salted PBKDF2 hash. This is not speaker/voice biometric authentication.
+- Hinglish, Hindi, Urdu and English recognition choices; speech output uses the installed Android TTS voices and attempts to select a female voice where available.
+- Supported app launches and Android phone actions through intents and an explicitly enabled Accessibility Service.
+- Explicit read-screen, visible-label tap and non-password text entry; sensitive actions are blocked from voice tapping.
+- Authenticated AI Brain chat. Recent turns are kept in RAM only and shared with the voice assistant for conversational continuity.
+- Local video editing basics: choose, preview, trim, mute, crop/resize and export a video.
+- AI video-provider adapters for configured backends; provider account quota, availability and charges remain outside this app.
+
+See [android/README.md](android/README.md) for setup, supported actions and limitations.
+
+## Backend
+
+The FastAPI service provides authenticated chat, specialist prompt profiles, bounded sequential orchestration, allowlisted date-checked market research, and server-side video-provider adapters.
+
+Provider keys and login secrets must remain in the hosting provider's environment. The Android app must never contain API keys. Free model availability and provider credits are not guaranteed.
+
+Run locally:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn friday.main:app --reload
+```
+
+Run tests:
+
+```bash
+cd backend
+pytest -q
+```
+
+## Build and install
+
+GitHub Actions builds a debug APK and, when signing secrets are configured, a signed release APK. The workflow verifies the signed package and publishes a direct APK asset as a GitHub prerelease. The normal Actions artifact download is a ZIP; extract it and install the enclosed `app-release.apk`, not the ZIP file.
+
+## Not yet complete
+
+- Speaker biometric identity verification.
+- Guaranteed always-on listening through lock screen, force-stop, battery restrictions, or while the phone is powered off.
+- Unrestricted third-party UI automation or bypassing Android security prompts.
+- Independent autonomous agent servers; current specialist agents are prompt profiles called by a bounded orchestrator.
+- Direct YouTube OAuth upload or automatic public publishing.
+- Full automatic video production from idea to multiple AI scenes, consistent characters, precise lip-sync, voiceover, captions, final edit and upload.
+- Full long-form editing workflow and background rendering queue.
+- Verified physical-device testing for every Android/OEM feature in the current release.
 
 ## Privacy and safety
-Speech recognition may be processed by the browser/device provider. This starter does not send microphone audio to a custom server and does not execute arbitrary phone actions. Never add API keys or passwords to this public repository.
 
-## Roadmap
-1. Mobile PWA voice prototype.
-2. Native Android app with explicit permissions and a foreground service for supported use cases.
-3. Optional AI backend and task-specific agents, with confirmation before sensitive actions.
+- The owner passphrase hash is stored locally; the original phrase is not stored.
+- AI chat messages and the recent in-memory context are sent to the configured backend/provider for responses. The app does not currently implement persistent personal memory.
+- Server passwords are used for sign-in and are not saved by the Android app. The short-lived bearer session is held in memory.
+- Accessibility screen access occurs only after explicit user commands; screen contents are not intentionally stored or uploaded by that service.
+- Actions with external consequences (send, pay, delete, upload, publish and similar actions) require user review/confirmation.
 
-
-## Connect FRIDAY to the OpenAI API
-
-The backend supports a dedicated OpenAI API key. In the Render service, add these environment variables:
-
-- `OPENAI_API_KEY`: your OpenAI API key (secret; keep it only in Render).
-- `OPENAI_MODEL`: optional model ID available to your API project (defaults to `gpt-6.2-astra`).
-
-When `OPENAI_API_KEY` is set, it takes precedence over the generic `FRIDAY_LLM_*` provider settings. If it is absent, the existing OpenRouter-compatible configuration remains active. Redeploy the backend after changing environment variables.
-
-Check `/health` for `ai_configured: true`, then sign in to FRIDAY and test a chat request. This confirms configuration only; a successful chat request is needed to verify the key, model access, and billing. OpenAI API usage is billed separately from ChatGPT subscriptions. Never put the API key in the Android app, GitHub, or a public webpage.
+**Status labels matter:** CI-compiled and signature-verified does not mean real-device tested or fully production-ready. Configure the backend and test the app on the target phone before relying on it.
