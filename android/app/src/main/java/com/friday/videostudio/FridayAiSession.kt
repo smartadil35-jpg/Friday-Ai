@@ -15,15 +15,17 @@ object FridayAiSession {
 
     private val stateLock = Any()
     @Volatile private var serverUrl: String? = null
+    @Volatile private var username: String? = null
     @Volatile private var bearerToken: String? = null
     private val history = mutableListOf<Turn>()
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun setSession(baseUrl: String, token: String) {
+    fun setSession(baseUrl: String, user: String, token: String) {
         val normalized = baseUrl.trimEnd('/')
         synchronized(stateLock) {
-            if (serverUrl != normalized || bearerToken != token) history.clear()
+            if (serverUrl != normalized || username != user || bearerToken != token) history.clear()
             serverUrl = normalized
+            username = user
             bearerToken = token
         }
     }
@@ -31,11 +33,13 @@ object FridayAiSession {
     fun isReady(): Boolean = !serverUrl.isNullOrBlank() && !bearerToken.isNullOrBlank()
 
     internal fun currentServerUrl(): String? = serverUrl
+    internal fun currentUsername(): String? = username
     internal fun currentBearerToken(): String? = bearerToken
 
     fun clear() {
         synchronized(stateLock) {
             serverUrl = null
+            username = null
             bearerToken = null
             history.clear()
         }
@@ -54,12 +58,14 @@ object FridayAiSession {
         }
 
         val base: String
+        val user: String
         val token: String
         val prompt: String
         synchronized(stateLock) {
             base = serverUrl.orEmpty()
+            user = username.orEmpty()
             token = bearerToken.orEmpty()
-            if (base.isBlank() || token.isBlank()) {
+            if (base.isBlank() || user.isBlank() || token.isBlank()) {
                 callback("FRIDAY AI Brain login not ready. Open FRIDAY app and sign in first.")
                 return
             }
@@ -121,7 +127,7 @@ object FridayAiSession {
             successfulReply?.let { reply ->
                 synchronized(stateLock) {
                     // Do not attach a late response to a newly signed-in or signed-out session.
-                    if (serverUrl == base && bearerToken == token) {
+                    if (serverUrl == base && username == user && bearerToken == token) {
                         history.add(Turn(currentMessage.take(700), reply.take(1100)))
                         while (history.size > 4) history.removeAt(0)
                     }
