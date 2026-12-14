@@ -438,6 +438,20 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(root)
+        handleVoiceDestination(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleVoiceDestination(intent)
+    }
+
+    private fun handleVoiceDestination(source: Intent?) {
+        when (source?.getStringExtra("friday_open_section")) {
+            "video" -> window.decorView.post { FridayVideoGenerator.show(this) }
+            "agents" -> window.decorView.post { FridaySystemMonitor.show(this) }
+        }
     }
 
     private fun startFridayListening() {
