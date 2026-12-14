@@ -92,7 +92,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return START_NOT_STICKY
         }
         val openApp = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val openPending = android.app.PendingIntent.getActivity(
             this, 42, openApp,
