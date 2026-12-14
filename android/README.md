@@ -2,14 +2,14 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.5
+## Implemented in version 0.9.10
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service.
 - Hindi, Hinglish (Hindi speech locale), Urdu and English recognition choices.
 - Locally stored owner passphrase hash (PBKDF2 with random salt). Wake-to-authentication window expires after 15 seconds; successful authentication opens one 20-second command window. This is a passphrase check, **not speaker biometric recognition**.
 - Speech-recognition restarts use bounded backoff after repeated errors to avoid a rapid restart loop.
-- Authenticated FRIDAY AI Brain chat. After signing in, an in-memory session can answer unrecognized natural-language voice commands.
+- Interactive, authenticated AI Brain chat with multiple back-and-forth turns. The last four conversation turns are held in RAM and shared with the wake-word voice service; they are not saved as long-term local memory. Signing out or changing the session clears this context.
 - Text-to-speech uses the selected language where the Android TTS engine supports it.
 
 ### Agent Network & System Diagnostics
@@ -33,6 +33,13 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Keep original ratio or centre-crop to Shorts 9:16, YouTube 16:9 or Square 1:1.
 - Export MP4 to Movies/FRIDAY.
 - AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. KIE Grok Imagine uses 480p by default and a 6-second minimum; check KIE credits before generating.
+
+## Install and validation status
+
+- GitHub Actions produces a signed release APK and verifies its package metadata and APK signature when signing secrets are configured.
+- Actions artifacts are ZIP files. Extract the ZIP and install the enclosed `app-release.apk`; do not try to install the ZIP itself. The build workflow also publishes a direct APK asset as a GitHub prerelease.
+- CI success proves compilation and signing, not that every feature works on a physical phone. The current release still requires real-device testing for the selected Vivo/Android firmware.
+- The animated cyan HUD is a software dashboard, not a physical hologram. Provider-backed AI chat and video generation require a working HTTPS backend, login and configured provider credentials.
 
 ## Required setup
 
