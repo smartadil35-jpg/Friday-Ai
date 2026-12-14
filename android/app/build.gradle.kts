@@ -8,8 +8,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.9.11"
+        versionCode = 21
+        versionName = "0.9.12"
     }
 
     // Release signing is enabled only in CI when the private signing secrets
@@ -35,7 +35,10 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            // Enable legacy v1 alongside v2 for broader installer compatibility.
             signingConfig = signingConfigs.findByName("release")
+            signingConfig?.enableV1Signing = true
+            signingConfig?.enableV2Signing = true
         }
     }
 
