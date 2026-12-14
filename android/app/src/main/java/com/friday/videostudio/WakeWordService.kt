@@ -98,9 +98,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             this, 42, openApp,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
         )
-        val stopService = Intent(this, WakeWordService::class.java).setAction(ACTION_STOP_LISTENING)
+        val stopIntent = Intent(this, WakeWordService::class.java).setAction(ACTION_STOP_LISTENING)
         val stopPending = android.app.PendingIntent.getService(
-            this, 43, stopService,
+            this, 43, stopIntent,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
         )
         val note = NotificationCompat.Builder(this, "friday_voice")
