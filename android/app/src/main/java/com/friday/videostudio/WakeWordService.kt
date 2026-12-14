@@ -370,7 +370,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun openBluetoothPanel() {
-        val panel = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_BLUETOOTH)
+        val panel = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
             else Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
         openIntent(panel, "Opening Android Bluetooth controls. Confirm changes on your phone.")
     }
