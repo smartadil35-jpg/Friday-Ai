@@ -5,7 +5,8 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 ## Implemented in version 0.9.10
 
 ### Voice and AI
-- Wake phrase listener using Android SpeechRecognizer in a microphone foreground service.
+- Wake phrase listener using Android SpeechRecognizer in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening.
+- Tap-to-talk questions also reach the authenticated AI Brain session and can be spoken back using an installed Android TTS voice; the app attempts to select a female voice where the installed voice pack exposes one.
 - Hindi, Hinglish (Hindi speech locale), Urdu and English recognition choices.
 - Locally stored owner passphrase hash (PBKDF2 with random salt). Wake-to-authentication window expires after 15 seconds; successful authentication opens one 20-second command window. This is a passphrase check, **not speaker biometric recognition**.
 - Speech-recognition restarts use bounded backoff after repeated errors to avoid a rapid restart loop.
@@ -22,6 +23,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 
 ### Supported phone actions
 - Launch YouTube, Instagram, WhatsApp, Chrome, Maps, Gmail, Telegram, Contacts and Camera (where installed).
+- Voice shortcuts: “Friday, open Video Studio” and “Friday, open Agent Network” open their corresponding FRIDAY screens.
 - Home, Back, Recents, Notifications, Quick Settings, Lock Screen, Power Menu and vertical scroll through the user-enabled Android Accessibility Service.
 - On explicit commands only: read visible screen text, tap a matching visible label, and fill a focused non-password text field.
 - Volume up/down/mute, battery percentage, time, flashlight on/off (after camera permission).
@@ -32,7 +34,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Trim start/end, mute original audio, export at original/720p/480p resolution.
 - Keep original ratio or centre-crop to Shorts 9:16, YouTube 16:9 or Square 1:1.
 - Export MP4 to Movies/FRIDAY.
-- AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. KIE Grok Imagine uses 480p by default and a 6-second minimum; check KIE credits before generating.
+- AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. FRIDAY writes every generation prompt for a 10-second scene and precise natural lip-sync when dialogue is present. Agnes and KIE receive a 10-second duration parameter. CogVideoX Flash does not accept a duration field in this integration, so its actual clip length may be provider-controlled. KIE Grok Imagine uses 480p by default; check provider quotas and credits before generating.
 
 ## Install and validation status
 
@@ -44,7 +46,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 ## Required setup
 
 1. Install FRIDAY and set an owner passphrase in **Voice & Security**.
-2. Grant microphone permission to enable wake-word listening.
+2. Grant microphone permission to enable wake-word listening. On Android 13+, grant notification permission so the microphone foreground-service notification and Stop Listening action are available.
 3. Tap **Enable FRIDAY screen & device control**, then enable FRIDAY in Android Accessibility settings. Review the access description before switching it on.
 4. Grant camera permission only if using the flashlight feature.
 5. Open **Ask FRIDAY AI Brain** and enter the HTTPS Render backend URL plus FRIDAY login. Password is used for login and is not saved by the app. Server URL and username are saved locally for convenience.
@@ -71,4 +73,4 @@ Open `android/` in Android Studio with JDK 17 and Android SDK 35, or run:
 gradle --no-daemon :app:assembleDebug
 ```
 
-GitHub Actions uploads the debug APK as `FRIDAY-Android-debug` for 14 days. A successful CI build proves compilation only, not real-device behavior or external provider health.
+GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.10.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
