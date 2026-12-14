@@ -54,7 +54,7 @@ class HologramView(context: Context) : View(context) {
         canvas.drawText("F R I D A Y", cx, cy + 8f, p)
         p.textSize = 9f
         p.alpha = 180
-        canvas.drawText("PERSONAL AI SYSTEM  •  ONLINE", cx, cy + 28f, p)
+        canvas.drawText("PERSONAL AI CORE  •  STANDBY", cx, cy + 28f, p)
 
         p.textAlign = Paint.Align.LEFT
         p.textSize = 9f
