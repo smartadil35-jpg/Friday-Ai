@@ -306,7 +306,7 @@ class MainActivity : AppCompatActivity() {
                             8 -> service.showPowerDialog()
                             9 -> service.takeScreenshot()
                             10 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else android.provider.Settings.ACTION_WIFI_SETTINGS)); true }
-                            11 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_BLUETOOTH else android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); true }
+                            11 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.ACTION_BLUETOOTH_SETTINGS else android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); true }
                             12 -> { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); true }
                             else -> { startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); true }
                         }
