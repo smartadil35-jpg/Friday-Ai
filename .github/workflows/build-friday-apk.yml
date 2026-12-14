@@ -11,7 +11,7 @@ concurrency:
   group: friday-release-apk
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,6 +48,54 @@ jobs:
           FRIDAY_KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
           FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease
+
+      - name: Verify APK package and signature
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          build_tools_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/build-tools"
+          apksigner="$(find "$build_tools_dir" -type f -name apksigner | sort -V | tail -n 1)"
+          aapt="$(find "$build_tools_dir" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          test -x "$aapt"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          "$aapt" dump badging "$apk" | sed -n '1p'
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRIDAY-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Upload signed release APK artifact
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRIDAY-Android-release-signed
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+
+      - name: Publish direct APK download
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="friday-android-v0.9.10-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.10.apk"
+          cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
+          notes="Signed FRIDAY Android v0.9.10 APK. Download the .apk asset directly; do not try to install the Actions artifact ZIP. This is a prerelease pending real-device verification. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$direct_apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$direct_apk" --title "FRIDAY Android v0.9.10 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+          fi
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.10.apk" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: FRIDAY-Android-debug
