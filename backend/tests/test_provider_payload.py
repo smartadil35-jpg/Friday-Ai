@@ -85,3 +85,16 @@ def test_openrouter_free_payload_keeps_compatible_max_tokens(monkeypatch):
     assert payload["max_tokens"] == 1200
     assert "max_completion_tokens" not in payload
     assert "temperature" not in payload
+
+
+def test_friday_persona_addresses_owner_as_boss_and_matches_language(monkeypatch):
+    payload = run_chat_with_stub(
+        monkeypatch,
+        "https://openrouter.ai/api/v1",
+        "openrouter/free",
+    )
+
+    system_prompt = payload["messages"][0]["content"]
+    assert "Address the user as Boss naturally" in system_prompt
+    assert "Prefer Roman-script Hinglish when the user types Roman Hindi" in system_prompt
+    assert "Do not use shayari" in system_prompt
