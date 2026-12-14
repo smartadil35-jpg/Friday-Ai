@@ -125,7 +125,7 @@ object FridayBrain {
                         videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                         activity.runOnUiThread {
                             password.text?.clear()
-                            if (dialog.isShowing) renderChat(base, user)
+                            if (dialog.isShowing) renderChat?.invoke(base, user)
                         }
                     } catch (error: Exception) {
                         FridaySystemMonitor.recordError("AI Brain login", error.message ?: "Login failed")
