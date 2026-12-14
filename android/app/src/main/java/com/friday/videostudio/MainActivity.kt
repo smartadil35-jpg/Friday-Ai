@@ -640,4 +640,12 @@ class MainActivity : AppCompatActivity() {
             tempFile.delete()
         }
     }
+    override fun onDestroy() {
+        responseTts?.stop()
+        responseTts?.shutdown()
+        responseTts = null
+        responseTtsReady = false
+        pendingSpeech = null
+        super.onDestroy()
+    }
 }
