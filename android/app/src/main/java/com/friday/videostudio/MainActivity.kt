@@ -293,7 +293,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Device controls")
-                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu")) { _, which ->
+                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu", "Take screenshot", "Wi-Fi / Internet panel", "Bluetooth panel", "Open Downloads", "Open Files")) { _, which ->
                         val ok = when (which) {
                             0 -> service.goHome()
                             1 -> service.goBack()
@@ -303,9 +303,14 @@ class MainActivity : AppCompatActivity() {
                             5 -> service.lockScreen()
                             6 -> service.scrollDown()
                             7 -> service.scrollUp()
-                            else -> service.showPowerDialog()
+                            8 -> service.showPowerDialog()
+                            9 -> service.takeScreenshot()
+                            10 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else android.provider.Settings.ACTION_WIFI_SETTINGS)); true }
+                            11 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_BLUETOOTH else android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); true }
+                            12 -> { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); true }
+                            else -> { startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); true }
                         }
-                        status.text = if (ok) "Device action sent." else "Android ne action allow nahi kiya."
+                        status.text = if (ok) "Phone action sent. Android may ask for confirmation." else "Android ne action allow nahi kiya."
                     }.show()
             }
         })
