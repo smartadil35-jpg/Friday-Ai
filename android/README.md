@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.10
+## Implemented in version 0.9.11
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening.
@@ -73,4 +73,4 @@ Open `android/` in Android Studio with JDK 17 and Android SDK 35, or run:
 gradle --no-daemon :app:assembleDebug
 ```
 
-GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.10.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
+GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.11.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
