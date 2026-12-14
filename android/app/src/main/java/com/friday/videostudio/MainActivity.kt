@@ -390,10 +390,25 @@ class MainActivity : AppCompatActivity() {
             showOwnerPassphraseDialog()
             return
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
+            return
+        }
+        // Android 13+ notification permission is requested so the active microphone
+        // foreground-service notification is visible in the notification drawer.
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4103)
+            status.text = "Notification permission allow karo, phir Start background listening dobara tap karo."
+            return
+        }
+        runCatching {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
-            status.text = "Protection active: Friday, private passphrase, then command."
-        } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
+            status.text = "Protection active: Friday, owner passphrase, then command. Android may stop background listening under battery or microphone restrictions."
+        }.onFailure { error ->
+            FridaySystemMonitor.recordError("Start voice service", error.message ?: "Android refused to start microphone service.")
+            status.text = "Voice service start nahi hua: ${error.message ?: "Android permission / background restriction"}"
+        }
     }
 
     private fun showOwnerPassphraseDialog() {
