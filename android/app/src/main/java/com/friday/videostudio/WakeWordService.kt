@@ -262,6 +262,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "आप क्या कर सकती हैं", "آپ کیا کر سکتی ہو", "تم کیا کیا کر سکتی ہو",
                 "آپ کیا کر سکتی ہیں"
             ).any { phrase.contains(it) } -> say(capabilitiesReply())
+            listOf(
+                "open video studio", "video studio", "video editor", "open video editor",
+                "ai video generator", "वीडियो स्टूडियो", "वीडियो एडिटर", "ویڈیو اسٹوڈیو", "ویڈیو جنریٹر"
+            ).any { phrase.contains(it) } -> openFridaySection("video", "Boss, FRIDAY Video Studio khol rahi hoon.")
+            listOf(
+                "open agent network", "agent network", "error monitor", "system diagnostics",
+                "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
+            ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
                 openApp("com.whatsapp", "Opening WhatsApp.")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
@@ -435,6 +443,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val panel = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
             else Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
         openIntent(panel, "Opening Android Bluetooth controls. Confirm changes on your phone.")
+    }
+
+    private fun openFridaySection(section: String, reply: String) {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            putExtra("friday_open_section", section)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        openIntent(intent, reply)
     }
 
     private fun openDownloads() {
