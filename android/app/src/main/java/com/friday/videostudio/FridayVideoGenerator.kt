@@ -46,7 +46,7 @@ object FridayVideoGenerator {
         }
         val seconds = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf("6 seconds", "8 seconds", "12 seconds"))
+                listOf("Exactly 10 seconds"))
         }
         val ratio = Spinner(context).apply {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
@@ -55,8 +55,13 @@ object FridayVideoGenerator {
         layout.addView(server); layout.addView(username); layout.addView(password)
         layout.addView(TextView(context).apply { text = "VIDEO MODEL"; setPadding(0, 8, 0, 0) })
         layout.addView(provider); layout.addView(prompt)
-        layout.addView(TextView(context).apply { text = "Clip length (Agnes / KIE 6–12 seconds; CogVideoX uses provider default)"; setPadding(0, 8, 0, 0) })
+        layout.addView(TextView(context).apply { text = "Clip duration target"; setPadding(0, 8, 0, 0) })
         layout.addView(seconds)
+        layout.addView(TextView(context).apply {
+            text = "FRIDAY adds a 10-second scene direction and precise natural lip-sync instructions to every prompt. CogVideoX Flash does not accept a duration field in this integration, so its actual output length may be provider-controlled."
+            textSize = 11f
+            setPadding(0, 4, 0, 8)
+        })
         layout.addView(TextView(context).apply { text = "Aspect ratio"; setPadding(0, 8, 0, 0) })
         layout.addView(ratio)
 
@@ -75,7 +80,19 @@ object FridayVideoGenerator {
                     return@setOnClickListener
                 }
                 val providerIndex = provider.selectedItemPosition
-                val secondsValue = listOf(6, 8, 12)[seconds.selectedItemPosition]
+                val secondsValue = 10
+                val agnes = providerIndex == 0
+                val cogVideoX = providerIndex == 1
+                val kie = providerIndex == 2
+                val directedPrompt = "Create exactly 10 seconds of video. Keep character designs and scene continuity consistent. Any spoken dialogue must have natural, precise lip-sync timed word-for-word to the character's mouth movements; no early, late or mismatched mouth motion. Do not invent spoken dialogue if none is supplied. Scene: $description"
+                if (cogVideoX && directedPrompt.length > 512) {
+                    Toast.makeText(context, "CogVideoX prompt limit is 512 characters. Shorten the scene description.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                if (!cogVideoX && directedPrompt.length > 3000) {
+                    Toast.makeText(context, "Prompt is too long. Shorten the scene description.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
                 val aspect = listOf("9:16", "16:9", "1:1")[ratio.selectedItemPosition]
                 prefs.edit().putString("server_url", base).putString("username", user)
                     .putInt("provider", providerIndex).apply()
@@ -89,15 +106,12 @@ object FridayVideoGenerator {
                         val token = post("$base/auth/login",
                             JSONObject().put("username", user).put("password", pass), null)
                             .getString("access_token")
-                        val agnes = providerIndex == 0
-                        val cogVideoX = providerIndex == 1
-                        val kie = providerIndex == 2
                         val createPath = when {
                             agnes -> "/trading/video/create"
                             cogVideoX -> "/trading/video/cogvideox/create"
                             else -> "/trading/video/kie/create"
                         }
-                        val createBody = JSONObject().put("prompt", description).put("aspect_ratio", aspect)
+                        val createBody = JSONObject().put("prompt", directedPrompt).put("aspect_ratio", aspect)
                         if (agnes) createBody.put("seconds", secondsValue)
                         if (kie) createBody.put("seconds", secondsValue.coerceAtLeast(6)).put("resolution", "480p")
                         val job = post("$base$createPath", createBody, token)
