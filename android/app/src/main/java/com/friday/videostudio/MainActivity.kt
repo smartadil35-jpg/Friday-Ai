@@ -1,6 +1,7 @@
 package com.friday.videostudio
 
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
@@ -60,7 +61,7 @@ class MainActivity : AppCompatActivity() {
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> chooseVideo()
+            listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> loadLatestVideo()
             listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
             else -> {
                 if (phrase.isBlank()) {
@@ -79,6 +80,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+    private val mediaPermissionsRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) selectLatestVideoFromGallery()
+        else status.text = "Video access allow nahi hua. Choose video from Gallery se manually select kar sakte ho."
+    }
+
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@registerForActivityResult
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -384,6 +390,7 @@ class MainActivity : AppCompatActivity() {
         val studioCard = panel()
         studioCard.addView(sectionTitle("VIDEO STUDIO"))
         studioCard.addView(actionButton("Choose video from Gallery") { chooseVideo() })
+        studioCard.addView(actionButton("Use latest video in Gallery") { loadLatestVideo() })
         trimStart = EditText(this).apply {
             hint = "Trim start (seconds), e.g. 0"
             setText("0")
@@ -451,6 +458,7 @@ class MainActivity : AppCompatActivity() {
         when (source?.getStringExtra("friday_open_section")) {
             "video" -> window.decorView.post { FridayVideoGenerator.show(this) }
             "agents" -> window.decorView.post { FridaySystemMonitor.show(this) }
+            "latest_video" -> window.decorView.post { loadLatestVideo() }
         }
     }
 
@@ -537,6 +545,62 @@ class MainActivity : AppCompatActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         picker.launch(intent)
+    }
+
+    private fun loadLatestVideo() {
+        val permissionNames = when {
+            Build.VERSION.SDK_INT >= 34 -> arrayOf(
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            )
+            Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val hasAccess = permissionNames.any {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (!hasAccess) {
+            status.text = "Latest gallery video select karne ke liye video access allow karo."
+            mediaPermissionsRequest.launch(permissionNames)
+            return
+        }
+        selectLatestVideoFromGallery()
+    }
+
+    private fun selectLatestVideoFromGallery() {
+        runCatching {
+            val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val projection = arrayOf(
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.DURATION
+            )
+            val latest = contentResolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.Video.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) null else Triple(
+                    cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)),
+                    cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)) ?: "Latest video",
+                    cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)).coerceAtLeast(0L)
+                )
+            }
+            if (latest == null) {
+                status.text = "Gallery mein accessible video nahi mila. Full video permission do ya manually choose karo."
+                return
+            }
+            selectedUri = ContentUris.withAppendedId(collection, latest.first)
+            trimStart.setText("0")
+            trimEnd.setText("")
+            status.text = "Latest video ready: ${latest.second} • ${latest.third / 1000}s. Preview ya edit karo."
+            Toast.makeText(this, "Latest gallery video FRIDAY Studio mein select ho gaya.", Toast.LENGTH_SHORT).show()
+        }.onFailure { error ->
+            FridaySystemMonitor.recordError("Latest gallery video", error.message ?: "Could not query MediaStore")
+            status.text = "Latest video select nahi hua: ${error.message}"
+        }
     }
 
     private fun previewSelectedVideo() {
