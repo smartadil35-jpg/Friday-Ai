@@ -231,11 +231,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             listOf("bluetooth settings", "bluetooth on", "bluetooth off", "ब्लूटूथ", "بلوٹوتھ").any { phrase.contains(it) } -> openBluetoothPanel()
             listOf("open downloads", "downloads", "download folder", "डाउनलोड", "ڈاؤن لوڈ").any { phrase.contains(it) } -> openDownloads()
             listOf("open files", "file manager", "files app", "फाइल मैनेजर", "فائل مینیجر").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), "Opening file picker. Choose a file yourself.")
-            listOf("open gallery", "gallery", "photos", "गैलरी", "گیلری").any { phrase.contains(it) } -> openIntent(Intent(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI).setType("image/*"), "Opening gallery.")
+            listOf("open gallery", "gallery", "photos", "गैलरी", "گیلری").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI), "Opening gallery.")
             listOf("open phone", "dialer", "फोन ऐप", "فون").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_DIAL), "Opening phone dialer.")
             listOf("open messages", "sms app", "messages", "मैसेज", "پیغامات").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Opening messages.")
-            Regex("""(?:set )?(?:screen )?brightness\\s+(?:to\\s+)?(\\d{1,3})(?:\\s*percent)?""").containsMatchIn(phrase) -> {
-                val level = Regex("""(?:set )?(?:screen )?brightness\\s+(?:to\\s+)?(\\d{1,3})""").find(phrase)!!.groupValues[1].toInt().coerceIn(1, 100)
+            Regex("""(?:set )?(?:screen )?brightness\s+(?:to\s+)?(\d{1,3})(?:\s*percent)?""").containsMatchIn(phrase) -> {
+                val level = Regex("""(?:set )?(?:screen )?brightness\s+(?:to\s+)?(\d{1,3})""").find(phrase)!!.groupValues[1].toInt().coerceIn(1, 100)
                 setScreenBrightness(level)
             }
             listOf("brightness up", "increase brightness", "screen bright", "रोशनी बढ़ाओ", "برائٹنس بڑھاؤ").any { phrase.contains(it) } -> adjustScreenBrightness(25)
