@@ -12,9 +12,6 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import java.util.Locale
-import android.util.Base64
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
@@ -31,12 +28,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ready = false
     private var commandMode = false
-    private var authenticationMode = false
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
     private var consecutiveSpeechErrors = 0
-    private var authenticationExpiresAt = 0L
     private var commandExpiresAt = 0L
 
     private val languageIndex: Int
@@ -106,7 +101,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val note = NotificationCompat.Builder(this, "friday_voice")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("FRIDAY voice assistant active")
-            .setContentText("Say Friday, then your owner phrase and command.")
+            .setContentText("Say Friday, then your command.")
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopPending)
             .setOngoing(true).build()
@@ -185,71 +180,30 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun handle(phrase: String) {
         if (phrase.isBlank()) return
-        if (authenticationMode) {
-            if (android.os.SystemClock.elapsedRealtime() > authenticationExpiresAt) {
-                authenticationMode = false
-                say("Owner phrase window expired. Say Friday again.")
-                return
-            }
-            authenticationMode = false
-            if (verifyOwnerPhrase(phrase)) {
-                commandMode = true
-                commandExpiresAt = android.os.SystemClock.elapsedRealtime() + 20_000L
-                say(when (languageIndex) {
-                    1 -> "पहचान phrase सही है। अब command बताइए।"
-                    2 -> "پاس فریز درست ہے۔ اب حکم بتائیں۔"
-                    3 -> "Passphrase accepted. Give your command."
-                    else -> "Phrase sahi hai boss. Ab command bolo."
-                })
-            } else {
-                commandMode = false
-                say(when (languageIndex) {
-                    1 -> "गलत phrase। Access denied।"
-                    2 -> "غلط phrase۔ رسائی مسترد۔"
-                    3 -> "Wrong passphrase. Access denied."
-                    else -> "Galat phrase. Access denied."
-                })
-            }
-            return
-        }
         if (commandMode) {
             commandMode = false
             if (android.os.SystemClock.elapsedRealtime() > commandExpiresAt) {
-                say("Command window expired. Say Friday and verify your phrase again.")
+                say("Command window expired. Say Friday again.")
                 return
             }
             runCommand(phrase)
             return
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
-        if (wakeWords.any { phrase.contains(it) }) {
-            authenticationMode = true
-            authenticationExpiresAt = android.os.SystemClock.elapsedRealtime() + 15_000L
+        val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
+        val command = phrase.substringAfter(wakeWord).trim().trimStart(',', '.', ' ')
+        if (command.isNotBlank()) {
+            runCommand(command)
+        } else {
+            commandMode = true
+            commandExpiresAt = android.os.SystemClock.elapsedRealtime() + 15_000L
             say(when (languageIndex) {
-                1 -> "Owner passphrase बोलिए।"
-                2 -> "اپنا owner passphrase بولیں۔"
-                3 -> "Please say your owner passphrase."
-                else -> "Apna private owner phrase bolo."
+                1 -> "जी, बोलिए।"
+                2 -> "جی، بولیے۔"
+                3 -> "Yes, I'm listening."
+                else -> "Ji boss, boliye."
             })
         }
-    }
-
-    private fun normalizeOwnerPhrase(value: String): String = value.lowercase(Locale.ROOT)
-        .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-        .trim().replace(Regex("\\s+"), " ")
-
-    private fun verifyOwnerPhrase(candidate: String): Boolean {
-        return runCatching {
-            val prefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
-            val saltText = prefs.getString("owner_salt", null) ?: return false
-            val expectedText = prefs.getString("owner_hash", null) ?: return false
-            val salt = Base64.decode(saltText, Base64.NO_WRAP)
-            val expected = Base64.decode(expectedText, Base64.NO_WRAP)
-            val spec = PBEKeySpec(normalizeOwnerPhrase(candidate).toCharArray(), salt, 120000, 256)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            spec.clearPassword()
-            java.security.MessageDigest.isEqual(expected, actual)
-        }.getOrDefault(false)
     }
 
     private fun runCommand(phrase: String) {
