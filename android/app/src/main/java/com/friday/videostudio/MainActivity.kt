@@ -409,39 +409,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Brightness permission already allowed.", Toast.LENGTH_LONG).show()
             }
         })
-        phoneCard.addView(actionButton("Enable FRIDAY screen & device control") {
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            status.text = "FRIDAY service enable karo. Screen labels sirf explicit Read screen/Tap command par access hote hain; sensitive actions blocked hain."
-        })
-        phoneCard.addView(actionButton("Home / Back / Recents controls") {
-            val service = FridayAccessibilityService.instance
-            if (service == null) {
-                status.text = "Pehle Accessibility settings mein FRIDAY Device Control enable karo."
-                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } else {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("Device controls")
-                    .setItems(arrayOf("Home", "Back", "Recent apps", "Notifications", "Quick settings", "Lock screen", "Scroll down", "Scroll up", "Power menu", "Take screenshot", "Wi-Fi / Internet panel", "Bluetooth panel", "Open Downloads", "Open Files")) { _, which ->
-                        val ok = when (which) {
-                            0 -> service.goHome()
-                            1 -> service.goBack()
-                            2 -> service.showRecents()
-                            3 -> service.showNotifications()
-                            4 -> service.showQuickSettings()
-                            5 -> service.lockScreen()
-                            6 -> service.scrollDown()
-                            7 -> service.scrollUp()
-                            8 -> service.showPowerDialog()
-                            9 -> service.takeScreenshot()
-                            10 -> { startActivity(Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else android.provider.Settings.ACTION_WIFI_SETTINGS)); true }
-                            11 -> { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); true }
-                            12 -> { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); true }
-                            else -> { startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")); true }
-                        }
-                        status.text = if (ok) "Phone action sent. Android may ask for confirmation." else "Android ne action allow nahi kiya."
-                    }.show()
-            }
-        })
         content.addView(phoneCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val studioCard = panel()
