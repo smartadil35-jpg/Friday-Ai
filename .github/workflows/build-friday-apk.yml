@@ -1,4 +1,4 @@
-name: Build FRIDAY Android APK
+name: Build FRIDAY Android APK and Play AAB
 on:
   push:
     branches: [main]
@@ -49,6 +49,16 @@ jobs:
           FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease
 
+      - name: Build signed Play Store AAB
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        working-directory: android
+        env:
+          FRIDAY_KEYSTORE_PATH: ${{ runner.temp }}/friday-release.jks
+          FRIDAY_KEYSTORE_PASSWORD: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+          FRIDAY_KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
+          FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon :app:bundleRelease
+
       - name: Verify APK package and signature
         if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
         shell: bash
@@ -63,6 +73,22 @@ jobs:
           test -x "$aapt"
           "$apksigner" verify --verbose --print-certs "$apk"
           "$aapt" dump badging "$apk" | sed -n '1p'
+
+      - name: Verify signed Play Store AAB
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        run: |
+          set -euo pipefail
+          aab="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$aab"
+          jarsigner -verify -verbose -certs "$aab"
+
+      - name: Upload Play Store AAB artifact
+        if: ${{ env.FRIDAY_SIGNING_CONFIGURED == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FRIDAY-Android-Play-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -86,13 +112,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="friday-android-v0.9.13-build-${GITHUB_RUN_NUMBER}"
-          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.13.apk"
+          tag="friday-android-v0.9.14-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.14.apk"
+          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.14.aab"
           cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
-          notes="Signed FRIDAY Android v0.9.13 APK with v1+v2 APK signatures. Download the .apk asset directly; do not try to install the Actions artifact ZIP. This is a prerelease pending real-device verification. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          cp "android/app/build/outputs/bundle/release/app-release.aab" "$direct_aab"
+          notes="Signed FRIDAY Android v0.9.14 APK (v1+v2) and Android App Bundle for Google Play Internal Testing. The AAB is for Play Console upload, not direct installation. The APK is for direct device testing. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$direct_apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$tag" "$direct_apk" "$direct_aab" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$direct_apk" --title "FRIDAY Android v0.9.13 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.14 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.13.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.14.apk" >> "$GITHUB_STEP_SUMMARY"
