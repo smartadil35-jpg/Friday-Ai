@@ -288,22 +288,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             listOf("brightness up", "increase brightness", "screen bright", "रोशनी बढ़ाओ", "برائٹنس بڑھاؤ").any { phrase.contains(it) } -> adjustScreenBrightness(25)
             listOf("brightness down", "decrease brightness", "dim screen", "रोशनी कम", "برائٹنس کم").any { phrase.contains(it) } -> adjustScreenBrightness(-25)
-            listOf("home", "होम", "گھر").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.HOME, "Going home.")
-            listOf("back", "पीछे", "واپس").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.BACK, "Going back.")
-            listOf("recent apps", "recents", "हाल के ऐप", "حالیہ ایپس").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.RECENTS, "Opening recent apps.")
-            listOf("notifications", "notification", "नोटिफिकेशन", "اطلاعات").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.NOTIFICATIONS, "Opening notifications.")
-            listOf("quick settings", "क्विक सेटिंग", "فوری ترتیبات").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.QUICK_SETTINGS, "Opening quick settings.")
-            phrase.startsWith("tap ") || phrase.startsWith("click ") || phrase.startsWith("press ") ->
-                clickScreenLabel(phrase.substringAfter(" ").trim())
-            phrase.startsWith("type ") || phrase.startsWith("write ") ->
-                typeScreenText(phrase.substringAfter(" ").trim())
-            listOf("read screen", "read this screen", "what is on screen", "screen par kya hai", "स्क्रीन पढ़ो", "اسکرین پڑھو").any { phrase.contains(it) } ->
-                readScreenText()
             Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""").find(phrase) != null -> {
                 val number = Regex("""(?:call|dial|phone|कॉल|फोन)\s+([+0-9][0-9 -]{5,})""")
                     .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
@@ -319,16 +303,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             listOf("what time", "time now", "समय क्या", "وقت کیا").any { phrase.contains(it) } ->
                 say("Abhi " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()) + " baj rahe hain.")
             listOf("battery", "battery status", "बैटरी", "بیٹری").any { phrase.contains(it) } -> sayBattery()
-            listOf("lock screen", "lock phone", "फोन लॉक", "موبائل لاک").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.LOCK, "Phone lock requested.")
-            listOf("scroll down", "नीचे स्क्रॉल", "نیچے اسکرول").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.SCROLL_DOWN, "Scrolling down.")
-            listOf("scroll up", "ऊपर स्क्रॉल", "اوپر اسکرول").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.SCROLL_UP, "Scrolling up.")
-            listOf("power menu", "power options", "पावर मेन्यू").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.POWER, "Opening power menu.")
-            listOf("take screenshot", "capture screen", "screenshot", "स्क्रीनशॉट", "اسکرین شاٹ").any { phrase.contains(it) } ->
-                deviceAction(AccessibilityServiceAction.SCREENSHOT, "Screenshot requested. Android will show its system confirmation or save flow.")
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
                 say("FRIDAY listening stopped.")
                 android.os.Handler(mainLooper).postDelayed({ stopSelf() }, 1_800L)
@@ -352,70 +326,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun capabilitiesReply(): String = when (languageIndex) {
         1 -> "मैं FRIDAY हूँ, Boss। मैं समर्थित apps खोल सकती हूँ और Android permissions मिलने पर Home, Back, Recents, notifications, brightness, volume, flashlight, screenshot और visible screen controls में मदद कर सकती हूँ। AI Brain login और internet के साथ सवालों के जवाब और multi-turn बातचीत कर सकती हूँ। Video Studio में permission मिलने पर latest accessible Gallery video select करके trim, mute, crop और export कर सकती हूँ। Configured AI provider होने पर छोटे video clips generate कर सकती हूँ। Agent Network में research, coding, YouTube और दूसरे specialist profiles उपलब्ध हैं; ये अभी independent autonomous servers नहीं हैं। Direct YouTube auto-upload और पूरा automatic video production अभी connected नहीं है। कुछ कामों के लिए permissions, backend login और provider keys चाहिए।"
         2 -> "میں FRIDAY ہوں، Boss۔ میں supported apps کھول سکتی ہوں اور Android permissions کے ساتھ Home، Back، Recents، notifications، brightness، volume، flashlight، screenshot اور visible screen controls میں مدد کر سکتی ہوں۔ AI Brain login اور internet کے ساتھ سوالات کے جواب اور multi-turn گفتگو کر سکتی ہوں۔ Video Studio میں اجازت ملنے پر Gallery کی latest accessible video select کرکے trim، mute، crop اور export کر سکتی ہوں۔ Configured AI provider ہو تو مختصر video clips generate کر سکتی ہوں۔ Agent Network میں research، coding، YouTube اور دوسرے specialist profiles موجود ہیں؛ یہ ابھی الگ autonomous servers نہیں ہیں۔ Direct YouTube auto-upload اور مکمل automatic video production ابھی connected نہیں۔ کچھ کاموں کے لیے permissions، backend login اور provider keys درکار ہیں۔"
-        3 -> "I am FRIDAY, Boss. I can open supported apps and, with Android permissions, help with Home, Back, Recents, notifications, brightness, volume, flashlight, screenshots and visible screen controls. With AI Brain login and internet, I can answer questions and continue multi-turn conversations. Video Studio can select the latest accessible Gallery video after you grant media permission, then trim, mute, crop and export it. With a configured AI provider, I can generate short clips. Agent Network includes research, coding, YouTube and other specialist profiles; they are not independent autonomous servers yet. Direct YouTube auto-upload and fully automatic video production are not connected. Some features require Android permissions, backend login and provider API keys."
-        else -> "Main FRIDAY hoon, Boss. Main supported apps khol sakti hoon aur Android permissions ke saath Home, Back, Recents, notifications, brightness, volume, flashlight, screenshot aur visible screen controls mein help kar sakti hoon. AI Brain login aur internet ke saath sawalon ke jawab aur multi-turn conversation kar sakti hoon. Video Studio mein tumhare select kiye video ko trim, mute, crop aur export kar sakti hoon. Configured AI provider ho to short video clips generate kar sakti hoon. Agent Network mein research, coding, YouTube aur doosre specialist profiles hain; ye abhi alag autonomous servers nahi hain. Direct YouTube auto-upload aur full automatic video production abhi connected nahi hai. Kuch features ke liye Android permissions, backend login aur provider API keys chahiye."
-    }
-
-    private fun clickScreenLabel(label: String) {
-        val service = FridayAccessibilityService.instance
-        if (service == null) {
-            say("Pehle FRIDAY device control accessibility setting enable karo.")
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }
-        if (label.isBlank()) {
-            say("Button ka naam bolo. Example: tap Search.")
-            return
-        }
-        val clicked = service.clickVisibleLabel(label)
-        say(if (clicked) "Tapped $label." else "Ye button nahi mila ya action sensitive hai. Send, pay, delete, allow, upload aur publish main voice se nahi tap karta. Screen par khud confirm karo.")
-    }
-
-    private fun typeScreenText(value: String) {
-        val service = FridayAccessibilityService.instance
-        if (service == null) {
-            say("Pehle FRIDAY device control accessibility setting enable karo.")
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }
-        val done = service.setTextInFocusedField(value)
-        say(if (done) "Text field mein likh diya. Send ya submit tum khud check karke karna." else "Focused normal text field nahi mila. Password fields mein voice typing block hai.")
-    }
-
-    private fun readScreenText() {
-        val service = FridayAccessibilityService.instance
-        if (service == null) {
-            say("Pehle FRIDAY device control accessibility setting enable karo.")
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }
-        say(service.readVisibleText())
-    }
-
-    private enum class AccessibilityServiceAction { HOME, BACK, RECENTS, NOTIFICATIONS, QUICK_SETTINGS, LOCK, SCROLL_DOWN, SCROLL_UP, POWER, SCREENSHOT }
-
-    private fun deviceAction(action: AccessibilityServiceAction, reply: String) {
-        val service = FridayAccessibilityService.instance
-        if (service == null) {
-            say("Please enable FRIDAY accessibility service in Android settings first.")
-            val intent = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
-            return
-        }
-        val success = when (action) {
-            AccessibilityServiceAction.HOME -> service.goHome()
-            AccessibilityServiceAction.BACK -> service.goBack()
-            AccessibilityServiceAction.RECENTS -> service.showRecents()
-            AccessibilityServiceAction.NOTIFICATIONS -> service.showNotifications()
-            AccessibilityServiceAction.QUICK_SETTINGS -> service.showQuickSettings()
-            AccessibilityServiceAction.LOCK -> service.lockScreen()
-            AccessibilityServiceAction.SCROLL_DOWN -> service.scrollDown()
-            AccessibilityServiceAction.SCROLL_UP -> service.scrollUp()
-            AccessibilityServiceAction.POWER -> service.showPowerDialog()
-            AccessibilityServiceAction.SCREENSHOT -> service.takeScreenshot()
-        }
-        say(if (success) reply else "Android ne ye action allow nahi kiya.")
+        3 -> "I am FRIDAY, Boss. I can open supported apps and, with Android permissions, help with brightness, volume and flashlight. With AI Brain login and internet, I can answer questions and continue multi-turn conversations. Video Studio can select the latest accessible Gallery video after you grant media permission, then trim, mute, crop and export it. With a configured AI provider, I can generate short clips. Agent Network includes research, coding, YouTube and other specialist profiles; they are not independent autonomous servers yet. Direct YouTube auto-upload and fully automatic video production are not connected. Some features require Android permissions, backend login and provider API keys."
+        else -> "Main FRIDAY hoon, Boss. Main supported apps khol sakti hoon aur Android permissions ke saath brightness, volume aur flashlight mein help kar sakti hoon. AI Brain login aur internet ke saath sawalon ke jawab aur multi-turn conversation kar sakti hoon. Video Studio mein tumhare select kiye video ko trim, mute, crop aur export kar sakti hoon. Configured AI provider ho to short video clips generate kar sakti hoon. Agent Network mein research, coding, YouTube aur doosre specialist profiles hain; ye abhi alag autonomous servers nahi hain. Direct YouTube auto-upload aur full automatic video production abhi connected nahi hai. Kuch features ke liye Android permissions, backend login aur provider API keys chahiye."
     }
 
     private fun openWifiPanel() {
