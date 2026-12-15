@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Button
 import android.graphics.Color
 import android.view.Gravity
@@ -45,6 +46,19 @@ class MainActivity : AppCompatActivity() {
     private var responseTts: TextToSpeech? = null
     private var responseTtsReady = false
     private var pendingSpeech: String? = null
+    private var activeSpeechText: String = ""
+    private lateinit var fridayAvatar: FridayAvatarView
+    private val avatarStateHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val avatarStatePoller = object : Runnable {
+        override fun run() {
+            if (::fridayAvatar.isInitialized) {
+                val speaking = voicePrefs.getBoolean("avatar_speaking", false)
+                val openness = voicePrefs.getFloat("avatar_mouth_open", 0f)
+                fridayAvatar.setSpeechState(speaking, openness)
+            }
+            avatarStateHandler.postDelayed(this, 70L)
+        }
+    }
     private lateinit var trimStart: EditText
     private lateinit var trimEnd: EditText
     private lateinit var languageSpinner: Spinner
@@ -101,10 +115,53 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun updateAvatarSpeechState(speaking: Boolean, openness: Float) {
+        voicePrefs.edit()
+            .putBoolean("avatar_speaking", speaking)
+            .putFloat("avatar_mouth_open", openness.coerceIn(0f, 1f))
+            .apply()
+    }
+
+    private fun mouthOpennessForCharacter(character: Char?): Float {
+        if (character == null) return 0.28f
+        return when (character.lowercaseChar()) {
+            'a', 'e', 'i', 'o', 'u', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ए', 'ऐ', 'ओ', 'औ' -> 0.92f
+            ' ', '.', ',', '!', '?', '।', '،' -> 0.12f
+            else -> 0.42f
+        }
+    }
+
+    private fun configureAvatarLipSync(tts: TextToSpeech) {
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                updateAvatarSpeechState(true, 0.38f)
+            }
+
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                updateAvatarSpeechState(true, mouthOpennessForCharacter(activeSpeechText.getOrNull(start)))
+            }
+
+            override fun onDone(utteranceId: String?) {
+                updateAvatarSpeechState(false, 0f)
+            }
+
+            override fun onError(utteranceId: String?) {
+                updateAvatarSpeechState(false, 0f)
+            }
+        })
+    }
+
+    private fun speakWithAvatar(text: String) {
+        val tts = responseTts ?: return
+        activeSpeechText = text
+        updateAvatarSpeechState(true, 0.38f)
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply_${System.currentTimeMillis()}")
+    }
+
     private fun speakReply(text: String) {
         if (text.isBlank()) return
         if (responseTtsReady) {
-            responseTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply")
+            speakWithAvatar(text)
             return
         }
         pendingSpeech = text
@@ -129,8 +186,9 @@ class MainActivity : AppCompatActivity() {
                     if (femaleVoice != null) tts.voice = femaleVoice
                     tts.setPitch(1.12f)
                     tts.setSpeechRate(0.92f)
+                    configureAvatarLipSync(tts)
                     responseTtsReady = true
-                    pendingSpeech?.let { tts.speak(it, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply") }
+                    pendingSpeech?.let { speakWithAvatar(it) }
                     pendingSpeech = null
                 }
             } else {
@@ -231,8 +289,8 @@ class MainActivity : AppCompatActivity() {
         })
 
         val visualCard = panel()
-        visualCard.addView(HologramView(this), LinearLayout.LayoutParams(-1, dp(170)))
-        visualCard.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.friday_avatar); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; contentDescription = "FRIDAY female AI assistant"; setBackgroundColor(Color.BLACK) }, LinearLayout.LayoutParams(-1, dp(220)))
+        fridayAvatar = FridayAvatarView(this)
+        visualCard.addView(fridayAvatar, LinearLayout.LayoutParams(-1, dp(390)))
         visualCard.addView(TextView(this).apply {
             text = "◈  FRIDAY NEURAL CORE  ◈"
             textSize = 12f
@@ -242,7 +300,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(2))
         })
         visualCard.addView(TextView(this).apply {
-            text = "VOICE LINK  •  OWNER PHRASE LOCK  •  DEVICE BRIDGE"
+            text = "SPEECH-SYNC  •  NEURAL CORE  •  DEVICE BRIDGE"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(145, 169, 190))
@@ -444,6 +502,7 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         setContentView(root)
+        avatarStateHandler.post(avatarStatePoller)
         handleVoiceDestination(intent)
     }
 
@@ -686,6 +745,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onDestroy() {
+        avatarStateHandler.removeCallbacks(avatarStatePoller)
+        updateAvatarSpeechState(false, 0f)
         responseTts?.stop()
         responseTts?.shutdown()
         responseTts = null

@@ -10,6 +10,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import java.util.Locale
 import android.Manifest
@@ -33,6 +34,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var languageTag = "hi-IN"
     private var consecutiveSpeechErrors = 0
     private var commandExpiresAt = 0L
+    private var activeSpeechText: String = ""
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -72,6 +74,30 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             if (femaleVoice != null) tts?.voice = femaleVoice
             tts?.setPitch(1.12f)
             tts?.setSpeechRate(0.92f)
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    setAvatarSpeechState(true, 0.38f)
+                }
+
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    val character = activeSpeechText.getOrNull(start)?.lowercaseChar()
+                    val openness = when (character) {
+                        'a', 'e', 'i', 'o', 'u', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ए', 'ऐ', 'ओ', 'औ' -> 0.92f
+                        ' ', '.', ',', '!', '?', '।', '،' -> 0.12f
+                        null -> 0.38f
+                        else -> 0.42f
+                    }
+                    setAvatarSpeechState(true, openness)
+                }
+
+                override fun onDone(utteranceId: String?) {
+                    setAvatarSpeechState(false, 0f)
+                }
+
+                override fun onError(utteranceId: String?) {
+                    setAvatarSpeechState(false, 0f)
+                }
+            })
         }
     }
 
@@ -483,6 +509,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
     }
 
+    private fun setAvatarSpeechState(speaking: Boolean, openness: Float) {
+        getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
+            .putBoolean("avatar_speaking", speaking)
+            .putFloat("avatar_mouth_open", openness.coerceIn(0f, 1f))
+            .apply()
+    }
+
     private fun say(value: String) {
         if (!ready || value.isBlank()) return
         if (listening) {
@@ -492,6 +525,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         } else if (!restarting) {
             restarting = true
         }
+        activeSpeechText = value
+        setAvatarSpeechState(true, 0.38f)
         tts?.setPitch(1.12f)
         tts?.setSpeechRate(0.92f)
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
@@ -516,6 +551,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        setAvatarSpeechState(false, 0f)
         listening = false
         speech?.destroy()
         speech = null
