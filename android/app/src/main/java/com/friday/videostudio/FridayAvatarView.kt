@@ -31,7 +31,7 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }.getOrNull()
             if (bitmap != null) setImageBitmap(bitmap) else setImageResource(R.drawable.friday_avatar)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "FRIDAY AI assistant"
             setBackgroundColor(0xFF03070D.toInt())
         }
@@ -61,8 +61,8 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
             super.onDraw(canvas)
             if (!speaking || width <= 0 || height <= 0) return
 
-            // Artwork is 256 x 384 and is displayed with FIT_CENTER.
-            val scale = min(width / 256f, height / 384f)
+            // Artwork is 256 x 384 and uses the same CENTER_CROP transform as the image.
+            val scale = max(width / 256f, height / 384f)
             val imageWidth = 256f * scale
             val imageHeight = 384f * scale
             val left = (width - imageWidth) / 2f

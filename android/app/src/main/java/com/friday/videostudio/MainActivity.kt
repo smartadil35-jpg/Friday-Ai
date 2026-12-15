@@ -17,6 +17,8 @@ import android.speech.tts.UtteranceProgressListener
 import android.widget.Button
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ArrayAdapter
@@ -48,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingSpeech: String? = null
     private var activeSpeechText: String = ""
     private lateinit var fridayAvatar: FridayAvatarView
+    private var avatarHome: FrameLayout? = null
+    private var menuScroll: android.widget.ScrollView? = null
     private val avatarStateHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val avatarStatePoller = object : Runnable {
         override fun run() {
@@ -235,16 +239,22 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
-        window.decorView.systemUiVisibility = 0
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(2, 8, 19), Color.rgb(5, 20, 34), Color.rgb(2, 7, 17))
-            )
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(2, 8, 19))
         }
-        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            visibility = View.GONE
+            setBackgroundColor(Color.rgb(2, 8, 19))
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(22), dp(18), dp(28))
@@ -279,6 +289,14 @@ class MainActivity : AppCompatActivity() {
                 setStroke(dp(1), Color.rgb(42, 145, 115))
             }
         })
+        top.addView(TextView(this).apply {
+            text = "×"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "Return to FRIDAY full-screen character"
+            setOnClickListener { showAvatarHome() }
+        }, LinearLayout.LayoutParams(dp(44), dp(48)))
         content.addView(top)
         content.addView(TextView(this).apply {
             text = "NEURAL INTERFACE  /  VOICE • DEVICE • CREATION"
@@ -287,25 +305,6 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.rgb(76, 203, 224))
             setPadding(0, dp(8), 0, dp(14))
         })
-
-        val visualCard = panel()
-        fridayAvatar = FridayAvatarView(this)
-        visualCard.addView(fridayAvatar, LinearLayout.LayoutParams(-1, dp(390)))
-        visualCard.addView(TextView(this).apply {
-            text = "◈  FRIDAY NEURAL CORE  ◈"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            letterSpacing = 0.18f
-            setTextColor(Color.rgb(93, 222, 242))
-            setPadding(0, dp(8), 0, dp(2))
-        })
-        visualCard.addView(TextView(this).apply {
-            text = "SPEECH-SYNC  •  NEURAL CORE  •  DEVICE BRIDGE"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(145, 169, 190))
-        })
-        content.addView(visualCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
         val telemetry = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -467,10 +466,63 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(12))
         })
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+
+        avatarHome = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            fridayAvatar = FridayAvatarView(this@MainActivity)
+            addView(fridayAvatar, FrameLayout.LayoutParams(-1, -1))
+
+            val menuButton = TextView(this@MainActivity).apply {
+                text = "☰"
+                textSize = 31f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = "Open FRIDAY menu"
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xB9152633.toInt())
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 205, 230))
+                }
+                setOnClickListener { showMenu() }
+            }
+            addView(menuButton, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.TOP or Gravity.END).apply {
+                setMargins(0, dp(20), dp(18), 0)
+            })
+
+            val readyLabel = TextView(this@MainActivity).apply {
+                text = "F R I D A Y   •   READY"
+                textSize = 11f
+                letterSpacing = 0.18f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(100, 225, 245))
+                setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.rgb(0, 190, 230))
+            }
+            addView(readyLabel, FrameLayout.LayoutParams(-1, dp(42), Gravity.BOTTOM).apply {
+                setMargins(dp(12), 0, dp(12), dp(18))
+            })
+        }
+        menuScroll = scroll
+        root.addView(avatarHome, FrameLayout.LayoutParams(-1, -1))
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         avatarStateHandler.post(avatarStatePoller)
         handleVoiceDestination(intent)
+    }
+
+    private fun showMenu() {
+        avatarHome?.visibility = View.GONE
+        menuScroll?.visibility = View.VISIBLE
+    }
+
+    private fun showAvatarHome() {
+        menuScroll?.visibility = View.GONE
+        avatarHome?.visibility = View.VISIBLE
+    }
+
+    @Deprecated("Deprecated in Android, kept for the system Back button callback.")
+    override fun onBackPressed() {
+        if (menuScroll?.visibility == View.VISIBLE) showAvatarHome()
+        else super.onBackPressed()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -480,7 +532,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleVoiceDestination(source: Intent?) {
-        when (source?.getStringExtra("friday_open_section")) {
+        val requestedSection = source?.getStringExtra("friday_open_section")
+        if (requestedSection != null) showMenu()
+        when (requestedSection) {
             "video" -> window.decorView.post { FridayVideoGenerator.show(this) }
             "agents" -> window.decorView.post { FridaySystemMonitor.show(this) }
             "latest_video" -> window.decorView.post { loadLatestVideo() }
