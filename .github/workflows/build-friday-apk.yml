@@ -112,15 +112,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="friday-android-v0.9.15-build-${GITHUB_RUN_NUMBER}"
-          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.15.apk"
-          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.15.aab"
+          tag="friday-android-v0.9.16-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.16.apk"
+          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.16.aab"
           cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
           cp "android/app/build/outputs/bundle/release/app-release.aab" "$direct_aab"
-          notes="FRIDAY Android v0.9.15 personal direct-install edition. Accessibility service registration is omitted to avoid Play Protect sideload block; other main features remain. APK is for direct device testing. AAB remains available for optional Play distribution. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          notes="FRIDAY Android v0.9.16 full device-control edition. Owner-enabled Accessibility service is restored for screen reading and system navigation. Google Play Protect may warn or block sideload installation; no security bypass is included. First launch requires owner passphrase setup; microphone, notification and optional Accessibility/camera/brightness permissions are controlled in Android Settings. AI chat and video generation also require a configured HTTPS backend and provider credentials."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$direct_apk" "$direct_aab" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.15 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.16 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.15.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.16.apk" >> "$GITHUB_STEP_SUMMARY"
