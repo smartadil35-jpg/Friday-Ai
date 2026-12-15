@@ -284,7 +284,7 @@ class MainActivity : AppCompatActivity() {
         val statusCard = panel()
         statusCard.addView(sectionTitle("SYSTEM STATUS"))
         status = TextView(this).apply {
-            text = "FRIDAY is standing by. Set your owner passphrase to activate protected listening."
+            text = "FRIDAY is standing by. Say Friday to wake the voice assistant after background listening is started."
             textSize = 13f
             setTextColor(Color.rgb(220, 235, 245))
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -322,7 +322,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         voiceCard.addView(languageSpinner)
-        voiceCard.addView(actionButton("Set / Change owner passphrase") { showOwnerPassphraseDialog() })
         voiceCard.addView(actionButton("▶  Start background listening") { startFridayListening() })
         voiceCard.addView(actionButton("■  Stop listening") {
             stopService(Intent(this, WakeWordService::class.java))
@@ -463,11 +462,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startFridayListening() {
-        if (voicePrefs.getString("owner_hash", null).isNullOrBlank()) {
-            Toast.makeText(this, "Pehle owner passphrase set karo.", Toast.LENGTH_LONG).show()
-            showOwnerPassphraseDialog()
-            return
-        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
             return
@@ -482,38 +476,11 @@ class MainActivity : AppCompatActivity() {
         }
         runCatching {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
-            status.text = "Protection active: Friday, owner passphrase, then command. Android may stop background listening under battery or microphone restrictions."
+            status.text = "Wake-word listening active: say Friday, then your command. Anyone nearby may be able to trigger commands. Android may stop listening under battery or microphone restrictions."
         }.onFailure { error ->
             FridaySystemMonitor.recordError("Start voice service", error.message ?: "Android refused to start microphone service.")
             status.text = "Voice service start nahi hua: ${error.message ?: "Android permission / background restriction"}"
         }
-    }
-
-    private fun showOwnerPassphraseDialog() {
-        val field = EditText(this).apply { hint = "Private phrase (minimum 8 characters)"; inputType = 0x00000081 }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("FRIDAY owner passphrase")
-            .setMessage("Secret phrase set karo. Ye phrase-lock hai, asli voice biometric nahi; koi phrase sun kar copy kar sakta hai.")
-            .setView(field)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                val secret = field.text.toString().lowercase(Locale.ROOT)
-                    .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
-                    .trim().replace(Regex("\\s+"), " ")
-                if (secret.length < 8) {
-                    Toast.makeText(this, "At least 8 characters chahiye.", Toast.LENGTH_LONG).show()
-                } else {
-                    val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-                    val spec = PBEKeySpec(secret.toCharArray(), salt, 120000, 256)
-                    val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-                    voicePrefs.edit()
-                        .putString("owner_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                        .putString("owner_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
-                        .apply()
-                    spec.clearPassword()
-                    Toast.makeText(this, "Passphrase saved locally.", Toast.LENGTH_LONG).show()
-                }
-            }.show()
     }
 
     private fun openApp(packageName: String) {
