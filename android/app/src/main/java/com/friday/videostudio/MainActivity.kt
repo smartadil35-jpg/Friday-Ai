@@ -61,6 +61,14 @@ class MainActivity : AppCompatActivity() {
                 val mode = voicePrefs.getString("avatar_mode", "idle") ?: "idle"
                 fridayAvatar.setActivityState(if (speaking) "speaking" else mode)
                 fridayAvatar.setSpeechState(speaking, openness)
+                val activity = when {
+                    speaking -> "speaking"
+                    voicePrefs.getBoolean("avatar_thinking", false) -> "thinking"
+                    voicePrefs.getBoolean("avatar_listening", false) -> "listening"
+                    voicePrefs.getBoolean("avatar_success", false) -> "success"
+                    else -> "idle"
+                }
+                fridayAvatar.setActivityState(activity)
             }
             avatarStateHandler.postDelayed(this, 70L)
         }
