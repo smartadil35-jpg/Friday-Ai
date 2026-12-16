@@ -3,11 +3,14 @@ package com.friday.videostudio
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.view.View
@@ -28,20 +31,36 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
     private val characterLayer = FrameLayout(context)
     private val motionOverlay = MotionOverlay(context)
     private var idleAnimator: ValueAnimator? = null
+    private var animatedPortrait: AnimatedImageDrawable? = null
 
     init {
         setBackgroundColor(0xFF03070D.toInt())
 
         val portrait = ImageView(context).apply {
-            val bitmap = runCatching {
-                val encoded = context.assets.open("friday_avatar_front.b64")
-                    .bufferedReader().use { it.readText().trim() }
-                val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }.getOrNull()
-            if (bitmap != null) setImageBitmap(bitmap) else setImageResource(R.drawable.friday_avatar)
+            val animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                runCatching {
+                    ImageDecoder.decodeDrawable(
+                        ImageDecoder.createSource(context.assets, "friday_avatar_motion.gif")
+                    ) as? AnimatedImageDrawable
+                }.getOrNull()
+            } else null
+
+            if (animated != null) {
+                animated.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                animatedPortrait = animated
+                setImageDrawable(animated)
+            } else {
+                // Older Android versions keep the approved still image as a safe fallback.
+                val bitmap = runCatching {
+                    val encoded = context.assets.open("friday_avatar_front.b64")
+                        .bufferedReader().use { it.readText().trim() }
+                    val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }.getOrNull()
+                if (bitmap != null) setImageBitmap(bitmap) else setImageResource(R.drawable.friday_avatar)
+            }
             scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "FRIDAY AI assistant"
+            contentDescription = "FRIDAY animated AI assistant"
             setBackgroundColor(0xFF03070D.toInt())
         }
 
@@ -56,6 +75,7 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        animatedPortrait?.start()
         startIdleAnimation()
         motionOverlay.startEffects()
     }
@@ -63,6 +83,7 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
     override fun onDetachedFromWindow() {
         idleAnimator?.cancel()
         idleAnimator = null
+        animatedPortrait?.stop()
         motionOverlay.stopEffects()
         super.onDetachedFromWindow()
     }
@@ -77,8 +98,9 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
                 val phase = animator.animatedValue as Float
                 // No zoom/pulse scaling: keep the portrait at a fixed size.
                 // Use a gentle vertical hover only; animate the holographic effects separately.
-                characterLayer.translationY = dp(2.2f) * sin(phase)
-                characterLayer.translationX = dp(0.7f) * sin(phase * 0.65f)
+                // The packaged frame animation moves the character itself; keep only a tiny hover.
+                characterLayer.translationY = dp(1.2f) * sin(phase)
+                characterLayer.translationX = 0f
                 characterLayer.scaleX = 1f
                 characterLayer.scaleY = 1f
                 characterLayer.rotation = 0f
