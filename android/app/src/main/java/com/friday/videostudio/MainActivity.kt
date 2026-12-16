@@ -58,6 +58,8 @@ class MainActivity : AppCompatActivity() {
             if (::fridayAvatar.isInitialized) {
                 val speaking = voicePrefs.getBoolean("avatar_speaking", false)
                 val openness = voicePrefs.getFloat("avatar_mouth_open", 0f)
+                val mode = voicePrefs.getString("avatar_mode", "idle") ?: "idle"
+                fridayAvatar.setActivityState(if (speaking) "speaking" else mode)
                 fridayAvatar.setSpeechState(speaking, openness)
             }
             avatarStateHandler.postDelayed(this, 70L)
@@ -85,10 +87,12 @@ class MainActivity : AppCompatActivity() {
                 if (phrase.isBlank()) {
                     status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
                 } else if (FridayAiSession.isReady()) {
+                    setAvatarMode("thinking")
                     status.text = "FRIDAY AI soch rahi hai…"
                     FridayAiSession.ask(phrase) { answer ->
                         runOnUiThread {
                             status.text = answer
+                            setAvatarMode("success")
                             speakReply(answer)
                         }
                     }
@@ -118,6 +122,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun setAvatarMode(mode: String) {
+        voicePrefs.edit().putString("avatar_mode", mode).apply()
+        if (::fridayAvatar.isInitialized) fridayAvatar.setActivityState(mode)
+    }
 
     private fun updateAvatarSpeechState(speaking: Boolean, openness: Float) {
         voicePrefs.edit()
@@ -157,6 +166,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun speakWithAvatar(text: String) {
         val tts = responseTts ?: return
+        setAvatarMode("speaking")
         activeSpeechText = text
         updateAvatarSpeechState(true, 0.38f)
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "friday_tap_reply_${System.currentTimeMillis()}")
@@ -382,6 +392,7 @@ class MainActivity : AppCompatActivity() {
         voiceCard.addView(actionButton("▶  Start background listening") { startFridayListening() })
         voiceCard.addView(actionButton("■  Stop listening") {
             stopService(Intent(this, WakeWordService::class.java))
+            setAvatarMode("idle")
             status.text = "FRIDAY listening stopped."
         })
         voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
@@ -556,6 +567,7 @@ class MainActivity : AppCompatActivity() {
         }
         runCatching {
             ContextCompat.startForegroundService(this, Intent(this, WakeWordService::class.java))
+            setAvatarMode("listening")
             status.text = "Wake-word listening active: say Friday, then your command. Anyone nearby may be able to trigger commands. Android may stop listening under battery or microphone restrictions."
         }.onFailure { error ->
             FridaySystemMonitor.recordError("Start voice service", error.message ?: "Android refused to start microphone service.")
@@ -575,6 +587,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listen() {
+        setAvatarMode("listening")
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
         val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
