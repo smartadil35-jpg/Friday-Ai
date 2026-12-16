@@ -112,15 +112,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="friday-android-v0.9.21-build-${GITHUB_RUN_NUMBER}"
-          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.21.apk"
-          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.21.aab"
+          tag="friday-android-v0.9.22-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.22.apk"
+          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.22.aab"
           cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
           cp "android/app/build/outputs/bundle/release/app-release.aab" "$direct_aab"
-          notes="FRIDAY Android v0.9.21 full-screen animated FRIDAY avatar: idle floating and breathing, periodic blinking, pulsing chest energy, ambient light sparks and TTS-driven mouth movement. The approved artwork is preserved.  Wake-word listening is available after the user starts the foreground service. Accessibility is optional and owner-enabled for screen reading and system navigation. Google Play Protect may warn or block sideload installation; no security bypass is included. First launch requires microphone and notification permissions. Optional Accessibility, camera and brightness permissions must be enabled by the owner in Android Settings. Wake word: say Friday, then your command. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          notes="FRIDAY Android v0.9.22 FRIDAY avatar motion correction: removed whole-image zoom scaling; subtle hover, orbiting energy particles, blinking, chest glow and TTS-timed mouth animation. This is 2D artwork animation, not full 3D body rigging. The approved artwork is preserved.  Wake-word listening is available after the user starts the foreground service. Accessibility is optional and owner-enabled for screen reading and system navigation. Google Play Protect may warn or block sideload installation; no security bypass is included. First launch requires microphone and notification permissions. Optional Accessibility, camera and brightness permissions must be enabled by the owner in Android Settings. Wake word: say Friday, then your command. AI chat and video generation also require a configured HTTPS backend and provider credentials."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$direct_apk" "$direct_aab" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.21 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.22 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.21.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.22.apk" >> "$GITHUB_STEP_SUMMARY"
