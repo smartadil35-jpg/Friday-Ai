@@ -1,250 +1,129 @@
 package com.friday.videostudio
 
-import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
-import android.os.Build
+import android.graphics.*
 import android.os.SystemClock
-import android.util.Base64
 import android.view.View
-import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
+import kotlin.math.*
 
-/**
- * Animated FRIDAY avatar using the user's approved artwork without regenerating
- * or altering the face image. The whole portrait gently floats/breathes while
- * the overlay adds eyelid blinks, a pulsing chest core, energy glints and TTS mouth motion.
- */
+/** Purple digital-orb FRIDAY display with state-driven hologram reactions. */
 class FridayAvatarView(context: Context) : FrameLayout(context) {
-    private val characterLayer = FrameLayout(context)
-    private val motionOverlay = MotionOverlay(context)
-    private var idleAnimator: ValueAnimator? = null
-    private var animatedPortrait: AnimatedImageDrawable? = null
+    private val overlay = HoloEffects(context)
+    private var state = "idle"
+    private var speechOpen = 0f
 
     init {
-        setBackgroundColor(0xFF03070D.toInt())
-
-        val portrait = ImageView(context).apply {
-            val animated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                runCatching {
-                    ImageDecoder.decodeDrawable(
-                        ImageDecoder.createSource(context.assets, "friday_avatar_motion.gif")
-                    ) as? AnimatedImageDrawable
-                }.getOrNull()
-            } else null
-
-            if (animated != null) {
-                animated.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                animatedPortrait = animated
-                setImageDrawable(animated)
-            } else {
-                // Older Android versions keep the approved still image as a safe fallback.
-                val bitmap = runCatching {
-                    val encoded = context.assets.open("friday_avatar_front.b64")
-                        .bufferedReader().use { it.readText().trim() }
-                    val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                }.getOrNull()
-                if (bitmap != null) setImageBitmap(bitmap) else setImageResource(R.drawable.friday_avatar)
-            }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "FRIDAY animated AI assistant"
-            setBackgroundColor(0xFF03070D.toInt())
+        setBackgroundColor(Color.rgb(3, 5, 15))
+        // Use the existing hologram artwork as the visual base until the full-resolution
+        // uploaded source is packaged as a drawable in the next asset commit.
+        val fallback = ImageView(context).apply {
+            setImageResource(R.drawable.friday_avatar)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            alpha = 0.12f
         }
-
-        characterLayer.addView(portrait, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        characterLayer.addView(motionOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(characterLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(fallback, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     fun setSpeechState(speaking: Boolean, openness: Float) {
-        motionOverlay.setSpeechState(speaking, openness)
+        speechOpen = openness.coerceIn(0f, 1f)
+        if (speaking) setActivityState("speaking")
+        else if (state == "speaking") setActivityState("idle")
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        animatedPortrait?.start()
-        startIdleAnimation()
-        motionOverlay.startEffects()
+    fun setActivityState(value: String) {
+        state = value.lowercase().let { if (it in setOf("idle","listening","thinking","speaking","success")) it else "idle" }
+        overlay.setState(state, speechOpen)
     }
 
-    override fun onDetachedFromWindow() {
-        idleAnimator?.cancel()
-        idleAnimator = null
-        animatedPortrait?.stop()
-        motionOverlay.stopEffects()
-        super.onDetachedFromWindow()
-    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); overlay.start() }
+    override fun onDetachedFromWindow() { overlay.stop(); super.onDetachedFromWindow() }
 
-    private fun startIdleAnimation() {
-        if (idleAnimator?.isRunning == true) return
-        idleAnimator = ValueAnimator.ofFloat(0f, (Math.PI * 2.0).toFloat()).apply {
-            duration = 6_400L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener { animator ->
-                val phase = animator.animatedValue as Float
-                // No zoom/pulse scaling: keep the portrait at a fixed size.
-                // Use a gentle vertical hover only; animate the holographic effects separately.
-                // The packaged frame animation moves the character itself; keep only a tiny hover.
-                characterLayer.translationY = dp(1.2f) * sin(phase)
-                characterLayer.translationX = 0f
-                characterLayer.scaleX = 1f
-                characterLayer.scaleY = 1f
-                characterLayer.rotation = 0f
-                motionOverlay.setIdlePhase(phase)
+    private class HoloEffects(context: Context) : View(context) {
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var mode = "idle"
+        private var openness = 0f
+        private var running = false
+        private var phase = 0f
+        private val randomDots = (0 until 90).map { i -> floatArrayOf((i * 73 % 997) / 997f, (i * 191 % 991) / 991f, 1f + (i % 4)) }
+
+        fun setState(value: String, mouth: Float) { mode = value; openness = mouth; invalidate() }
+        fun start() { running = true; postInvalidateOnAnimation() }
+        fun stop() { running = false }
+
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            val w=width.toFloat(); val h=height.toFloat()
+            if (w<=0f || h<=0f) return
+            val now=SystemClock.uptimeMillis()
+            val t=now/1000f
+            val cx=w/2f; val cy=h*.47f
+            val base=min(w,h)*.34f
+            val speed=when(mode) { "listening"->1.8f; "thinking"->2.8f; "speaking"->3.4f; "success"->.8f; else->.42f }
+            val pulse=(.5f+.5f*sin(t*(if(mode=="speaking") 8f else 2.2f))).toFloat()
+            val radius=base*(1f + if(mode=="listening") .025f*pulse else if(mode=="speaking") .055f*pulse else .012f*pulse)
+
+            // Purple holographic energy sphere and rotating segmented rings.
+            glow.shader=RadialGradient(cx,cy,radius*1.35f,
+                intArrayOf(0x663F12A8,0x553E0BC0,0x223B00A8,0x003B00A8),
+                floatArrayOf(0f,.48f,.78f,1f),Shader.TileMode.CLAMP)
+            c.drawCircle(cx,cy,radius*1.35f,glow); glow.shader=null
+            ring.color=0xCCB45CFF.toInt(); ring.strokeWidth=dp(2f); ring.alpha=210
+            c.drawCircle(cx,cy,radius,ring)
+            ring.color=0xFF8B35FF.toInt(); ring.strokeWidth=dp(3f)
+            c.drawArc(RectF(cx-radius*1.12f,cy-radius*1.12f,cx+radius*1.12f,cy+radius*1.12f),
+                phase*speed,105f,false,ring)
+            ring.color=0xFFDAA6FF.toInt(); ring.strokeWidth=dp(1.4f)
+            c.drawArc(RectF(cx-radius*.82f,cy-radius*.82f,cx+radius*.82f,cy+radius*.82f),
+                -phase*speed*1.35f,74f,false,ring)
+            ring.color=0x887C35FF.toInt(); ring.strokeWidth=dp(1f)
+            c.drawCircle(cx,cy,radius*(.58f+.025f*pulse),ring)
+
+            // Radial spokes and orbiting particles.
+            for(i in 0 until 36) {
+                val a=i*PI/18.0 + phase*speed*.25
+                val r1=radius*(.72f + .05f*sin(t*2+i))
+                val r2=radius*(.90f + .04f*cos(t*1.7+i))
+                ring.color=0x668F43FF; ring.strokeWidth=dp(1f)
+                c.drawLine(cx+cos(a).toFloat()*r1,cy+sin(a).toFloat()*r1,cx+cos(a).toFloat()*r2,cy+sin(a).toFloat()*r2,ring)
             }
-            start()
-        }
-    }
-
-    private fun dp(value: Float): Float = value * resources.displayMetrics.density
-
-    private class MotionOverlay(context: Context) : View(context) {
-        private var speaking = false
-        private var targetOpenness = 0f
-        private var idlePhase = 0f
-        private var effectsRunning = false
-        private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val eyelidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val eyelidLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-        }
-        private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val mouthRect = RectF()
-        private val innerRect = RectF()
-        private val eyeRect = RectF()
-
-        fun setSpeechState(isSpeaking: Boolean, openness: Float) {
-            speaking = isSpeaking
-            targetOpenness = openness.coerceIn(0f, 1f)
-            invalidate()
-        }
-
-        fun setIdlePhase(phase: Float) {
-            idlePhase = phase
-            invalidate()
-        }
-
-        fun startEffects() {
-            effectsRunning = true
-            invalidate()
-        }
-
-        fun stopEffects() {
-            effectsRunning = false
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            if (width <= 0 || height <= 0) return
-
-            // Keep every overlay point aligned with the image's CENTER_CROP transform.
-            val scale = max(width / 256f, height / 384f)
-            val imageWidth = 256f * scale
-            val imageHeight = 384f * scale
-            val left = (width - imageWidth) / 2f
-            val top = (height - imageHeight) / 2f
-            fun px(x: Float) = left + x * scale
-            fun py(y: Float) = top + y * scale
-
-            val now = SystemClock.uptimeMillis()
-            val pulse = (0.5f + 0.5f * sin(now / 520.0)).toFloat()
-            val glowStrength = 0.42f + 0.58f * pulse
-            drawChestCore(canvas, px(128f), py(158f), 29f * scale, glowStrength)
-
-            // Independent energy particles orbit the still portrait, so the motion
-            // reads as holographic activity rather than a picture zooming in/out.
-            val orbit = now / 780f
-            drawSpark(canvas, px(128f + 43f * cos(orbit)), py(158f + 25f * sin(orbit)), 2.3f * scale, glowStrength, 0xFFFF38B7.toInt())
-            drawSpark(canvas, px(128f + 34f * cos(orbit + 2.1f)), py(158f + 20f * sin(orbit + 2.1f)), 1.8f * scale, 1f - pulse * 0.35f, 0xFF62EDFF.toInt())
-            drawSpark(canvas, px(128f + 48f * cos(orbit + 4.2f)), py(158f + 29f * sin(orbit + 4.2f)), 1.5f * scale, pulse, 0xFFFF4DAE.toInt())
-
-            // Natural periodic double-blink. The eye slits are subtle overlays;
-            // they do not replace or regenerate the face artwork.
-            val blinkCycle = now % 5_200L
-            val blink = when {
-                blinkCycle in 2_650L..2_790L ->
-                    1f - kotlin.math.abs((blinkCycle - 2_720L) / 70f)
-                blinkCycle in 2_920L..3_060L ->
-                    1f - kotlin.math.abs((blinkCycle - 2_990L) / 70f)
-                else -> 0f
-            }.coerceIn(0f, 1f)
-            if (blink > 0f) {
-                drawBlink(canvas, px(118.5f), py(96f), scale, blink)
-                drawBlink(canvas, px(137.5f), py(96f), scale, blink)
+            randomDots.forEachIndexed { i,d ->
+                val a=i*2.399 + phase*speed*(if(i%2==0) .16 else -.12)
+                val rr=radius*(.25f + d[0]*.78f)
+                val x=cx+cos(a).toFloat()*rr
+                val y=cy+sin(a).toFloat()*rr
+                dot.color=if(i%3==0) 0xFFFFC36B.toInt() else 0xFFD4A1FF.toInt()
+                dot.alpha=(90+130*(.5+.5*sin(t*3+i))).toInt().coerceIn(30,220)
+                c.drawCircle(x,y,dp(d[2])*(.55f+.45f*pulse),dot)
             }
 
-            if (speaking) drawMouth(canvas, px(128f), py(113.5f), scale, now)
-
-            if (effectsRunning) postInvalidateDelayed(40L)
+            // Horizontal scanner sweeps while listening/thinking; voice bars react to speech.
+            if(mode=="listening" || mode=="thinking") {
+                val y=cy-radius + ((t*(if(mode=="thinking") .8f else .42f))%2f)*radius*2f
+                line.color=if(mode=="listening") 0xCCB85CFF.toInt() else 0xCCF0A4FF.toInt()
+                line.strokeWidth=dp(2f); line.alpha=170
+                c.drawLine(cx-radius*.82f,y,cx+radius*.82f,y,line)
+            }
+            if(mode=="speaking") {
+                for(i in 0..24) {
+                    val x=cx-radius*.75f+i*(radius*1.5f/24f)
+                    val bar=dp(4f)+(radius*.14f)*(0.2f+openness)*abs(sin(t*10+i*.7)).toFloat()
+                    ring.color=0xFFDA9AFF.toInt(); ring.strokeWidth=dp(2f)
+                    c.drawLine(x,cy+radius*1.28f,x,cy+radius*1.28f-bar,ring)
+                }
+            }
+            if(mode=="success") {
+                ring.color=0xFFFFC36B.toInt(); ring.strokeWidth=dp(3f)
+                c.drawCircle(cx,cy,radius*(1.12f+.12f*pulse),ring)
+            }
+            phase=(phase+0.022f)%360f
+            if(running) postInvalidateDelayed(32L)
         }
-
-        private fun drawChestCore(canvas: Canvas, cx: Float, cy: Float, radius: Float, strength: Float) {
-            glowPaint.alpha = (36f + 28f * strength).toInt().coerceIn(0, 90)
-            glowPaint.shader = RadialGradient(
-                cx, cy, radius,
-                intArrayOf(0xFFFF35B8.toInt(), 0x99FF25A9.toInt(), 0x00FF25A9),
-                floatArrayOf(0f, 0.42f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawCircle(cx, cy, radius, glowPaint)
-            glowPaint.shader = null
-            glowPaint.alpha = 255
-        }
-
-        private fun drawSpark(canvas: Canvas, cx: Float, cy: Float, radius: Float, strength: Float, color: Int) {
-            sparkPaint.color = color
-            sparkPaint.alpha = (70f + 150f * strength).toInt().coerceIn(0, 220)
-            canvas.drawCircle(cx, cy, radius * (0.8f + 0.3f * strength), sparkPaint)
-            sparkPaint.alpha = 255
-        }
-
-        private fun drawBlink(canvas: Canvas, cx: Float, cy: Float, scale: Float, amount: Float) {
-            val w = 4.8f * scale
-            val h = (0.8f + 2.8f * amount) * scale
-            eyeRect.set(cx - w, cy - h / 2f, cx + w, cy + h / 2f)
-            eyelidPaint.color = 0xFFE3B0B4.toInt()
-            eyelidPaint.alpha = (215f * amount).toInt().coerceIn(0, 215)
-            canvas.drawRoundRect(eyeRect, h, h, eyelidPaint)
-            eyelidLinePaint.color = 0xFF8E6273.toInt()
-            eyelidLinePaint.strokeWidth = 0.8f * scale
-            eyelidLinePaint.alpha = (180f * amount).toInt().coerceIn(0, 180)
-            canvas.drawLine(cx - w * 0.72f, cy, cx + w * 0.72f, cy, eyelidLinePaint)
-            eyelidPaint.alpha = 255
-            eyelidLinePaint.alpha = 255
-        }
-
-        private fun drawMouth(canvas: Canvas, cx: Float, cy: Float, scale: Float, now: Long) {
-            // TTS range callbacks set the opening; a tiny pulse covers engines with no range support.
-            val fallbackPulse = (0.5f + 0.5f * sin(now / 95.0)).toFloat()
-            val openness = max(targetOpenness, fallbackPulse * 0.46f).coerceIn(0.08f, 1f)
-            val mouthWidth = 4.8f * scale
-            val mouthHeight = (0.9f + 4.2f * openness) * scale
-            mouthRect.set(cx - mouthWidth, cy - mouthHeight / 2f, cx + mouthWidth, cy + mouthHeight / 2f)
-            mouthPaint.color = 0xFF350C1D.toInt()
-            canvas.drawOval(mouthRect, mouthPaint)
-
-            val innerWidth = mouthWidth * 0.62f
-            val innerHeight = mouthHeight * 0.38f
-            innerRect.set(cx - innerWidth, cy - innerHeight / 2f, cx + innerWidth, cy + innerHeight / 2f)
-            innerPaint.color = 0xFF9D3157.toInt()
-            canvas.drawOval(innerRect, innerPaint)
-        }
+        private fun dp(v:Float)=v*resources.displayMetrics.density
     }
 }
