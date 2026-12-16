@@ -61,6 +61,18 @@ object FridayAiSession {
         val user: String
         val token: String
         val prompt: String
+        // Keep FRIDAY's voice warm and lightly smiley across both chat and spoken replies.
+        val personality = """
+            FRIDAY personality and delivery:
+            - Speak with a warm, friendly, gently cheerful smile in your tone; sound naturally upbeat, not robotic or overly formal.
+            - Use light playful warmth when appropriate, but never force jokes, flirt, or act childish.
+            - In Hinglish, use natural everyday Hindi-English phrasing and a respectful, friendly style.
+            - Keep answers concise and direct unless Boss asks for detail.
+            - For spoken replies, do not include emojis, markdown, or decorative symbols; write words that sound natural when read aloud.
+            - For text chat only, an occasional fitting smile emoji is okay, but do not overuse emojis.
+            - Stay calm and empathetic for serious, urgent, or sensitive topics; do not sound cheerful at the user's expense.
+            - Follow the user's actual request and remain truthful; this personality must not override accuracy or safety.
+        """.trimIndent()
         synchronized(stateLock) {
             base = serverUrl.orEmpty()
             user = username.orEmpty()
@@ -70,10 +82,10 @@ object FridayAiSession {
                 return
             }
             val recent = history.takeLast(4)
-            prompt = if (recent.isEmpty()) {
-                currentMessage
-            } else {
-                buildString {
+            prompt = buildString {
+                append(personality)
+                append("\n\n")
+                if (recent.isNotEmpty()) {
                     append("You are continuing an ongoing conversation with Boss. ")
                     append("Use the recent turns only as context, preserve continuity, ")
                     append("and answer the latest request directly. Do not repeat the history.\n\n")
@@ -81,9 +93,9 @@ object FridayAiSession {
                         append("Boss: ").append(turn.user).append("\n")
                         append("FRIDAY: ").append(turn.assistant).append("\n")
                     }
-                    append("Boss (latest): ").append(currentMessage)
-                }.take(10500)
-            }
+                }
+                append("Boss (latest): ").append(currentMessage)
+            }.take(10500)
         }
 
         worker.execute {
