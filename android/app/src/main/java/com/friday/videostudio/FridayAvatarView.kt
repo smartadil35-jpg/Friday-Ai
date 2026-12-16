@@ -75,13 +75,13 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
             interpolator = LinearInterpolator()
             addUpdateListener { animator ->
                 val phase = animator.animatedValue as Float
-                // Subtle float + breathing. The source image itself is never redrawn.
-                characterLayer.translationY = dp(5f) * sin(phase)
-                characterLayer.translationX = dp(1.5f) * sin(phase * 0.5f)
-                val breath = (0.5f + 0.5f * cos(phase)).toFloat()
-                characterLayer.scaleX = 1.006f + breath * 0.012f
-                characterLayer.scaleY = 1.008f + breath * 0.016f
-                characterLayer.rotation = 0.12f * sin(phase * 0.5f)
+                // No zoom/pulse scaling: keep the portrait at a fixed size.
+                // Use a gentle vertical hover only; animate the holographic effects separately.
+                characterLayer.translationY = dp(2.2f) * sin(phase)
+                characterLayer.translationX = dp(0.7f) * sin(phase * 0.65f)
+                characterLayer.scaleX = 1f
+                characterLayer.scaleY = 1f
+                characterLayer.rotation = 0f
                 motionOverlay.setIdlePhase(phase)
             }
             start()
@@ -146,10 +146,12 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
             val glowStrength = 0.42f + 0.58f * pulse
             drawChestCore(canvas, px(128f), py(158f), 29f * scale, glowStrength)
 
-            // Cyan and magenta energy points flicker gently around the shoulder/core.
-            drawSpark(canvas, px(164f), py(153f), 2.3f * scale, glowStrength, 0xFFFF38B7.toInt())
-            drawSpark(canvas, px(151f), py(174f), 1.6f * scale, 1f - pulse * 0.35f, 0xFF62EDFF.toInt())
-            drawSpark(canvas, px(96f), py(164f), 1.4f * scale, pulse, 0xFFFF4DAE.toInt())
+            // Independent energy particles orbit the still portrait, so the motion
+            // reads as holographic activity rather than a picture zooming in/out.
+            val orbit = now / 780f
+            drawSpark(canvas, px(128f + 43f * cos(orbit)), py(158f + 25f * sin(orbit)), 2.3f * scale, glowStrength, 0xFFFF38B7.toInt())
+            drawSpark(canvas, px(128f + 34f * cos(orbit + 2.1f)), py(158f + 20f * sin(orbit + 2.1f)), 1.8f * scale, 1f - pulse * 0.35f, 0xFF62EDFF.toInt())
+            drawSpark(canvas, px(128f + 48f * cos(orbit + 4.2f)), py(158f + 29f * sin(orbit + 4.2f)), 1.5f * scale, pulse, 0xFFFF4DAE.toInt())
 
             // Natural periodic double-blink. The eye slits are subtle overlays;
             // they do not replace or regenerate the face artwork.
