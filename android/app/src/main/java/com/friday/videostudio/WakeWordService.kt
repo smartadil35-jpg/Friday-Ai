@@ -312,9 +312,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             else -> {
                 if (FridayAiSession.isReady()) {
+                    setAvatarActivityState("thinking")
                     say("Ek second, main check karta hoon.")
                     FridayAiSession.ask(phrase) { answer ->
-                        android.os.Handler(mainLooper).post { say(answer) }
+                        android.os.Handler(mainLooper).post { setAvatarActivityState("speaking"); say(answer) }
                     }
                 } else say(when (languageIndex) {
                     1 -> "यह command अभी उपलब्ध नहीं है। AI Brain login ke liye FRIDAY app खोलें।"
