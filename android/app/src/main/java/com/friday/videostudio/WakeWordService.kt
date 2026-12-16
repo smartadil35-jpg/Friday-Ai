@@ -161,7 +161,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun createRecognizer() {
         speech = SpeechRecognizer.createSpeechRecognizer(this)
         speech?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) {}
+            override fun onReadyForSpeech(params: android.os.Bundle?) { setAvatarActivityState("listening") }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -170,6 +170,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onError(error: Int) {
                 listening = false
+                setAvatarActivityState("idle")
                 if (restarting) return
                 if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
                     error == SpeechRecognizer.ERROR_NO_MATCH) {
@@ -183,6 +184,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             override fun onResults(results: android.os.Bundle?) {
                 listening = false
+                setAvatarActivityState("idle")
                 consecutiveSpeechErrors = 0
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
@@ -201,6 +203,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
         listening = true
+        setAvatarActivityState("listening")
         runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
     }
 
@@ -421,6 +424,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
     }
 
+    private fun setAvatarActivityState(state: String) {
+        getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
+            .putBoolean("avatar_listening", state == "listening")
+            .putBoolean("avatar_thinking", state == "thinking")
+            .putBoolean("avatar_success", state == "success")
+            .apply()
+    }
+
     private fun setAvatarSpeechState(speaking: Boolean, openness: Float) {
         getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
             .putBoolean("avatar_speaking", speaking)
@@ -438,6 +449,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             restarting = true
         }
         activeSpeechText = value
+        setAvatarActivityState("speaking")
         setAvatarSpeechState(true, 0.38f)
         tts?.setPitch(1.12f)
         tts?.setSpeechRate(0.92f)
@@ -464,6 +476,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         setAvatarSpeechState(false, 0f)
+        setAvatarActivityState("idle")
         listening = false
         speech?.destroy()
         speech = null
