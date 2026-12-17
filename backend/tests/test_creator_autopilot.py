@@ -1,4 +1,6 @@
-import pytest\nfrom fastapi import HTTPException\nfrom sqlalchemy import create_engine
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
@@ -76,4 +78,5 @@ def test_youtube_oauth_state_is_signed_and_expires(monkeypatch):
     import time
     state = _sign_state({"owner": "adil", "iat": int(time.time()), "purpose": "youtube_oauth", "nonce": "n"})
     assert _read_state(state)["owner"] == "adil"
-    with pytest.raises(HTTPException):\n        _read_state(state + "x")
+    with pytest.raises(HTTPException):
+        _read_state(state + "x")
