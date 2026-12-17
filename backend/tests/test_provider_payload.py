@@ -98,3 +98,6 @@ def test_friday_persona_addresses_owner_as_boss_and_matches_language(monkeypatch
     assert "Address the user as Boss naturally" in system_prompt
     assert "Prefer Roman-script Hinglish when the user types Roman Hindi" in system_prompt
     assert "Do not use shayari" in system_prompt
+    assert "FRIDAY has a feminine persona" in system_prompt
+    assert "main karti hoon" in system_prompt
+    assert "Never use masculine self-reference" in system_prompt
