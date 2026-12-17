@@ -87,8 +87,8 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
             // Radial spokes and orbiting particles.
             for(i in 0 until 36) {
                 val a=i*PI/18.0 + phase*speed*.25
-                val r1=radius*(.72f + .05f*sin(t*2+i))
-                val r2=radius*(.90f + .04f*cos(t*1.7+i))
+                val r1=radius*(.72f + .05f*sin(t*2f+i.toFloat()).toFloat())
+                val r2=radius*(.90f + .04f*cos(t*1.7f+i.toFloat()).toFloat())
                 ring.color=0x668F43FF; ring.strokeWidth=dp(1f)
                 c.drawLine(cx+cos(a).toFloat()*r1,cy+sin(a).toFloat()*r1,cx+cos(a).toFloat()*r2,cy+sin(a).toFloat()*r2,ring)
             }
