@@ -162,7 +162,7 @@ async def youtube_oauth_callback(code: str, state: str, error: str | None = None
             "message": "YouTube channel connected. Refresh token is encrypted and stored server-side."}
 
 
-@router.delete("/connection")
+@router.post("/disconnect")
 async def disconnect_youtube(authorization: str | None = Header(default=None)):
     owner = _owner(authorization)
     require_durable_database()
