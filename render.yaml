@@ -29,3 +29,17 @@ services:
         sync: false
       - key: AGNES_BASE_URL
         value: https://apihub.agnes-ai.com/v1
+      - key: DATABASE_URL
+        sync: false
+      - key: FRIDAY_ARTIFACT_DIR
+        value: /var/data/friday-artifacts
+      - key: FRIDAY_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REDIRECT_URI
+        sync: false
+      - key: FRIDAY_FRONTEND_URL
+        value: https://smartadil35-jpg.github.io/Friday-Ai/
