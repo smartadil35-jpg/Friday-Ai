@@ -74,21 +74,34 @@ object FridaySystemMonitor {
     fun show(context: Context) {
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
         val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
-        val savedUrl = prefs.getString("server_url", videoPrefs.getString("server_url", "")).orEmpty()
-        val savedUser = prefs.getString("username", videoPrefs.getString("username", "")).orEmpty()
+        val activeSessionUrl = FridayAiSession.currentServerUrl().orEmpty()
+        val savedUrl = activeSessionUrl.ifBlank {
+            prefs.getString("server_url", videoPrefs.getString("server_url", "")).orEmpty()
+        }
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 16), dp(context, 8), dp(context, 16), dp(context, 16))
         }
         root.addView(label(context, "NEON NETWORK MAP  •  LIVE BACKEND DIAGNOSTICS", 10f, Color.rgb(94, 221, 245)))
-        root.addView(label(context, "Server URL and login are used only to check FRIDAY. Password is not saved.", 10f, Color.rgb(143, 169, 192)))
-        val server = input(context, "FRIDAY HTTPS backend URL", savedUrl)
-        val username = input(context, "FRIDAY login username", savedUser)
-        val password = input(context, "Password (not saved)", password = true)
+        root.addView(label(context, "Diagnostics uses the same secure login session as AI Brain. Sign in once in AI Brain; no second username or password is needed here.", 10f, Color.rgb(143, 169, 192)))
+        val server = input(context, "FRIDAY HTTPS backend URL", savedUrl).apply {
+            isEnabled = activeSessionUrl.isBlank()
+        }
         root.addView(server)
-        root.addView(username)
-        root.addView(password)
+        val sessionStatus = label(
+            context,
+            if (FridayAiSession.isReady()) "● SHARED AI SESSION ACTIVE" else "AI Brain sign-in required",
+            10f,
+            if (FridayAiSession.isReady()) Color.rgb(49, 204, 166) else Color.rgb(225, 158, 65)
+        )
+        root.addView(sessionStatus)
+        val signIn = Button(context).apply {
+            text = "Sign in once via AI Brain"
+            isAllCaps = false
+            setOnClickListener { FridayBrain.show(context) }
+        }
+        if (!FridayAiSession.isReady()) root.addView(signIn)
 
         val connect = Button(context).apply {
             text = "Connect & run diagnostics"
@@ -115,10 +128,15 @@ object FridaySystemMonitor {
 
         connect.setOnClickListener {
             val base = server.text.toString().trim().trimEnd('/')
-            val user = username.text.toString().trim()
-            val pass = password.text.toString()
-            if (!base.startsWith("https://") || user.isBlank()) {
-                addStatus(context, output, "INPUT CHECK", "HTTPS server URL and username are required.", Color.rgb(220, 158, 65))
+            if (!base.startsWith("https://")) {
+                addStatus(context, output, "INPUT CHECK", "Valid HTTPS backend URL required.", Color.rgb(220, 158, 65))
+                return@setOnClickListener
+            }
+            val activeBase = FridayAiSession.currentServerUrl()
+            val activeToken = FridayAiSession.currentBearerToken()
+            if (activeBase != base || activeToken.isNullOrBlank()) {
+                addStatus(context, output, "SIGN-IN REQUIRED", "Pehle AI Brain mein ek baar sign in karo. Diagnostics wahi shared session use karega.", Color.rgb(225, 158, 65))
+                signIn.visibility = android.view.View.VISIBLE
                 return@setOnClickListener
             }
             connect.isEnabled = false
@@ -128,25 +146,15 @@ object FridaySystemMonitor {
 
             worker.execute {
                 try {
-                    val existingBase = FridayAiSession.currentServerUrl()
-                    val existingToken = FridayAiSession.currentBearerToken()
-                    val token = if (existingBase == base && !existingToken.isNullOrBlank()) {
-                        existingToken
-                    } else {
-                        if (pass.isBlank()) throw IllegalStateException("Session expired. Enter your password and try again.")
-                        postJson("$base/auth/login", JSONObject()
-                            .put("username", user)
-                            .put("password", pass), null).getString("access_token").also {
-                            FridayAiSession.setSession(base, user, it)
-                        }
-                    }
+                    val token = FridayAiSession.currentBearerToken()
+                        ?.takeIf { FridayAiSession.currentServerUrl() == base }
+                        ?: throw IllegalStateException("AI Brain session expired. Sign in once via AI Brain and retry diagnostics.")
                     val health = getJson("$base/health", null)
                     val diagnostics = getJson("$base/system/diagnostics", token)
-                    prefs.edit().putString("server_url", base).putString("username", user).apply()
-                    videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
+                    prefs.edit().putString("server_url", base).apply()
+                    videoPrefs.edit().putString("server_url", base).apply()
 
                     (context as? android.app.Activity)?.runOnUiThread {
-                        password.text?.clear()
                         renderDiagnostics(context, output, health, diagnostics)
                         connect.text = "Refresh diagnostics"
                         connect.isEnabled = true
