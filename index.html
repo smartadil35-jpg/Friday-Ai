@@ -364,7 +364,7 @@ document.querySelector('#autoCreateBtn').addEventListener('click',async()=>{
  if(!sessionStorage.getItem(authTokenKey)){showLogin();researchResults.textContent='Pehle FRIDAY mein login karo.';return}
  const btn=document.querySelector('#autoCreateBtn');
  btn.disabled=true;btn.textContent='⏳ Researching and writing…';
- researchResults.textContent='FRIDAY pehle recent trusted market sources dhoondhega, phir unke basis par original Hindi/Hinglish Shorts package banayega. Free model availability par depend karega.';
+ researchResults.textContent='FRIDAY pehle recent trusted market sources dhoondhegi, phir unke basis par original Hindi/Hinglish Shorts package banayegi. Free model availability par depend karega.';
  try{
   const response=await secureFetch(base+'/trading/research-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:document.querySelector('#researchTopic').value.trim()||null,market:document.querySelector('#researchMarket').value,duration_seconds:30,language:'Hindi/Hinglish'})});
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Auto-create failed');

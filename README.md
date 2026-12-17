@@ -4,13 +4,13 @@ FRIDAY is a native Android personal-assistant prototype with a FastAPI AI backen
 
 ## Android app
 
-Current source version: **0.9.28** (version code 37).
+Current source version: **0.9.29** (version code 38).
 
 Implemented native features:
 - Animated cyan HUD and FRIDAY avatar screen.
 - Tap-to-talk and microphone foreground-service wake phrase flow, subject to Android/OEM background restrictions.
 - Owner passphrase check, stored locally as a salted PBKDF2 hash. This is not speaker/voice biometric authentication.
-- Hinglish, Hindi, Urdu and English recognition choices; speech output uses the installed Android TTS voices and attempts to select a female voice where available.
+- Hinglish, Hindi, Urdu and English recognition choices; speech output prefers an installed female Android TTS voice. AI replies are instructed to use feminine first-person grammar in Hindi/Hinglish.
 - Supported app launches and Android phone actions through intents and an explicitly enabled Accessibility Service.
 - Explicit read-screen, visible-label tap and non-password text entry; sensitive actions are blocked from voice tapping.
 - Authenticated AI Brain chat. Recent turns are kept in RAM only and shared with the voice assistant for conversational continuity.
