@@ -412,6 +412,10 @@ class MainActivity : AppCompatActivity() {
         phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
         phoneCard.addView(actionButton("Open Camera") { openCamera() })
         phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        phoneCard.addView(actionButton("Enable FRIDAY app close & phone controls") {
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Toast.makeText(this, "Installed services mein FRIDAY select karke permission ON karo.", Toast.LENGTH_LONG).show()
+        })
         phoneCard.addView(actionButton("Grant camera permission for flashlight") {
             if (Build.VERSION.SDK_INT >= 23 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.CAMERA), 4102)
