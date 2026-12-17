@@ -41,7 +41,7 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/leonardo/create", "/trading/video/leonardo/status",
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
-    "/auth/login",
+    "/auth/login", "/creator/jobs",
 }
 _AUTH_PATHS = {
     "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
@@ -923,3 +923,10 @@ async def trading_research_script(request: TradingResearchRequest):
         market=request.market,
     )
     return await chat(ChatRequest(message=prompt, agent="trading"))
+
+
+# Creator Autopilot: persistent jobs and owner-authorized YouTube OAuth.
+from .creator_jobs import router as creator_jobs_router
+from .youtube_oauth import router as youtube_router
+app.include_router(creator_jobs_router)
+app.include_router(youtube_router)

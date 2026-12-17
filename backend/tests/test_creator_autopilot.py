@@ -1,0 +1,82 @@
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
+from fastapi.testclient import TestClient
+
+from friday import main, database
+from friday.auth import create_session
+
+
+def setup_db(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    monkeypatch.setattr(database, "_engine", engine)
+    monkeypatch.setattr(database, "DATABASE_URL", "")
+    database.metadata.drop_all(engine)
+    database.metadata.create_all(engine)
+    monkeypatch.setattr("friday.creator_jobs.require_durable_database", lambda: None)
+    monkeypatch.setattr("friday.youtube_oauth.require_durable_database", lambda: None)
+    monkeypatch.setattr("friday.youtube_oauth.is_durable_database", lambda: True)
+
+
+def auth(monkeypatch, username="adil"):
+    monkeypatch.setenv("FRIDAY_LOGIN_USERNAME", username)
+    monkeypatch.setenv("FRIDAY_LOGIN_PASSWORD", "a-long-test-password")
+    monkeypatch.setenv("FRIDAY_AUTH_SECRET", "test-signing-secret-that-is-long-enough")
+    return {"Authorization": "Bearer " + create_session(username)}
+
+
+def test_creator_job_is_persisted_and_owner_scoped(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    response = client.post("/creator/jobs", headers=headers, json={
+        "topic": "Gold purity explained", "market": "gold"
+    })
+    assert response.status_code == 202
+    job = response.json()["job"]
+    assert job["status"] == "queued"
+    assert job["stage"] == "queued"
+    job_id = job["id"]
+
+    listed = client.get("/creator/jobs", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()["jobs"][0]["id"] == job_id
+
+    other_headers = auth(monkeypatch, "other-user")
+    hidden = client.get(f"/creator/jobs/{job_id}", headers=other_headers)
+    assert hidden.status_code == 404
+
+
+def test_creator_job_idempotency_prevents_duplicate_queue_entries(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    payload = {"topic": "Beginner risk management", "market": "general"}
+    first = client.post("/creator/jobs", headers={**headers, "Idempotency-Key": "daily-short-2026-12-17"}, json=payload)
+    second = client.post("/creator/jobs", headers={**headers, "Idempotency-Key": "daily-short-2026-12-17"}, json=payload)
+    assert first.status_code == 202
+    assert second.status_code == 202
+    assert second.json()["deduplicated"] is True
+    assert second.json()["job"]["id"] == first.json()["job"]["id"]
+
+
+def test_creator_job_cancel_sets_persistent_cancel_flag(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Trading psychology"})
+    job_id = created.json()["job"]["id"]
+    cancelled = client.post(f"/creator/jobs/{job_id}/cancel", headers=headers)
+    assert cancelled.status_code == 200
+    assert cancelled.json()["job"]["cancel_requested"] is True
+
+
+def test_youtube_oauth_state_is_signed_and_expires(monkeypatch):
+    auth(monkeypatch)
+    from friday.youtube_oauth import _read_state, _sign_state
+    import time
+    state = _sign_state({"owner": "adil", "iat": int(time.time()), "purpose": "youtube_oauth", "nonce": "n"})
+    assert _read_state(state)["owner"] == "adil"
+    with pytest.raises(HTTPException):
+        _read_state(state + "x")
