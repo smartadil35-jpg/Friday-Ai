@@ -258,6 +258,27 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "open agent network", "agent network", "error monitor", "system diagnostics",
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
+            // Closing an app means dismissing its task from Android Recents via the user-enabled Accessibility Service.
+            listOf("close whatsapp", "quit whatsapp", "exit whatsapp", "whatsapp band", "whatsapp band karo", "बंद व्हाट्सएप", "واٹس ایپ بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.whatsapp", "WhatsApp")
+            listOf("close youtube", "quit youtube", "exit youtube", "youtube band", "youtube band karo", "यूट्यूब बंद", "یوٹیوب بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.google.android.youtube", "YouTube")
+            listOf("close chrome", "quit chrome", "exit chrome", "chrome band", "browser band", "क्रोम बंद", "کروم بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.google.android.chrome", "Chrome")
+            listOf("close instagram", "quit instagram", "exit instagram", "instagram band", "इंस्टाग्राम बंद", "انسٹاگرام بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.instagram.android", "Instagram")
+            listOf("close maps", "quit maps", "maps band", "maps band karo", "मैप्स बंद", "میپس بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.google.android.apps.maps", "Maps")
+            listOf("close gmail", "quit gmail", "gmail band", "जीमेल बंद", "جی میل بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("com.google.android.gm", "Gmail")
+            listOf("close telegram", "quit telegram", "telegram band", "टेलीग्राम बंद", "ٹیلیگرام بند").any { phrase.contains(it) } ->
+                closeAppFromRecents("org.telegram.messenger", "Telegram")
+            listOf("home screen", "go home", "press home", "होम स्क्रीन", "ہوم اسکرین").any { phrase.contains(it) } ->
+                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME, "Home screen opened.")
+            listOf("go back", "press back", "back button", "वापस जाओ", "پیچھے جاؤ").any { phrase.contains(it) } ->
+                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK, "Going back.")
+            listOf("open recents", "recent apps", "show recent apps", "रीसेंट ऐप्स", "حالیہ ایپس").any { phrase.contains(it) } ->
+                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS, "Recent apps opened.")
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
                 openApp("com.whatsapp", "Opening WhatsApp.")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
@@ -409,6 +430,34 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             camera.setTorchMode(id, enabled)
             say(if (enabled) "Flashlight on." else "Flashlight off.")
         }.onFailure { say("Flashlight control failed.") }
+    }
+
+    private fun closeAppFromRecents(packageName: String, appLabel: String) {
+        val installedLabel = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        }.getOrDefault(appLabel)
+        val requested = FridayAccessibilityService.requestCloseApp(installedLabel) { success ->
+            android.os.Handler(mainLooper).post {
+                say(if (success) "$appLabel ko Recent Apps se hata diya." else
+                    "$appLabel ka card Recents mein nahi mila. Recent Apps kholkar manually swipe karo.")
+            }
+        }
+        if (!requested) {
+            say("App close control ke liye FRIDAY Accessibility permission enable karo. Main settings khol rahi hoon.")
+            val settings = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(settings) }
+        }
+    }
+
+    private fun performPhoneAction(action: Int, successReply: String) {
+        if (!FridayAccessibilityService.performPhoneAction(action)) {
+            say("Phone navigation ke liye FRIDAY Accessibility permission enable karo. Main settings khol rahi hoon.")
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        } else say(successReply)
     }
 
     private fun openApp(pkg: String, reply: String) {
