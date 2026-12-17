@@ -56,7 +56,9 @@ _request_times = defaultdict(deque)
 async def limit_expensive_requests(request, call_next):
     if request.method == "OPTIONS":
         return await call_next(request)
-    if request.url.path in _AUTH_PATHS:
+    path = request.url.path
+    requires_creator_auth = path.startswith("/creator/") or (path.startswith("/youtube/") and path != "/youtube/callback")
+    if path in _AUTH_PATHS or requires_creator_auth:
         if not auth_configured():
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=503, content={"detail": "Login is not configured. Set FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD and FRIDAY_AUTH_SECRET in the server environment."})
@@ -65,7 +67,10 @@ async def limit_expensive_requests(request, call_next):
         if not verify_session(token):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=401, content={"detail": "Login required or session expired."})
-    if request.url.path not in _RATE_LIMIT_PATHS:
+    rate_limited = (request.url.path in _RATE_LIMIT_PATHS
+                    or request.url.path.startswith("/creator/jobs")
+                    or request.url.path == "/youtube/connect")
+    if not rate_limited:
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
     now = time.monotonic()
@@ -923,3 +928,16 @@ async def trading_research_script(request: TradingResearchRequest):
         market=request.market,
     )
     return await chat(ChatRequest(message=prompt, agent="trading"))
+
+# Creator Autopilot: durable jobs, production worker and owner-authorized YouTube publishing.
+from .creator import router as creator_router, start_worker as start_creator_worker, stop_worker as stop_creator_worker
+
+app.include_router(creator_router)
+
+@app.on_event("startup")
+async def _start_creator_autopilot():
+    await start_creator_worker()
+
+@app.on_event("shutdown")
+async def _stop_creator_autopilot():
+    await stop_creator_worker()
