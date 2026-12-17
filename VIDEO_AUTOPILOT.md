@@ -1,6 +1,6 @@
 # FRIDAY Video Autopilot Agent
 
-Status: partially implemented prototype. Live source retrieval, source filtering, research-to-script, Hindi TTS voiceover, caption-led MP4 rendering, PNG thumbnail export, and automatic default Gold/NASDAQ scripts when title/captions are blank are implemented in the manual GitHub Actions renderer. AI scene generation, character lip-sync, automated finance/media QA, persistent jobs, and YouTube upload are not yet implemented.
+Status: partially implemented prototype. Live source retrieval, source filtering, research-to-script, Hindi TTS voiceover, caption-led MP4 rendering, PNG thumbnail export, and automatic default Gold/NASDAQ scripts when title/captions are blank are implemented in the manual GitHub Actions renderer. AI scene generation, character lip-sync, automated finance/media QA, persistent jobs, and YouTube upload are not yet implemented. The requested creator-autopilot flow and 120-second upload decision are specified in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md); these are planned, not live features.
 
 ## Channel profile
 - Primary niche: trading education and market explainers for an India-focused audience.
@@ -23,7 +23,7 @@ Create original, high-quality trading videos without requiring a user-written pr
 8. **Editor/Renderer**: assemble clips, voice, captions, original/cleared music and sound effects into MP4 using FFmpeg/Remotion. Validate 9:16 aspect ratio, duration, audio levels, caption readability, source labels, and file integrity.
 9. **Finance Fact-check & Quality Reviewer**: verify every market figure, date, ticker, claim, and source; reject stale or contradictory data, fabricated chart values, guaranteed-profit language, unsupported forecasts, broken lip-sync, character drift, black frames, and unreadable captions. Add a brief educational/risk disclaimer where appropriate.
 10. **Packaging Agent**: create an accurate title, description, hashtags, thumbnail, language, source references, and synthetic-media disclosure metadata when applicable. Avoid clickbait that misstates market facts.
-11. **Publisher**: upload through YouTube Data API OAuth using the user's channel authorization. Default mode is private/unlisted draft for review. Public publishing requires separate explicit approval unless the user later enables a narrowly scoped scheduled auto-publish policy in settings.
+11. **Publisher**: upload through YouTube Data API OAuth using the user's channel authorization. The owner-requested 120-second decision flow is: explicit Yes uploads immediately; explicit No cancels and keeps a draft; silence for 120 seconds auto-uploads only when the owner has enabled that timed policy and selected the destination channel and visibility. Default visibility is Private. See [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md).
 
 ## Safety and channel protection
 - Educational content only; no personalized financial advice, guaranteed returns, fabricated signals, or manipulative claims.

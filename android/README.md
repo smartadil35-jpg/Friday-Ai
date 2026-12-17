@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.11
+## Implemented in version 0.9.28
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening.
@@ -19,7 +19,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Displays the registered specialist prompt profiles, including YouTube Studio and Instagram Studio with their brand marks, plus provider-key presence flags and configuration warnings.
 - The diagnostics response contains only configuration booleans and public agent metadata; it never returns provider key values.
 - Recent errors from supported native AI and diagnostics flows are retained in memory for the current app process only.
-- YouTube direct OAuth upload and Instagram publishing remain unlinked until their official integrations and account permissions are configured.
+- YouTube direct OAuth upload and Instagram publishing remain unlinked until their official integrations and account permissions are configured. Creator Autopilot's two-minute decision flow is planned; it is not active in this APK.
 
 ### Supported phone actions
 - Launch YouTube, Instagram, WhatsApp, Chrome, Maps, Gmail, Telegram, Contacts and Camera (where installed).
@@ -60,7 +60,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Android permissions and OEM restrictions apply. FRIDAY cannot bypass the lock screen, Android security, app safeguards or phone power-off.
 - Wake phrase listening depends on Android allowing a foreground microphone service. Battery optimisation, privacy controls, force-stop and firmware may interrupt it.
 - The owner passphrase is not a voiceprint. Someone who knows/hears the phrase may repeat it; this is not biometric identity verification.
-- Direct YouTube OAuth upload/publishing is **not implemented**. Videos are saved locally for review and manual upload.
+- Direct YouTube OAuth upload/publishing is **not implemented**. Videos are saved locally for review and manual upload. The requested no-response-after-120-seconds upload rule is documented in [CREATOR_AUTOPILOT.md](../CREATOR_AUTOPILOT.md) but not yet wired.
 - AI generation currently returns provider clips, not a complete assembled long-form video with automatic narration, captions, soundtrack, thumbnail and YouTube publishing.
 - 10 GB input support is not guaranteed; it depends on storage, codec compatibility, decoder support, thermals and device memory.
 - CI produces a debug APK, not a Play Store-signed release package.

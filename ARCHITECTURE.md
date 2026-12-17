@@ -35,7 +35,7 @@ There is no fixed maximum number of specialist agents. Add a specialist when it 
 - Data/Spreadsheet: analyze data and build reports.
 - Presentation: create slide decks.
 - Image/Media: create or edit media through authorized providers.
-- Video/YouTube: scripts, storyboards, editing pipeline, metadata; publishing only after exact approval.
+- Video/YouTube: scripts, storyboards, scene generation, voice/captions, rendering, QA, metadata and OAuth publishing; support a user-enabled 120-second no-response auto-upload policy with explicit No cancelling, and a selected visibility.
 - Instagram Studio: original Reels concepts, hooks, captions and hashtags; publishing only through an approved, connected integration.
 - Finance Admin: budgeting and calculations only; no autonomous transfers, purchases, loans or trades.
 - Device Assistant: Android intents and supported settings only, with OS permission and user confirmation.
@@ -48,7 +48,7 @@ These are proposed roles, not deployed agents yet.
 - **Tier 0 — Read-only:** inspect and explain.
 - **Tier 1 — Prepare:** create drafts, plans, files and previews.
 - **Tier 2 — Reversible actions:** execute only within an explicit allowlist; log actions.
-- **Tier 3 — Sensitive/external actions:** require clear user confirmation immediately before execution (send, publish, delete, spend, change account/security settings).
+- **Tier 3 — Sensitive/external actions:** require clear user confirmation immediately before execution (send, publish, delete, spend, change account/security settings), or a narrowly scoped, pre-authorized policy explicitly enabled by the owner (for example FRIDAY's 120-second no-response YouTube upload rule).
 
 Never store API keys, OAuth tokens, passwords or private data in this public repository. Use server-side secret storage. Do not expose secrets to agents or browser clients.
 
@@ -86,17 +86,17 @@ Never store API keys, OAuth tokens, passwords or private data in this public rep
 - Logs without secrets or unnecessary personal data.
 - Honest status: planned, implemented, tested, blocked, or failed.
 
-## Current status (2026-12-13)
+## Current status (2026-12-17)
 - Mobile PWA: existing dashboard remains available for agent/workflow and server settings. It is separate from the native Android app.
 - Backend: authenticated chat, bounded specialist orchestration, live research routes and provider adapters are implemented. External provider health/quotas depend on deployment configuration and live service status.
 - Specialist roles: nine prompt profiles exist, including YouTube Studio and Instagram Studio; they are not independent autonomous services.
 - Orchestration: deterministic plans and sequential specialist hand-off are implemented with stop-on-failure; no automatic paid-model fallback.
-- Native Android app v0.9.5 (signed release CI build successful): wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll, explicit read-screen, tap-by-visible-label and non-password text-entry actions.
+- Native Android app v0.9.28 (signed release CI build successful): wake phrase listener via foreground microphone service, owner passphrase check, four language choices, supported local voice commands, online AI Brain chat using an authenticated in-memory session, and user-enabled Accessibility navigation/scroll, explicit read-screen, tap-by-visible-label and non-password text-entry actions.
 - Native device actions: supported app launches, Home/Back/Recents/Notifications/Quick Settings/Lock Screen/Power Menu/scroll, volume, time, battery status, flashlight (camera permission), and dialer launch for a phone number.
 - Native Video Studio: gallery selection, preview, trim start/end, remove original audio, output resolution selection, aspect-ratio crop, MP4 export. AI video can submit to Agnes Flash or CogVideoX Flash, poll provider status, and save completed clips to Movies/FRIDAY.
 - Native Agent Network & Diagnostics: signed-session health checks, nine registered specialist profiles, provider-secret presence flags, configuration warnings, and a session-local error log. No secret values are returned to the app. Owner-phrase authentication and the command window expire automatically; speech-recognition retries use bounded backoff.
 - CI: GitHub Actions compiles debug APKs. The latest release build must be checked by commit SHA; compilation does not prove real-device behavior or provider availability.
-- Not implemented: speaker biometric verification, unrestricted third-party UI control, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish).
+- Not implemented: speaker biometric verification, unrestricted third-party UI control, guaranteed wake listening while powered off/force-stopped, direct YouTube OAuth upload, autonomous message sending/calling, automatic stitching of multiple AI clips, or the full long-form editing pipeline (narration, captions, soundtrack, thumbnail and publish). The requested Creator Autopilot and 120-second no-response upload policy are specified in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md) and remain planned.
 - User setup still required: enable Accessibility and microphone/camera permissions as needed; configure Render login, LLM provider and either Agnes or CogVideoX provider secret. Never place API keys in this public repository.
 
 Keep the distinction between implemented, CI-compiled, device-tested, and live-deployed features explicit in all status reporting.
