@@ -73,7 +73,11 @@ def _read_state(state: str) -> dict:
         if not hmac.compare_digest(expected, supplied_bytes):
             raise ValueError("signature")
         payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
-        if (int(time.time()) - int(payload["iat"]) > 600\n                or int(payload["iat"]) > int(time.time()) + 60\n                or payload.get("purpose") != "youtube_oauth"\n                or not payload.get("nonce")\n                or not payload.get("owner")):
+        if (int(time.time()) - int(payload["iat"]) > 600
+                or int(payload["iat"]) > int(time.time()) + 60
+                or payload.get("purpose") != "youtube_oauth"
+                or not payload.get("nonce")
+                or not payload.get("owner")):
             raise ValueError("expired")
         return payload
     except Exception as exc:
