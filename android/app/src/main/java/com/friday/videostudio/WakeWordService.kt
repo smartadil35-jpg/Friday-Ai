@@ -465,11 +465,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun openApp(pkg: String, reply: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
-        if (intent == null) say("App not installed.")
-        else {
-            say(reply)
-            runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
-        }
+        if (intent == null) say("App not installed.") else openIntent(intent, reply)
     }
 
     private fun openIntent(intent: Intent, reply: String) {
