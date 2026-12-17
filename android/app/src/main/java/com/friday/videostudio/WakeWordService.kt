@@ -337,7 +337,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             else -> {
                 if (FridayAiSession.isReady()) {
                     setAvatarActivityState("thinking")
-                    say("Ek second, main check karta hoon.")
+                    say("Ek second, main check karti hoon.")
                     FridayAiSession.ask(phrase) { answer ->
                         android.os.Handler(mainLooper).post { setAvatarActivityState("speaking"); say(answer) }
                     }
