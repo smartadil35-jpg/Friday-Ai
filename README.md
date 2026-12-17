@@ -4,7 +4,7 @@ FRIDAY is a native Android personal-assistant prototype with a FastAPI AI backen
 
 ## Android app
 
-Current source version: **0.9.11** (version code 20).
+Current source version: **0.9.28** (version code 37).
 
 Implemented native features:
 - Animated cyan HUD and FRIDAY avatar screen.
@@ -18,6 +18,10 @@ Implemented native features:
 - AI video-provider adapters for configured backends; provider account quota, availability and charges remain outside this app.
 
 See [android/README.md](android/README.md) for setup, supported actions and limitations.
+
+## Creator Autopilot
+
+The requested end-to-end video workflow, approval window and publishing rules are documented in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md). The full pipeline is not implemented yet.
 
 ## Backend
 
@@ -52,7 +56,7 @@ GitHub Actions builds a debug APK and, when signing secrets are configured, a si
 - Guaranteed always-on listening through lock screen, force-stop, battery restrictions, or while the phone is powered off.
 - Unrestricted third-party UI automation or bypassing Android security prompts.
 - Independent autonomous agent servers; current specialist agents are prompt profiles called by a bounded orchestrator.
-- Direct YouTube OAuth upload or automatic public publishing.
+- Direct YouTube OAuth upload and the requested 120-second timed auto-upload flow (specified in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md), not yet connected).
 - Full automatic video production from idea to multiple AI scenes, consistent characters, precise lip-sync, voiceover, captions, final edit and upload.
 - Full long-form editing workflow and background rendering queue.
 - Verified physical-device testing for every Android/OEM feature in the current release.
@@ -63,6 +67,6 @@ GitHub Actions builds a debug APK and, when signing secrets are configured, a si
 - AI chat messages and the recent in-memory context are sent to the configured backend/provider for responses. The app does not currently implement persistent personal memory.
 - Server passwords are used for sign-in and are not saved by the Android app. The short-lived bearer session is held in memory.
 - Accessibility screen access occurs only after explicit user commands; screen contents are not intentionally stored or uploaded by that service.
-- Actions with external consequences (send, pay, delete, upload, publish and similar actions) require user review/confirmation.
+- External publishing is not connected yet. The planned YouTube flow requires the owner to connect the channel and enable the narrow 120-second no-response upload policy; explicit No cancels and default visibility is Private.
 
 **Status labels matter:** CI-compiled and signature-verified does not mean real-device tested or fully production-ready. Configure the backend and test the app on the target phone before relying on it.
