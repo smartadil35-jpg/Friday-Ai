@@ -29,3 +29,15 @@ services:
         sync: false
       - key: AGNES_BASE_URL
         value: https://apihub.agnes-ai.com/v1
+      # Use managed PostgreSQL. Do not use Render's ephemeral filesystem for jobs.
+      - key: DATABASE_URL
+        sync: false
+      # Google OAuth credentials are server-side only.
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REDIRECT_URI
+        sync: false
+      - key: FRIDAY_TOKEN_ENCRYPTION_KEY
+        sync: false
