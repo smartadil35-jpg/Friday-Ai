@@ -1,7 +1,7 @@
 name: Build FRIDAY Android personal direct-install APK and AAB
 on:
   push:
-    branches: [main, feature/app-close-accessibility]
+    branches: [main, feature/app-close-accessibility, fix/background-commands-camera-close]
     paths:
       - "android/**"
       - ".github/workflows/build-friday-apk.yml"
