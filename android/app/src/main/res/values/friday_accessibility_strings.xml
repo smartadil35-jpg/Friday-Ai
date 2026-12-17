@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="friday_accessibility_description">Allows FRIDAY to perform spoken Home, Back, Recents and app-card dismissal commands. Screen content is not collected or sent anywhere.</string>
+</resources>
