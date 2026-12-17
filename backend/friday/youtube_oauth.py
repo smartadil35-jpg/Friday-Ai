@@ -25,7 +25,7 @@ from .auth import verify_session
 from .database import get_engine, initialize_database, is_durable_database, require_durable_database, utcnow, youtube_connections
 
 router = APIRouter(prefix="/youtube", tags=["YouTube"])
-YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_CHANNEL = "https://www.googleapis.com/youtube/v3/channels"
@@ -73,7 +73,7 @@ def _read_state(state: str) -> dict:
         if not hmac.compare_digest(expected, supplied_bytes):
             raise ValueError("signature")
         payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
-        if int(time.time()) - int(payload["iat"]) > 600 or payload.get("purpose") != "youtube_oauth":
+        if (int(time.time()) - int(payload["iat"]) > 600\n                or int(payload["iat"]) > int(time.time()) + 60\n                or payload.get("purpose") != "youtube_oauth"\n                or not payload.get("nonce")\n                or not payload.get("owner")):
             raise ValueError("expired")
         return payload
     except Exception as exc:
@@ -113,7 +113,7 @@ async def youtube_connect(authorization: str | None = Header(default=None)):
 
 
 @router.get("/oauth/callback")
-async def youtube_oauth_callback(code: str, state: str, error: str | None = None):
+async def youtube_oauth_callback(state: str, code: str | None = None, error: str | None = None):
     if error:
         raise HTTPException(status_code=400, detail="Google authorization was cancelled or denied.")
     payload = _read_state(state)
