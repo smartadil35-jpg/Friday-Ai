@@ -41,7 +41,7 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/leonardo/create", "/trading/video/leonardo/status",
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
-    "/auth/login", "/creator/jobs", "/creator/jobs/{job_id}/cancel",
+    "/auth/login", "/creator/jobs",
 }
 _AUTH_PATHS = {
     "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
