@@ -258,6 +258,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "open agent network", "agent network", "error monitor", "system diagnostics",
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
+            // Camera close must be checked before the generic camera-open matcher.
+            listOf("close camera", "quit camera", "exit camera", "camera close", "camera close karo", "camera band", "camera band karo", "camera band kar do", "कैमरा बंद", "कैमरा बंद करो", "کیمرا بند", "کیمرا بند کرو").any { phrase.contains(it) } ->
+                closeCameraFromRecents()
             // Closing an app means dismissing its task from Android Recents via the user-enabled Accessibility Service.
             listOf("close whatsapp", "quit whatsapp", "exit whatsapp", "whatsapp band", "whatsapp band karo", "बंद व्हाट्सएप", "واٹس ایپ بند").any { phrase.contains(it) } ->
                 closeAppFromRecents("com.whatsapp", "WhatsApp")
@@ -471,7 +474,49 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     private fun openIntent(intent: Intent, reply: String) {
         say(reply)
-        runCatching { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(intent) }
+        val launchIntent = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val pending = android.app.PendingIntent.getActivity(
+                    this, 7301, launchIntent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+                val options = android.app.ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                pending.send(this, 0, null, null, null, null, options.toBundle())
+            } else {
+                startActivity(launchIntent)
+            }
+        }.onFailure { error ->
+            FridaySystemMonitor.recordError("Open app command", error.message ?: "Android blocked the requested app launch.")
+            say("Android ne background se app kholne ki permission nahi di. FRIDAY ko screen par lao aur command dobara bolo.")
+        }
+    }
+
+    private fun closeCameraFromRecents() {
+        val cameraIntent = Intent("android.media.action.IMAGE_CAPTURE")
+        val cameraPackage = packageManager.resolveActivity(cameraIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        val cameraLabel = cameraPackage?.let { pkg ->
+            runCatching {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrNull()
+        } ?: "Camera"
+        val requested = FridayAccessibilityService.requestCloseApp(cameraLabel) { success ->
+            android.os.Handler(mainLooper).post {
+                say(if (success) "Camera band kar diya." else
+                    "Camera ka card Recents mein nahi mila. Recent Apps kholkar Camera ko swipe karo.")
+            }
+        }
+        if (!requested) {
+            say("Camera close karne ke liye FRIDAY Accessibility permission enable karo.")
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
     }
 
     private fun setAvatarActivityState(state: String) {
