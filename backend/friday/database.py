@@ -118,28 +118,37 @@ def list_jobs(owner_id: str, limit: int = 25) -> list[dict]:
 def request_cancel(job_id: str, owner_id: str) -> dict | None:
     initialize_database()
     with get_engine().begin() as conn:
-        row = conn.execute(
-            select(creator_jobs).where(
-                creator_jobs.c.id == job_id, creator_jobs.c.owner_id == owner_id
-            )
-        ).mappings().first()
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id, creator_jobs.c.owner_id == owner_id
+        ).with_for_update()).mappings().first()
         if not row:
             return None
         if row["status"] in {"uploaded", "completed", "cancelled", "failed"}:
             return dict(row)
         now = utcnow()
-        if row["status"] == "queued":
-            conn.execute(update(creator_jobs).where(
-                creator_jobs.c.id == job_id
-            ).values(cancel_requested=True, status="cancelled", stage="cancelled",
-                     finished_at=now, updated_at=now))
+        if row["status"] in {"queued"}:
+            status, stage = "cancelled", "cancelled"
+            finished = now
+        elif row["status"] in {"awaiting_decision", "upload_queued", "upload_failed"}:
+            status, stage = "draft_saved", "draft_saved"
+            finished = now
         else:
-            conn.execute(update(creator_jobs).where(
-                creator_jobs.c.id == job_id
-            ).values(cancel_requested=True, updated_at=now))
-        updated = conn.execute(select(creator_jobs).where(creator_jobs.c.id == job_id)).mappings().one()
+            status, stage = row["status"], row["stage"]
+            finished = row["finished_at"]
+        result = dict(row["result_json"] or {})
+        if status == "draft_saved":
+            approval = dict(result.get("approval") or {})
+            approval.update({"decision": "no", "upload_status": "cancelled",
+                             "auto_upload_enabled": False, "decided_at": now.isoformat()})
+            result["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(cancel_requested=True, status=status, stage=stage,
+                 result_json=result, finished_at=finished, updated_at=now))
+        updated = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one()
         return dict(updated)
-
 
 def json_safe_job(row: dict) -> dict:
     def iso(value):
