@@ -434,10 +434,24 @@ def record_upload_decision(job_id: str, owner_id: str, decision: str) -> dict | 
         ).with_for_update()).mappings().first()
         if not row:
             return None
-        if row["status"] not in {"awaiting_decision", "upload_failed"}:
-            raise ValueError("This job is not waiting for an upload decision.")
         result = dict(row["result_json"] or {})
         approval = dict(result.get("approval") or {})
+        if row["status"] == "uploading" and decision == "no":
+            approval.update({
+                "decision": "no",
+                "upload_status": "cancellation_requested",
+                "auto_upload_enabled": False,
+                "decided_at": now.isoformat(),
+            })
+            result["approval"] = approval
+            conn.execute(update(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            ).values(cancel_requested=True, result_json=result, updated_at=now))
+            return dict(conn.execute(select(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            )).mappings().one())
+        if row["status"] not in {"awaiting_decision", "upload_failed"}:
+            raise ValueError("This job is not waiting for an upload decision.")
         if decision == "no":
             approval.update({"decision": "no", "upload_status": "draft_saved",
                              "decided_at": now.isoformat(), "auto_upload_enabled": False})
@@ -455,7 +469,6 @@ def record_upload_decision(job_id: str, owner_id: str, decision: str) -> dict | 
         return dict(conn.execute(select(creator_jobs).where(
             creator_jobs.c.id == job_id
         )).mappings().one())
-
 
 def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
     if not worker_id or len(worker_id) > 160:
