@@ -326,3 +326,49 @@ def test_upload_success_is_persisted_and_owner_scoped(monkeypatch):
     final = database.get_job(job_id, "adil")
     assert final["status"] == "uploaded"
     assert final["result_json"]["youtube"]["video_id"] == "yt123"
+
+
+
+def test_youtube_resumable_status_recovers_server_offset():
+    import asyncio
+    import httpx
+    from friday.youtube_publisher import _query_upload_session
+
+    async def scenario():
+        requests = []
+        def handler(request):
+            requests.append(request)
+            return httpx.Response(308, headers={"Range": "bytes=0-499"})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await _query_upload_session(client, "token", "https://upload.example/session", 1000)
+        assert requests[0].headers["content-range"] == "bytes */1000"
+        assert result == ("active", 500, None)
+
+    asyncio.run(scenario())
+
+
+def test_youtube_resumable_status_detects_completed_upload():
+    import asyncio
+    import httpx
+    from friday.youtube_publisher import _query_upload_session
+
+    async def scenario():
+        def handler(request):
+            return httpx.Response(201, json={"id": "already-uploaded"})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await _query_upload_session(client, "token", "https://upload.example/session", 1000)
+        assert result == ("complete", 1000, {"id": "already-uploaded"})
+
+    asyncio.run(scenario())
+
+
+def test_youtube_metadata_always_sets_explicit_private_visibility_by_default():
+    from friday.youtube_publisher import _video_metadata
+    job = {
+        "id": "job-1",
+        "request_json": {"audience": "India"},
+        "result_json": {"title": "A safe title", "description": "A factual description"},
+    }
+    assert _video_metadata(job, "private")["status"]["privacyStatus"] == "private"
+    with pytest.raises(RuntimeError):
+        _video_metadata(job, "unknown")
