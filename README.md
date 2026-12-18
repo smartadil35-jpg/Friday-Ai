@@ -21,7 +21,7 @@ See [android/README.md](android/README.md) for setup, supported actions and limi
 
 ## Creator Autopilot
 
-The requested end-to-end video workflow, approval window and publishing rules are documented in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md). The full pipeline is not implemented yet.
+The backend now includes a durable Creator Autopilot worker, live research/script generation, AI scene-provider adapters, neural voice narration, burned-in captions, MP4 rendering, factual/media QA, private artifact storage, owner approval/120-second opt-in timeout, and resumable YouTube upload. See [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md) and [DEPLOYMENT.md](DEPLOYMENT.md). The Render worker and provider/storage/OAuth credentials still require live configuration and an end-to-end account test.
 
 ## Backend
 
@@ -56,9 +56,9 @@ GitHub Actions builds a debug APK and, when signing secrets are configured, a si
 - Guaranteed always-on listening through lock screen, force-stop, battery restrictions, or while the phone is powered off.
 - Unrestricted third-party UI automation or bypassing Android security prompts.
 - Independent autonomous agent servers; current specialist agents are prompt profiles called by a bounded orchestrator.
-- Direct YouTube OAuth upload and the requested 120-second timed auto-upload flow (specified in [CREATOR_AUTOPILOT.md](CREATOR_AUTOPILOT.md), not yet connected).
-- Full automatic video production from idea to multiple AI scenes, consistent characters, precise lip-sync, voiceover, captions, final edit and upload.
-- Full long-form editing workflow and background rendering queue.
+- Android/PWA screens are not yet wired to Creator Autopilot job creation, progress, preview and approval APIs.
+- Live Render worker deployment, PostgreSQL, S3-compatible media bucket, provider keys and YouTube OAuth still need to be configured and verified in the owner's accounts.
+- AI scene consistency and precise character lip-sync depend on provider capabilities; the pipeline does not claim guaranteed lip-sync.
 - Verified physical-device testing for every Android/OEM feature in the current release.
 
 ## Privacy and safety
