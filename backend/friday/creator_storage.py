@@ -85,3 +85,16 @@ def presigned_url(key: str, expires_seconds: int = 3600) -> str:
         Params={"Bucket": _settings()["bucket"], "Key": key},
         ExpiresIn=expires,
     )
+
+
+
+def assert_bucket_access() -> None:
+    """Verify bucket credentials and permissions before spending video credits."""
+    config = _settings()
+    try:
+        _client().head_bucket(Bucket=config["bucket"])
+    except Exception as exc:
+        raise RuntimeError(
+            "Creator media bucket is unreachable. Verify FRIDAY_MEDIA_BUCKET, "
+            "FRIDAY_S3_ENDPOINT_URL and the bucket access credentials in Render."
+        ) from exc
