@@ -295,10 +295,13 @@ async def chat(request: ChatRequest):
     # GPT-6.2 on OpenAI Chat Completions does not accept temperature or
     # top_p; use max_completion_tokens there. Keep max_tokens for the
     # OpenRouter free-model endpoints, which use the OpenAI-compatible form.
+    # The Creator pipeline needs structured scene JSON; give only that
+    # specialist a larger response budget for 20–180 second jobs.
+    completion_budget = 4000 if agent_id == "youtube" else 1200
     if use_free_router:
-        payload_base["max_tokens"] = 1200
+        payload_base["max_tokens"] = completion_budget
     else:
-        payload_base["max_completion_tokens"] = 1200
+        payload_base["max_completion_tokens"] = completion_budget
     reply = None
     used_model = LLM_MODEL
     last_error = None
