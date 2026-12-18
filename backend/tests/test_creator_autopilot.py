@@ -181,3 +181,31 @@ def test_stale_worker_cannot_fail_job_after_lease_changes_owner(monkeypatch):
     with pytest.raises(RuntimeError):
         database.fail_job(job_id, "worker-a", "stale worker failure")
     assert database.get_job(job_id, "adil")["status"] == "running"
+
+
+def test_worker_process_runs_configured_pipeline(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Kids alphabet story"})
+    job_id = created.json()["job"]["id"]
+
+    from friday import worker
+    def fake_pipeline(*, job, set_stage, checkpoint, heartbeat):
+        assert job["id"] == job_id
+        checkpoint()
+        set_stage("script", {"script": "Hello world"})
+        heartbeat()
+        return {"draft": "script ready"}
+
+    assert worker.run_once("test-worker", fake_pipeline) is True
+    final = database.get_job(job_id, "adil")
+    assert final["status"] == "completed"
+    assert final["result_json"]["draft"] == "script ready"
+
+
+def test_worker_requires_explicit_real_pipeline_configuration(monkeypatch):
+    from friday import worker
+    monkeypatch.delenv("FRIDAY_CREATOR_PIPELINE", raising=False)
+    with pytest.raises(RuntimeError, match="not configured"):
+        worker.load_pipeline()
