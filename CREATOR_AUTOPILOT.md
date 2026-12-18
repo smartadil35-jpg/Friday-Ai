@@ -73,3 +73,15 @@ Every upload request must explicitly set `privacyStatus`; never rely on the YouT
 ## Known dependencies and constraints
 
 This feature needs OAuth setup, a durable job database/queue, persistent media storage, background workers, provider credentials and a real YouTube end-to-end test. AI-video providers create short clips rather than a complete finished video; scene assembly, narration, captions and export are separate stages. Free quotas and provider availability are not guaranteed. Android background listening and notifications remain subject to user permissions and operating-system battery/background rules.
+
+
+## Zero-API local cartoon mode
+
+A lightweight procedural 2D cartoon renderer is available as an alternative to external AI-video providers. Set `CREATOR_VIDEO_PROVIDER=local` on the worker. This mode builds original animated mascot/landscape scenes with Pillow and renders them with the bundled FFmpeg binary. It does not call Agnes, KIE, VidoGrid, Tavily, or an LLM to create the video/script, and it does not consume video-generation API credits.
+
+Important limits:
+- This is motion-graphics/cartoon animation, not generative cinematic video or realistic character animation.
+- Offline narration is attempted with a locally installed `espeak-ng` or `espeak` executable. If neither exists, the MP4 has a silent audio track and the QA report warns that narration is unavailable.
+- The current Creator Autopilot queue still needs its database, background worker, and configured private artifact storage. The local renderer removes paid video-generation API usage; it does not make Render hosting, PostgreSQL, or object storage free.
+- For a genuinely no-hosting-cost setup, run the API and worker on the user's own computer and add local artifact serving/storage before relying on the PWA preview. Do not set the production Render worker to local mode and assume the files will be stored permanently without S3-compatible storage.
+- No provider automatically falls back to a paid service. The selected provider is explicit.

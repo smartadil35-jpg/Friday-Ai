@@ -401,6 +401,11 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
     topic = str(request.get("topic") or "").strip()
     if len(topic) < 3:
         raise RuntimeError("Creator job is missing a valid topic.")
+    selected_provider = os.getenv("CREATOR_VIDEO_PROVIDER", "agnes").strip().lower()
+    if selected_provider == "local":
+        from .local_video_engine import run as run_local_video
+        return run_local_video(job=job, set_stage=set_stage,
+                               checkpoint=checkpoint, heartbeat=heartbeat)
     provider = _provider_name()
     from . import creator_storage
     creator_storage.assert_bucket_access()
