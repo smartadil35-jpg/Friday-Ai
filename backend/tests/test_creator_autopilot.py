@@ -209,3 +209,120 @@ def test_worker_requires_explicit_real_pipeline_configuration(monkeypatch):
     monkeypatch.delenv("FRIDAY_CREATOR_PIPELINE", raising=False)
     with pytest.raises(RuntimeError, match="not configured"):
         worker.load_pipeline()
+
+
+
+def test_no_upload_decision_keeps_finished_video_as_draft(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Original kids science story"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a")
+    database.pause_job_for_review(job_id, "worker-a", {
+        "title": "Science for kids", "artifacts": {"video": "friday/jobs/test/video.mp4"},
+        "approval": {"visibility": "private"},
+    }, auto_upload_enabled=True, visibility="private", delay_seconds=120)
+
+    response = client.post(f"/creator/jobs/{job_id}/decision", headers=headers, json={"decision": "no"})
+    assert response.status_code == 200
+    assert response.json()["job"]["status"] == "draft_saved"
+    assert response.json()["job"]["result"]["artifacts"]["video"] == "friday/jobs/test/video.mp4"
+    assert response.json()["job"]["result"]["approval"]["auto_upload_enabled"] is False
+    assert database.claim_upload_job("worker-b") is None
+
+
+def test_yes_decision_requires_connected_youtube_channel(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Original education story"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a")
+    database.pause_job_for_review(job_id, "worker-a", {
+        "title": "Learn something new", "description": "Original", "artifacts": {"video": "a.mp4"}
+    })
+    denied = client.post(f"/creator/jobs/{job_id}/decision", headers=headers, json={"decision": "yes"})
+    assert denied.status_code == 409
+    assert "Connect your YouTube channel" in denied.json()["detail"]
+
+
+def test_yes_decision_queues_upload_after_channel_connection(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Original educational video"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a")
+    database.pause_job_for_review(job_id, "worker-a", {
+        "title": "Learn the basics", "description": "Original", "artifacts": {"video": "a.mp4"}
+    })
+    now = database.utcnow()
+    with database.get_engine().begin() as conn:
+        conn.execute(database.insert(database.youtube_connections).values(
+            owner_id="adil", channel_id="channel-1", channel_title="FRIDAY Test",
+            refresh_token_encrypted="encrypted", scope="youtube.upload",
+            connected_at=now, updated_at=now,
+        ))
+    response = client.post(f"/creator/jobs/{job_id}/decision", headers=headers, json={"decision": "yes"})
+    assert response.status_code == 200
+    assert response.json()["job"]["status"] == "upload_queued"
+    claimed = database.claim_upload_job("upload-worker")
+    assert claimed["id"] == job_id
+    assert claimed["status"] == "uploading"
+    assert database.claim_upload_job("other-worker") is None
+
+
+def test_timed_upload_only_claims_after_opted_in_deadline(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={
+        "topic": "Original short science explainer", "auto_upload_after_120_seconds": True
+    })
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a")
+    database.pause_job_for_review(job_id, "worker-a", {
+        "title": "Science explained", "artifacts": {"video": "a.mp4"}
+    }, auto_upload_enabled=True, visibility="private", delay_seconds=120)
+    assert database.claim_upload_job("uploader-a") is None
+    row = database.get_job(job_id, "adil")
+    result = dict(row["result_json"])
+    approval = dict(result["approval"])
+    approval["due_at"] = (database.utcnow() - __import__("datetime").timedelta(seconds=1)).isoformat()
+    result["approval"] = approval
+    with database.get_engine().begin() as conn:
+        conn.execute(database.update(database.creator_jobs).where(
+            database.creator_jobs.c.id == job_id
+        ).values(result_json=result, updated_at=database.utcnow()))
+    claimed = database.claim_upload_job("uploader-a")
+    assert claimed["id"] == job_id
+    assert claimed["result_json"]["approval"]["upload_status"] == "uploading"
+
+
+def test_upload_success_is_persisted_and_owner_scoped(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Upload workflow test"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a")
+    database.pause_job_for_review(job_id, "worker-a", {
+        "title": "Upload workflow", "artifacts": {"video": "a.mp4"}
+    })
+    with database.get_engine().begin() as conn:
+        now = database.utcnow()
+        conn.execute(database.insert(database.youtube_connections).values(
+            owner_id="adil", channel_id="channel-1", channel_title="FRIDAY Test",
+            refresh_token_encrypted="encrypted", scope="youtube.upload",
+            connected_at=now, updated_at=now,
+        ))
+    database.record_upload_decision(job_id, "adil", "yes")
+    claimed = database.claim_upload_job("upload-worker")
+    database.finish_upload_job(job_id, "upload-worker", {
+        "video_id": "yt123", "video_url": "https://www.youtube.com/watch?v=yt123",
+        "visibility": "private", "thumbnail_status": "uploaded",
+    })
+    final = database.get_job(job_id, "adil")
+    assert final["status"] == "uploaded"
+    assert final["result_json"]["youtube"]["video_id"] == "yt123"
