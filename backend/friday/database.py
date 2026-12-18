@@ -125,7 +125,7 @@ def request_cancel(job_id: str, owner_id: str) -> dict | None:
         ).mappings().first()
         if not row:
             return None
-        if row["status"] in {"uploaded", "cancelled", "failed"}:
+        if row["status"] in {"uploaded", "completed", "cancelled", "failed"}:
             return dict(row)
         conn.execute(
             update(creator_jobs).where(creator_jobs.c.id == job_id)
