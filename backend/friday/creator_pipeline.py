@@ -274,18 +274,31 @@ async def _check_voice(voice: str, destination: Path) -> None:
 
 
 def _run_ffmpeg(args: list[str], heartbeat=None, timeout: int = 1200) -> str:
-    process = subprocess.Popen(
-        [_ffmpeg(), "-hide_banner", "-loglevel", "error", *args],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-    )
+    try:
+        process = subprocess.Popen(
+            [_ffmpeg(), "-hide_banner", "-loglevel", "error", *args],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+    except OSError as exc:
+        raise RuntimeError("Could not start bundled FFmpeg: " + str(exc)[:400]) from exc
     started = time.monotonic()
     while True:
         try:
-            stdout, stderr = process.communicate(timeout=15)
+            _, stderr = process.communicate(timeout=15)
             break
         except subprocess.TimeoutExpired:
-            if heartbeat:
-                heartbeat()
+            try:
+                if heartbeat:
+                    heartbeat()
+            except BaseException:
+                # Do not leave an encoder consuming CPU after cancellation or lease loss.
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+                raise
             if time.monotonic() - started >= timeout:
                 process.kill()
                 _, stderr = process.communicate()
