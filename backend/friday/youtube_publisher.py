@@ -72,15 +72,19 @@ def _video_metadata(job: dict, visibility: str) -> dict:
     if not title or len(title) > 100 or not description:
         raise RuntimeError("Video title/description metadata is incomplete; upload is blocked.")
     description = (description + f"\n\nFRIDAY_JOB_ID: {job['id']}")[:5000]
+    is_kids_content = (
+        str(request.get("market") or "").lower() == "kids"
+        or str(request.get("audience") or "").lower() in {"kids", "children"}
+    )
     status = {
         "privacyStatus": visibility,
-        "selfDeclaredMadeForKids": str(request.get("audience") or "").lower() in {"kids", "children"},
+        "selfDeclaredMadeForKids": is_kids_content,
     }
     snippet = {
         "title": title,
         "description": description,
         "tags": [str(tag)[:40] for tag in tags[:15]],
-        "categoryId": "27" if str(request.get("audience") or "").lower() in {"kids", "education"} else "22",
+        "categoryId": "27" if is_kids_content or str(request.get("audience") or "").lower() == "education" else "22",
     }
     return {"snippet": snippet, "status": status}
 
