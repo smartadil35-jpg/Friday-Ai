@@ -462,3 +462,16 @@ def test_ffmpeg_process_is_stopped_when_worker_lease_is_lost(monkeypatch):
     assert process.terminated is True
     assert process.waited is True
     assert process.killed is False
+
+
+def test_youtube_metadata_marks_kids_market_as_made_for_kids_even_if_audience_defaults_to_india():
+    from friday.youtube_publisher import _video_metadata
+    job = {
+        "id": "kids-job",
+        "request_json": {"market": "kids", "audience": "India"},
+        "result_json": {"title": "Space facts for children", "description": "Original educational content"},
+    }
+    metadata = _video_metadata(job, "private")
+    assert metadata["status"]["selfDeclaredMadeForKids"] is True
+    assert metadata["status"]["privacyStatus"] == "private"
+    assert metadata["snippet"]["categoryId"] == "27"
