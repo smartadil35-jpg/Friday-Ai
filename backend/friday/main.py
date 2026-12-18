@@ -65,7 +65,11 @@ async def limit_expensive_requests(request, call_next):
         if not verify_session(token):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=401, content={"detail": "Login required or session expired."})
-    if request.url.path not in _RATE_LIMIT_PATHS:
+    rate_limited = request.url.path in _RATE_LIMIT_PATHS or any(
+        request.url.path.startswith(prefix + "/")
+        for prefix in ("/creator/jobs", "/youtube")
+    )
+    if not rate_limited:
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
     now = time.monotonic()
