@@ -212,12 +212,12 @@ def heartbeat_job(job_id: str, worker_id: str, lease_seconds: int = 180) -> bool
         result = conn.execute(update(worker_leases).where(
             worker_leases.c.job_id == job_id,
             worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
         ).values(
             lease_until=now + __import__("datetime").timedelta(seconds=lease_seconds),
             heartbeat_at=now,
         ))
         return result.rowcount == 1
-
 
 def update_job_stage(job_id: str, worker_id: str, stage: str, result_patch: dict | None = None) -> dict:
     now = utcnow()
@@ -247,6 +247,7 @@ def update_job_stage(job_id: str, worker_id: str, stage: str, result_patch: dict
 
 def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
     now = utcnow()
+    cancelled = False
     with get_engine().begin() as conn:
         row = conn.execute(select(creator_jobs).where(
             creator_jobs.c.id == job_id
@@ -254,6 +255,7 @@ def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
         lease = conn.execute(select(worker_leases).where(
             worker_leases.c.job_id == job_id,
             worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
         )).first()
         if not lease:
             raise RuntimeError("Worker lease lost")
@@ -262,8 +264,9 @@ def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
                 creator_jobs.c.id == job_id
             ).values(status="cancelled", stage="cancelled", finished_at=now, updated_at=now))
             conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
-            raise InterruptedError("Creator job cancelled")
-
+            cancelled = True
+    if cancelled:
+        raise InterruptedError("Creator job cancelled")
 
 def finish_job(job_id: str, worker_id: str, result: dict) -> None:
     now = utcnow()
@@ -293,6 +296,13 @@ def finish_job(job_id: str, worker_id: str, result: dict) -> None:
 def fail_job(job_id: str, worker_id: str, error: str, max_attempts: int = 3) -> None:
     now = utcnow()
     with get_engine().begin() as conn:
+        lease = conn.execute(select(worker_leases).where(
+            worker_leases.c.job_id == job_id,
+            worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
+        )).first()
+        if not lease:
+            raise RuntimeError("Worker lease lost; refusing to fail job")
         row = conn.execute(select(creator_jobs).where(
             creator_jobs.c.id == job_id
         )).mappings().one()
@@ -307,3 +317,4 @@ def fail_job(job_id: str, worker_id: str, error: str, max_attempts: int = 3) -> 
         conn.execute(worker_leases.delete().where(
             worker_leases.c.job_id == job_id, worker_leases.c.worker_id == worker_id
         ))
+
