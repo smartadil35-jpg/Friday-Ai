@@ -166,7 +166,7 @@ label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight
   <div><label for="creatorVisibility">YOUTUBE VISIBILITY</label><select id="creatorVisibility"><option value="private">Private (default)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
   <label class="creator-check full"><input type="checkbox" id="creatorAutoUpload"> Enable auto-upload only if I do not answer for 120 seconds</label>
  </div>
- <div class="creator-actions"><button id="creatorConnectYoutube" type="button" class="secondary">Connect YouTube</button><button id="creatorStart" type="button">Create video</button></div>
+ <div class="creator-actions"><button id="creatorConnectYoutube" type="button" class="secondary">Connect YouTube</button><button id="creatorRefreshYoutube" type="button" class="secondary">Refresh connection</button><button id="creatorStart" type="button">Create video</button></div>
  <div class="creator-status" id="creatorJobStatus" aria-live="polite">Login required. Connect YouTube before approving an upload. Auto-upload is OFF by default.</div>
  <div class="creator-result-title" id="creatorResultTitle"></div>
  <video id="creatorPreview" class="creator-preview" controls playsinline hidden></video>
@@ -192,7 +192,7 @@ async function initLogin(){
   const status=await fetch(base+'/auth/status');const data=await status.json();
   if(!status.ok||!data.configured){showLogin('Server par login setup pending hai. Render mein FRIDAY_LOGIN_USERNAME, FRIDAY_LOGIN_PASSWORD aur FRIDAY_AUTH_SECRET set karne honge.');return}
   const token=sessionStorage.getItem(authTokenKey);
-  if(token){const check=await fetch(base+'/agents',{headers:{Authorization:'Bearer '+token}});if(check.ok){hideLogin();return}sessionStorage.removeItem(authTokenKey)}
+  if(token){const check=await fetch(base+'/agents',{headers:{Authorization:'Bearer '+token}});if(check.ok){hideLogin();refreshCreatorYoutubeStatus();loadRecentCreatorJob();return}sessionStorage.removeItem(authTokenKey)}
   showLogin();
  }catch(e){showLogin('Server connect nahi hua. Server URL aur deployment check karo.')}
 }
@@ -200,7 +200,7 @@ loginForm.addEventListener('submit',async event=>{
  event.preventDefault();const base=localStorage.getItem('friday_backend_url');
  if(!base){loginError.textContent='Pehle server URL save karo.';return}
  loginSubmit.disabled=true;loginSubmit.textContent='Signing in…';loginError.textContent='';
- try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.';refreshSystemMonitor()}
+ try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.';refreshSystemMonitor();refreshCreatorYoutubeStatus();loadRecentCreatorJob()}
  catch(e){loginError.textContent=e.message||'Login failed'}
  finally{loginSubmit.disabled=false;loginSubmit.textContent='Sign in'}
 });
@@ -459,6 +459,7 @@ function logFridayError(area,error){
 const creatorStatusEl=document.querySelector('#creatorJobStatus');
 const creatorStartBtn=document.querySelector('#creatorStart');
 const creatorConnectBtn=document.querySelector('#creatorConnectYoutube');
+const creatorRefreshYoutubeBtn=document.querySelector('#creatorRefreshYoutube');
 const creatorApproveBtn=document.querySelector('#creatorApprove');
 const creatorDraftBtn=document.querySelector('#creatorKeepDraft');
 const creatorCancelBtn=document.querySelector('#creatorCancel');
@@ -469,7 +470,7 @@ let activeCreatorJobId=null,creatorPollTimer=null,creatorLastStatus='';
 function creatorBase(){return (localStorage.getItem('friday_backend_url')||'').replace(/\/+$/,'')}
 function setCreatorStatus(message){creatorStatusEl.textContent=message}
 function setCreatorButtons(status){
- const waiting=status==='awaiting_decision';
+ const waiting=status==='awaiting_decision'||status==='upload_failed';
  creatorApproveBtn.disabled=!waiting;creatorDraftBtn.disabled=!waiting;
  creatorCancelBtn.disabled=!activeCreatorJobId||['uploaded','draft_saved','cancelled','failed'].includes(status);
 }
@@ -483,6 +484,21 @@ async function refreshCreatorYoutubeStatus(){
   else setCreatorStatus(data.detail||'Could not check YouTube connection.');
  }catch(error){setCreatorStatus('YouTube connection check failed: '+error.message)}
 }
+
+
+async function loadRecentCreatorJob(){
+ const base=creatorBase();
+ if(!base||!sessionStorage.getItem(authTokenKey))return;
+ try{
+  const response=await secureFetch(base+'/creator/jobs?limit=1');
+  const data=await response.json();
+  if(response.ok&&data.jobs&&data.jobs.length){
+   activeCreatorJobId=data.jobs[0].id;
+   await pollCreatorJob(activeCreatorJobId);
+  }
+ }catch(error){setCreatorStatus('Recent Creator job could not be loaded: '+error.message)}
+}
+creatorRefreshYoutubeBtn.addEventListener('click',refreshCreatorYoutubeStatus);
 creatorConnectBtn.addEventListener('click',async()=>{
  const base=creatorBase();
  if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo aur backend URL save karo.');return}
@@ -512,7 +528,7 @@ async function loadCreatorArtifacts(jobId){
 }
 function scheduleCreatorPoll(jobId){
  if(creatorPollTimer)clearTimeout(creatorPollTimer);
- creatorPollTimer=setTimeout(()=>pollCreatorJob(jobId),5000);
+ creatorPollTimer=setTimeout(()=>pollCreatorJob(jobId),8000);
 }
 async function pollCreatorJob(jobId){
  const base=creatorBase();
@@ -530,6 +546,7 @@ async function pollCreatorJob(jobId){
    const approval=(job.result||{}).approval||{};
    const due=approval.due_at?' · Decision deadline: '+new Date(approval.due_at).toLocaleTimeString():'';
    setCreatorStatus('Video ready · QA passed. Visibility: '+(approval.visibility||'private').toUpperCase()+due+(approval.auto_upload_enabled?' · 120-second auto-upload is enabled':' · Auto-upload is OFF. Choose Yes or No.'));
+   scheduleCreatorPoll(jobId);
   }else if(status==='uploaded'){
    const yt=(job.result||{}).youtube||{};
    setCreatorStatus('✅ Uploaded to YouTube · '+(yt.visibility||'private').toUpperCase()+' · '+(yt.video_url||'Video upload confirmed.'));
