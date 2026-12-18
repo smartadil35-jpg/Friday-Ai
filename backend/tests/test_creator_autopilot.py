@@ -422,3 +422,43 @@ def test_no_decision_during_upload_requests_cancellation_at_safe_checkpoint(monk
     final = database.get_job(job_id, "adil")
     assert final["status"] == "draft_saved"
     assert final["result_json"]["approval"]["upload_status"] == "cancelled"
+
+
+def test_ffmpeg_process_is_stopped_when_worker_lease_is_lost(monkeypatch):
+    from subprocess import TimeoutExpired
+    from friday import creator_pipeline
+
+    class FakeProcess:
+        def __init__(self):
+            self.terminated = False
+            self.killed = False
+            self.waited = False
+            self.calls = 0
+            self.returncode = None
+
+        def communicate(self, timeout=None):
+            self.calls += 1
+            if self.calls == 1:
+                raise TimeoutExpired("ffmpeg", timeout)
+            return "", ""
+
+        def terminate(self):
+            self.terminated = True
+
+        def wait(self, timeout=None):
+            self.waited = True
+            return 0
+
+        def kill(self):
+            self.killed = True
+
+    process = FakeProcess()
+    monkeypatch.setattr(creator_pipeline, "_ffmpeg", lambda: "/fake/ffmpeg")
+    monkeypatch.setattr(creator_pipeline.subprocess, "Popen", lambda *a, **k: process)
+
+    with pytest.raises(InterruptedError):
+        creator_pipeline._run_ffmpeg(["-version"], heartbeat=lambda: (_ for _ in ()).throw(InterruptedError("lease lost")))
+
+    assert process.terminated is True
+    assert process.waited is True
+    assert process.killed is False
