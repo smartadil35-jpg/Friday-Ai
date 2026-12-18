@@ -6,7 +6,7 @@ local development and automated tests; Render's filesystem is ephemeral.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from sqlalchemy import (
     Boolean, DateTime, Integer, JSON, MetaData, String, Table, Text,
     UniqueConstraint, create_engine, select, update, insert, or_, and_, outerjoin,
@@ -353,3 +353,239 @@ def fail_job(job_id: str, worker_id: str, error: str, max_attempts: int = 3) -> 
             worker_leases.c.job_id == job_id, worker_leases.c.worker_id == worker_id
         ))
 
+
+
+def pause_job_for_review(job_id: str, worker_id: str, result: dict,
+                         auto_upload_enabled: bool = False, visibility: str = "private",
+                         delay_seconds: int = 120) -> dict:
+    if visibility not in {"private", "unlisted", "public"}:
+        raise ValueError("Invalid upload visibility")
+    now = utcnow()
+    due = now + timedelta(seconds=max(0, delay_seconds))
+    with get_engine().begin() as conn:
+        lease = conn.execute(select(worker_leases).where(
+            worker_leases.c.job_id == job_id,
+            worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
+        )).first()
+        if not lease:
+            raise RuntimeError("Worker lease lost before review handoff")
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one()
+        if row["cancel_requested"]:
+            conn.execute(update(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            ).values(status="cancelled", stage="cancelled", finished_at=now, updated_at=now))
+            conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
+            return dict(conn.execute(select(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            )).mappings().one())
+        saved = dict(result or {})
+        approval = dict(saved.get("approval") or {})
+        approval.update({
+            "decision": None,
+            "auto_upload_enabled": bool(auto_upload_enabled),
+            "visibility": visibility,
+            "requested_at": now.isoformat(),
+            "due_at": due.isoformat(),
+            "upload_status": "awaiting_decision",
+            "upload_attempts": 0,
+        })
+        saved["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(status="awaiting_decision", stage="awaiting_decision",
+                 result_json=saved, updated_at=now, finished_at=None, error=None))
+        conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
+        return dict(conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one())
+
+
+def record_upload_decision(job_id: str, owner_id: str, decision: str) -> dict | None:
+    if decision not in {"yes", "no"}:
+        raise ValueError("decision must be yes or no")
+    now = utcnow()
+    with get_engine().begin() as conn:
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id,
+            creator_jobs.c.owner_id == owner_id,
+        ).with_for_update()).mappings().first()
+        if not row:
+            return None
+        if row["status"] not in {"awaiting_decision", "upload_failed"}:
+            raise ValueError("This job is not waiting for an upload decision.")
+        result = dict(row["result_json"] or {})
+        approval = dict(result.get("approval") or {})
+        if decision == "no":
+            approval.update({"decision": "no", "upload_status": "draft_saved",
+                             "decided_at": now.isoformat(), "auto_upload_enabled": False})
+            status, stage, finished = "draft_saved", "draft_saved", now
+        else:
+            approval.update({"decision": "yes", "upload_status": "queued",
+                             "decided_at": now.isoformat(), "auto_upload_enabled": False,
+                             "upload_attempts": 0})
+            status, stage, finished = "upload_queued", "upload_queued", None
+        result["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(status=status, stage=stage, result_json=result,
+                 updated_at=now, finished_at=finished, cancel_requested=False))
+        return dict(conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one())
+
+
+def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
+    if not worker_id or len(worker_id) > 160:
+        raise ValueError("worker_id must contain 1–160 characters")
+    initialize_database()
+    now = utcnow()
+    with get_engine().begin() as conn:
+        rows = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.status.in_(["upload_queued", "awaiting_decision"])
+        ).order_by(creator_jobs.c.created_at.asc()).limit(50).with_for_update(
+            of=creator_jobs, skip_locked=True
+        )).mappings().all()
+        selected = None
+        for row in rows:
+            if row["cancel_requested"]:
+                continue
+            result = dict(row["result_json"] or {})
+            approval = dict(result.get("approval") or {})
+            eligible = row["status"] == "upload_queued"
+            if row["status"] == "awaiting_decision" and approval.get("auto_upload_enabled") is True:
+                due_value = approval.get("due_at")
+                try:
+                    due = datetime.fromisoformat(str(due_value))
+                    if due.tzinfo is None:
+                        due = due.replace(tzinfo=timezone.utc)
+                    eligible = due <= now
+                except (TypeError, ValueError):
+                    eligible = False
+            if not eligible or row["updated_at"] > now:
+                continue
+            selected = row
+            break
+        if selected is None:
+            return None
+        lease = conn.execute(select(worker_leases).where(
+            worker_leases.c.job_id == selected["id"]
+        )).mappings().first()
+        lease_values = {
+            "worker_id": worker_id,
+            "lease_until": now + timedelta(seconds=lease_seconds),
+            "heartbeat_at": now,
+        }
+        if lease:
+            conn.execute(update(worker_leases).where(
+                worker_leases.c.job_id == selected["id"]
+            ).values(**lease_values))
+        else:
+            conn.execute(insert(worker_leases).values(
+                job_id=selected["id"], **lease_values
+            ))
+        result = dict(selected["result_json"] or {})
+        approval = dict(result.get("approval") or {})
+        approval["upload_attempts"] = int(approval.get("upload_attempts") or 0) + 1
+        approval["upload_status"] = "uploading"
+        result["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == selected["id"]
+        ).values(status="uploading", stage="uploading",
+                 result_json=result, updated_at=now))
+        return dict(conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == selected["id"]
+        )).mappings().one())
+
+
+def finish_upload_job(job_id: str, worker_id: str, upload_result: dict) -> dict:
+    now = utcnow()
+    with get_engine().begin() as conn:
+        lease = conn.execute(select(worker_leases).where(
+            worker_leases.c.job_id == job_id,
+            worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
+        )).first()
+        if not lease:
+            raise RuntimeError("Worker lease lost; refusing to mark upload complete")
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one()
+        result = dict(row["result_json"] or {})
+        approval = dict(result.get("approval") or {})
+        if row["cancel_requested"]:
+            approval.update({"upload_status": "cancelled", "auto_upload_enabled": False})
+            status, stage = "draft_saved", "draft_saved"
+        else:
+            approval.update({"upload_status": "uploaded", "uploaded_at": now.isoformat()})
+            result["youtube"] = upload_result
+            status, stage = "uploaded", "uploaded"
+        result["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(status=status, stage=stage, result_json=result,
+                 updated_at=now, finished_at=now))
+        conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
+        return dict(conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one())
+
+
+def fail_upload_job(job_id: str, worker_id: str, error: str,
+                    max_attempts: int = 3) -> None:
+    now = utcnow()
+    with get_engine().begin() as conn:
+        lease = conn.execute(select(worker_leases).where(
+            worker_leases.c.job_id == job_id,
+            worker_leases.c.worker_id == worker_id,
+            worker_leases.c.lease_until > now,
+        )).first()
+        if not lease:
+            raise RuntimeError("Worker lease lost; refusing to update upload failure")
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one()
+        result = dict(row["result_json"] or {})
+        approval = dict(result.get("approval") or {})
+        attempts = int(approval.get("upload_attempts") or 1)
+        if row["cancel_requested"]:
+            status, stage = "draft_saved", "draft_saved"
+            approval.update({"upload_status": "cancelled", "auto_upload_enabled": False})
+            finished = now
+        elif attempts >= max_attempts:
+            status, stage = "upload_failed", "upload_failed"
+            approval.update({"upload_status": "failed", "upload_error": error[:1000],
+                             "auto_upload_enabled": False, "decision": None})
+            finished = now
+        else:
+            delay = min(300, 20 * (2 ** max(0, attempts - 1)))
+            status, stage = "upload_queued", "upload_retry"
+            approval.update({"upload_status": "retry_wait", "upload_error": error[:1000]})
+            finished = None
+            now = now + timedelta(seconds=delay)
+        result["approval"] = approval
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(status=status, stage=stage, result_json=result,
+                 error=error[:2000], updated_at=now, finished_at=finished))
+        conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id,
+                                                  worker_leases.c.worker_id == worker_id))
+
+
+def get_job_artifact_keys(job_id: str, owner_id: str) -> dict | None:
+    row = get_job(job_id, owner_id)
+    if not row:
+        return None
+    return dict((row.get("result_json") or {}).get("artifacts") or {})
+
+
+def list_upload_status_jobs() -> list[dict]:
+    initialize_database()
+    with get_engine().connect() as conn:
+        rows = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.status.in_(["awaiting_decision", "upload_queued", "uploading",
+                                      "uploaded", "draft_saved", "upload_failed"])
+        ).order_by(creator_jobs.c.updated_at.desc()).limit(100)).mappings().all()
+        return [dict(row) for row in rows]
