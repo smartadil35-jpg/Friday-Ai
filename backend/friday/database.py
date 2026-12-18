@@ -266,26 +266,37 @@ def update_job_stage(job_id: str, worker_id: str, stage: str, result_patch: dict
         )).mappings().one())
 
 
-def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
+def mark_cancelled_by_worker(job_id: str, worker_id: str) -> bool | None:
+    """Commit cancellation if this worker still owns a live lease.
+
+    Returns True when cancelled, False when cancellation was not requested,
+    and None when the worker no longer owns the lease.
+    """
     now = utcnow()
-    cancelled = False
     with get_engine().begin() as conn:
-        row = conn.execute(select(creator_jobs).where(
-            creator_jobs.c.id == job_id
-        )).mappings().one()
         lease = conn.execute(select(worker_leases).where(
             worker_leases.c.job_id == job_id,
             worker_leases.c.worker_id == worker_id,
             worker_leases.c.lease_until > now,
         )).first()
         if not lease:
-            raise RuntimeError("Worker lease lost")
-        if row["cancel_requested"]:
-            conn.execute(update(creator_jobs).where(
-                creator_jobs.c.id == job_id
-            ).values(status="cancelled", stage="cancelled", finished_at=now, updated_at=now))
-            conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
-            cancelled = True
+            return None
+        row = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        )).mappings().one()
+        if not row["cancel_requested"]:
+            return False
+        conn.execute(update(creator_jobs).where(
+            creator_jobs.c.id == job_id
+        ).values(status="cancelled", stage="cancelled", finished_at=now, updated_at=now))
+        conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
+        return True
+
+
+def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
+    cancelled = mark_cancelled_by_worker(job_id, worker_id)
+    if cancelled is None:
+        raise RuntimeError("Worker lease lost")
     if cancelled:
         raise InterruptedError("Creator job cancelled")
 
@@ -335,7 +346,7 @@ def fail_job(job_id: str, worker_id: str, error: str, max_attempts: int = 3) -> 
         next_update = now + __import__("datetime").timedelta(seconds=delay) if status == "queued" else now
         conn.execute(update(creator_jobs).where(
             creator_jobs.c.id == job_id
-        ).values(status=status, stage="retry_wait" if status == "queued" else "failed",
+        ).values(status=status, stage="retry_wait" if status == "queued" else status,
                  error=error[:2000], updated_at=next_update,
                  finished_at=now if status in {"failed", "cancelled"} else None))
         conn.execute(worker_leases.delete().where(
