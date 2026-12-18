@@ -267,11 +267,7 @@ def update_job_stage(job_id: str, worker_id: str, stage: str, result_patch: dict
 
 
 def mark_cancelled_by_worker(job_id: str, worker_id: str) -> bool | None:
-    """Commit cancellation if this worker still owns a live lease.
-
-    Returns True when cancelled, False when cancellation was not requested,
-    and None when the worker no longer owns the lease.
-    """
+    """Commit cancellation if this worker still owns a live lease."""
     now = utcnow()
     with get_engine().begin() as conn:
         lease = conn.execute(select(worker_leases).where(
@@ -286,19 +282,20 @@ def mark_cancelled_by_worker(job_id: str, worker_id: str) -> bool | None:
         )).mappings().one()
         if not row["cancel_requested"]:
             return False
+        result = dict(row["result_json"] or {})
+        approval = dict(result.get("approval") or {})
+        if row["status"] == "uploading":
+            status, stage = "draft_saved", "draft_saved"
+            approval.update({"upload_status": "cancelled", "auto_upload_enabled": False})
+            result["approval"] = approval
+        else:
+            status, stage = "cancelled", "cancelled"
         conn.execute(update(creator_jobs).where(
             creator_jobs.c.id == job_id
-        ).values(status="cancelled", stage="cancelled", finished_at=now, updated_at=now))
+        ).values(status=status, stage=stage, result_json=result,
+                 finished_at=now, updated_at=now))
         conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
         return True
-
-
-def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
-    cancelled = mark_cancelled_by_worker(job_id, worker_id)
-    if cancelled is None:
-        raise RuntimeError("Worker lease lost")
-    if cancelled:
-        raise InterruptedError("Creator job cancelled")
 
 def finish_job(job_id: str, worker_id: str, result: dict) -> None:
     now = utcnow()
@@ -444,7 +441,7 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
     now = utcnow()
     with get_engine().begin() as conn:
         rows = conn.execute(select(creator_jobs).where(
-            creator_jobs.c.status.in_(["upload_queued", "awaiting_decision"])
+            creator_jobs.c.status.in_(["upload_queued", "awaiting_decision", "uploading"])
         ).order_by(creator_jobs.c.created_at.asc()).limit(50).with_for_update(
             of=creator_jobs, skip_locked=True
         )).mappings().all()
@@ -464,6 +461,23 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
                     eligible = due <= now
                 except (TypeError, ValueError):
                     eligible = False
+            if row["status"] == "uploading":
+                old_lease = conn.execute(select(worker_leases).where(
+                    worker_leases.c.job_id == row["id"]
+                )).mappings().first()
+                if old_lease and old_lease["lease_until"] > now:
+                    continue
+                if int(approval.get("upload_attempts") or 0) >= 3:
+                    approval.update({"upload_status": "failed", "upload_error": "Worker lease expired during upload.", "decision": None})
+                    result["approval"] = approval
+                    conn.execute(update(creator_jobs).where(
+                        creator_jobs.c.id == row["id"]
+                    ).values(status="upload_failed", stage="upload_failed",
+                             result_json=result, error="Worker lease expired during upload.",
+                             finished_at=now, updated_at=now))
+                    conn.execute(worker_leases.delete().where(worker_leases.c.job_id == row["id"]))
+                    continue
+                eligible = True
             if not eligible or row["updated_at"] > now:
                 continue
             selected = row
@@ -515,13 +529,9 @@ def finish_upload_job(job_id: str, worker_id: str, upload_result: dict) -> dict:
         )).mappings().one()
         result = dict(row["result_json"] or {})
         approval = dict(result.get("approval") or {})
-        if row["cancel_requested"]:
-            approval.update({"upload_status": "cancelled", "auto_upload_enabled": False})
-            status, stage = "draft_saved", "draft_saved"
-        else:
-            approval.update({"upload_status": "uploaded", "uploaded_at": now.isoformat()})
-            result["youtube"] = upload_result
-            status, stage = "uploaded", "uploaded"
+        approval.update({"upload_status": "uploaded", "uploaded_at": now.isoformat()})
+        result["youtube"] = upload_result
+        status, stage = "uploaded", "uploaded"
         result["approval"] = approval
         conn.execute(update(creator_jobs).where(
             creator_jobs.c.id == job_id
