@@ -86,6 +86,12 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
 def create_job(row: dict) -> dict:
     initialize_database()
     with get_engine().begin() as conn:
@@ -306,6 +312,14 @@ def mark_cancelled_by_worker(job_id: str, worker_id: str) -> bool | None:
         conn.execute(worker_leases.delete().where(worker_leases.c.job_id == job_id))
         return True
 
+
+def cancellation_checkpoint(job_id: str, worker_id: str) -> None:
+    cancelled = mark_cancelled_by_worker(job_id, worker_id)
+    if cancelled is None:
+        raise RuntimeError("Worker lease lost")
+    if cancelled:
+        raise InterruptedError("Creator job cancelled")
+
 def finish_job(job_id: str, worker_id: str, result: dict) -> None:
     now = utcnow()
     with get_engine().begin() as conn:
@@ -474,7 +488,7 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
                 old_lease = conn.execute(select(worker_leases).where(
                     worker_leases.c.job_id == row["id"]
                 )).mappings().first()
-                if old_lease and old_lease["lease_until"] > now:
+                if old_lease and (_as_utc(old_lease["lease_until"]) or now) > now:
                     continue
                 if int(approval.get("upload_attempts") or 0) >= 3:
                     approval.update({"upload_status": "failed", "upload_error": "Worker lease expired during upload.", "decision": None})
@@ -487,7 +501,7 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
                     conn.execute(worker_leases.delete().where(worker_leases.c.job_id == row["id"]))
                     continue
                 eligible = True
-            if not eligible or row["updated_at"] > now:
+            if not eligible or (_as_utc(row["updated_at"]) or now) > now:
                 continue
             selected = row
             break
