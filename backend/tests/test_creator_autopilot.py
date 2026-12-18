@@ -153,3 +153,31 @@ def test_worker_retries_transient_failure_with_backoff(monkeypatch):
     assert row["status"] == "queued"
     assert row["stage"] == "retry_wait"
     assert row["error"] == "temporary provider outage"
+
+
+def test_queued_job_cancellation_is_immediately_terminal(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Queued cancellation"})
+    job_id = created.json()["job"]["id"]
+    cancelled = database.request_cancel(job_id, "adil")
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["finished_at"] is not None
+    assert database.claim_next_job("worker-a") is None
+
+
+def test_stale_worker_cannot_fail_job_after_lease_changes_owner(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Lease ownership"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a", lease_seconds=120)
+    with database.get_engine().begin() as conn:
+        conn.execute(database.update(database.worker_leases).where(
+            database.worker_leases.c.job_id == job_id
+        ).values(worker_id="worker-b"))
+    with pytest.raises(RuntimeError):
+        database.fail_job(job_id, "worker-a", "stale worker failure")
+    assert database.get_job(job_id, "adil")["status"] == "running"
