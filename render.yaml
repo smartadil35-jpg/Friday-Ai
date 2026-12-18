@@ -29,6 +29,25 @@ services:
         sync: false
       - key: AGNES_BASE_URL
         value: https://apihub.agnes-ai.com/v1
+      - key: KIE_API_KEY
+        sync: false
+      - key: CREATOR_VIDEO_PROVIDER
+        value: agnes
+      - key: FRIDAY_CREATOR_PIPELINE
+        value: friday.creator_pipeline:run
+      - key: FRIDAY_TTS_VOICE
+        value: hi-IN-SwaraNeural
+      # S3-compatible object storage (for example Cloudflare R2) is required for persistent media.
+      - key: FRIDAY_MEDIA_BUCKET
+        sync: false
+      - key: FRIDAY_S3_ACCESS_KEY_ID
+        sync: false
+      - key: FRIDAY_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: FRIDAY_S3_ENDPOINT_URL
+        sync: false
+      - key: FRIDAY_S3_REGION
+        value: auto
       # Use managed PostgreSQL. Do not use Render's ephemeral filesystem for jobs.
       - key: DATABASE_URL
         sync: false
@@ -41,3 +60,115 @@ services:
         sync: false
       - key: FRIDAY_TOKEN_ENCRYPTION_KEY
         sync: false
+
+  # Background workers run separately from the web API. Render Starter workers are paid.
+  # These references share the existing web-service secrets without copying them into Git.
+  - type: worker
+    name: friday-ai-worker
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m friday.worker
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: DATABASE_URL
+      - key: FRIDAY_LLM_API_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_LLM_API_KEY
+      - key: FRIDAY_LLM_BASE_URL
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_LLM_BASE_URL
+      - key: FRIDAY_LLM_MODEL
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_LLM_MODEL
+      - key: TAVILY_API_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: TAVILY_API_KEY
+      - key: AGNES_API_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: AGNES_API_KEY
+      - key: AGNES_BASE_URL
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: AGNES_BASE_URL
+      - key: KIE_API_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: KIE_API_KEY
+      - key: CREATOR_VIDEO_PROVIDER
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: CREATOR_VIDEO_PROVIDER
+      - key: FRIDAY_CREATOR_PIPELINE
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_CREATOR_PIPELINE
+      - key: FRIDAY_TTS_VOICE
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_TTS_VOICE
+      - key: FRIDAY_TOKEN_ENCRYPTION_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_TOKEN_ENCRYPTION_KEY
+      - key: YOUTUBE_CLIENT_ID
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: YOUTUBE_CLIENT_ID
+      - key: YOUTUBE_CLIENT_SECRET
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: YOUTUBE_CLIENT_SECRET
+      - key: FRIDAY_MEDIA_BUCKET
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_MEDIA_BUCKET
+      - key: FRIDAY_S3_ACCESS_KEY_ID
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_S3_ACCESS_KEY_ID
+      - key: FRIDAY_S3_SECRET_ACCESS_KEY
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_S3_SECRET_ACCESS_KEY
+      - key: FRIDAY_S3_ENDPOINT_URL
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_S3_ENDPOINT_URL
+      - key: FRIDAY_S3_REGION
+        fromService:
+          type: web
+          name: friday-ai-api
+          envVarKey: FRIDAY_S3_REGION
+      - key: CREATOR_WORKER_POLL_SECONDS
+        value: "5"
+      - key: CREATOR_WORKER_LEASE_SECONDS
+        value: "180"
