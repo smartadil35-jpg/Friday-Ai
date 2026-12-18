@@ -80,3 +80,24 @@ def test_youtube_oauth_state_is_signed_and_expires(monkeypatch):
     assert _read_state(state)["owner"] == "adil"
     with pytest.raises(HTTPException):
         _read_state(state + "x")
+
+
+def test_youtube_callback_rejects_missing_authorization_code(monkeypatch):
+    auth(monkeypatch)
+    client = TestClient(main.app)
+    response = client.get("/youtube/oauth/callback", params={"state": "not-used"})
+    assert response.status_code == 400
+    assert "authorization code" in response.json()["detail"].lower()
+
+
+def test_creator_job_idempotency_header_is_allowed_by_cors(monkeypatch):
+    response = TestClient(main.app).options(
+        "/creator/jobs",
+        headers={
+            "Origin": "https://smartadil35-jpg.github.io",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type,idempotency-key",
+        },
+    )
+    assert response.status_code == 200
+    assert "idempotency-key" in response.headers.get("access-control-allow-headers", "").lower()

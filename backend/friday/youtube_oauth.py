@@ -120,6 +120,8 @@ async def youtube_connect(authorization: str | None = Header(default=None)):
 async def youtube_oauth_callback(state: str, code: str | None = None, error: str | None = None):
     if error:
         raise HTTPException(status_code=400, detail="Google authorization was cancelled or denied.")
+    if not code:
+        raise HTTPException(status_code=400, detail="Google did not return an authorization code.")
     payload = _read_state(state)
     owner = str(payload.get("owner", ""))
     if not owner:

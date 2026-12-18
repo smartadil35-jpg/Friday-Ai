@@ -29,7 +29,7 @@ origins = [x.strip() for x in os.getenv(
 ).split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware, allow_origins=origins, allow_credentials=False,
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"]
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization", "Idempotency-Key"]
 )
 
 # Lightweight per-process abuse guard. For multiple replicas, replace with a
@@ -41,7 +41,7 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/leonardo/create", "/trading/video/leonardo/status",
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
-    "/auth/login", "/creator/jobs",
+    "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
 }
 _AUTH_PATHS = {
     "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
