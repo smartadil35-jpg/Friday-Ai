@@ -372,3 +372,29 @@ def test_youtube_metadata_always_sets_explicit_private_visibility_by_default():
     assert _video_metadata(job, "private")["status"]["privacyStatus"] == "private"
     with pytest.raises(RuntimeError):
         _video_metadata(job, "unknown")
+
+
+def test_explicit_upload_queue_is_not_starved_by_waiting_auto_upload_jobs(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+
+    waiting = client.post("/creator/jobs", headers=headers, json={"topic": "Timed auto upload waiting"})
+    manual = client.post("/creator/jobs", headers=headers, json={"topic": "Explicit upload approval"})
+    waiting_id = waiting.json()["job"]["id"]
+    manual_id = manual.json()["job"]["id"]
+
+    database.claim_next_job("creator-worker")
+    database.pause_job_for_review(waiting_id, "creator-worker", {
+        "title": "Timed job", "description": "Draft", "artifacts": {"video": "timed.mp4"}
+    }, auto_upload_enabled=False, visibility="private", delay_seconds=120)
+
+    database.claim_next_job("creator-worker")
+    database.pause_job_for_review(manual_id, "creator-worker", {
+        "title": "Manual job", "description": "Draft", "artifacts": {"video": "manual.mp4"}
+    }, auto_upload_enabled=False, visibility="private", delay_seconds=120)
+    database.record_upload_decision(manual_id, "adil", "yes")
+
+    claimed = database.claim_upload_job("upload-worker")
+    assert claimed["id"] == manual_id
+    assert claimed["status"] == "uploading"
