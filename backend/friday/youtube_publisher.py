@@ -107,6 +107,49 @@ async def _start_session(client: httpx.AsyncClient, token: str, video_path: Path
     return location
 
 
+async def _query_upload_session(client: httpx.AsyncClient, token: str,
+                               session_uri: str, total: int) -> tuple[str, int, dict | None]:
+    """Ask Google for the authoritative upload offset or completed video receipt."""
+    last_error = None
+    for attempt in range(4):
+        try:
+            response = await client.put(
+                session_uri,
+                content=b"",
+                headers={
+                    "Authorization": "Bearer " + token,
+                    "Content-Length": "0",
+                    "Content-Range": f"bytes */{total}",
+                },
+            )
+            if response.status_code in {200, 201}:
+                data = response.json()
+                if not data.get("id"):
+                    raise RuntimeError("Completed YouTube upload status did not include a video ID.")
+                return "complete", total, data
+            if response.status_code == 308:
+                header = response.headers.get("Range", "")
+                if not header:
+                    return "active", 0, None
+                if not header.startswith("bytes=0-"):
+                    raise RuntimeError("Google returned an invalid resumable upload Range header.")
+                uploaded_through = int(header.split("-", 1)[1])
+                offset = uploaded_through + 1
+                if offset > total:
+                    raise RuntimeError("Google upload offset exceeds the local video size.")
+                return "active", offset, None
+            if response.status_code in {404, 410}:
+                return "expired", 0, None
+            if response.status_code not in {408, 429, 500, 502, 503, 504}:
+                raise RuntimeError(f"YouTube upload-session status check failed (HTTP {response.status_code}).")
+            last_error = RuntimeError(f"Transient YouTube session status response {response.status_code}.")
+        except httpx.HTTPError as exc:
+            last_error = exc
+        if attempt < 3:
+            await asyncio.sleep(min(20, 2 ** attempt))
+    raise RuntimeError("Could not verify resumable YouTube upload session: " + str(last_error)[:400])
+
+
 async def _upload_chunks(client: httpx.AsyncClient, token: str, video_path: Path,
                          session_uri: str, offset: int, set_stage, heartbeat) -> dict:
     total = video_path.stat().st_size
@@ -178,22 +221,29 @@ async def upload_job_video(job: dict, owner_id: str, visibility: str,
         metadata = _video_metadata(job, visibility)
         async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=30.0)) as client:
             session_uri = prior.get("session_uri")
-            offset = int(prior.get("offset") or 0)
+            offset = 0
+            response = None
+            total = video_path.stat().st_size
             if session_uri:
-                # Verify a previously saved session before resuming its byte offset.
-                set_stage("uploading", {"youtube_upload": {
-                    "session_uri": session_uri, "offset": offset,
-                    "total": video_path.stat().st_size,
-                }})
-            else:
+                # The saved client offset can lag behind the provider; trust Google's status.
+                state, offset, response = await _query_upload_session(
+                    client, token, session_uri, total
+                )
+                if state == "expired":
+                    session_uri = None
+                elif state == "active":
+                    set_stage("uploading", {"youtube_upload": {
+                        "session_uri": session_uri, "offset": offset, "total": total,
+                    }})
+            if not session_uri:
                 session_uri = await _start_session(client, token, video_path, metadata)
                 offset = 0
                 set_stage("uploading", {"youtube_upload": {
-                    "session_uri": session_uri, "offset": 0,
-                    "total": video_path.stat().st_size,
+                    "session_uri": session_uri, "offset": 0, "total": total,
                 }})
-            response = await _upload_chunks(client, token, video_path, session_uri,
-                                             offset, set_stage, heartbeat)
+            if response is None:
+                response = await _upload_chunks(client, token, video_path, session_uri,
+                                                offset, set_stage, heartbeat)
             video_id = str(response["id"])
             thumbnail_state = "not_configured"
             thumbnail_key = artifacts.get("thumbnail")
