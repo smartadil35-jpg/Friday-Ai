@@ -471,7 +471,9 @@ function creatorBase(){return (localStorage.getItem('friday_backend_url')||'').r
 function setCreatorStatus(message){creatorStatusEl.textContent=message}
 function setCreatorButtons(status){
  const waiting=status==='awaiting_decision'||status==='upload_failed';
- creatorApproveBtn.disabled=!waiting;creatorDraftBtn.disabled=!waiting;
+ creatorApproveBtn.disabled=!waiting;
+ creatorDraftBtn.disabled=!(waiting||status==='uploading');
+ creatorDraftBtn.textContent=status==='uploading'?'✋ No, stop upload':'✋ No, keep draft';
  creatorCancelBtn.disabled=!activeCreatorJobId||['uploaded','draft_saved','cancelled','failed'].includes(status);
 }
 async function refreshCreatorYoutubeStatus(){
@@ -537,7 +539,7 @@ async function pollCreatorJob(jobId){
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Could not load Creator job');
   const job=data.job||{},status=job.status||'unknown';
   creatorLastStatus=status;setCreatorButtons(status);
-  setCreatorStatus('Job '+job.id+' · '+status.toUpperCase()+' · Stage: '+(job.stage||'—')+' · Attempts: '+(job.attempts||0)+(job.error?' · '+job.error:''));
+  setCreatorStatus('Job '+job.id+' · '+status.toUpperCase()+' · Stage: '+(job.stage||'—')+' · Attempts: '+(job.attempts||0)+(job.cancel_requested?' · Cancellation requested; waiting for a safe checkpoint.':'')+(job.error?' · '+job.error:''));
   if(job.result&&job.result.title)creatorTitle.textContent=job.result.title;
   if(['awaiting_decision','draft_saved','upload_failed','upload_queued','uploading','uploaded'].includes(status)){
    try{if(creatorPreview.dataset.jobId!==jobId)await loadCreatorArtifacts(jobId)}catch(error){if(status==='awaiting_decision')setCreatorStatus(creatorStatusEl.textContent+' · Preview link: '+error.message)}
