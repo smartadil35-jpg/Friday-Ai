@@ -131,11 +131,12 @@ async def decide_creator_upload(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not row:
         raise HTTPException(status_code=404, detail="Creator job not found.")
-    message = (
-        "Upload approved. The worker will upload the finished video."
-        if request.decision == "yes"
-        else "Upload cancelled. The finished video remains saved as a draft."
-    )
+    if request.decision == "yes":
+        message = "Upload approved. The worker will upload the finished video."
+    elif row["status"] == "uploading":
+        message = "Upload cancellation requested. If YouTube has already accepted the video, it cannot be withdrawn automatically."
+    else:
+        message = "Upload cancelled. The finished video remains saved as a draft."
     return {"job": json_safe_job(row), "message": message}
 
 
