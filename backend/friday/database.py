@@ -127,10 +127,16 @@ def request_cancel(job_id: str, owner_id: str) -> dict | None:
             return None
         if row["status"] in {"uploaded", "completed", "cancelled", "failed"}:
             return dict(row)
-        conn.execute(
-            update(creator_jobs).where(creator_jobs.c.id == job_id)
-            .values(cancel_requested=True, updated_at=utcnow())
-        )
+        now = utcnow()
+        if row["status"] == "queued":
+            conn.execute(update(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            ).values(cancel_requested=True, status="cancelled", stage="cancelled",
+                     finished_at=now, updated_at=now))
+        else:
+            conn.execute(update(creator_jobs).where(
+                creator_jobs.c.id == job_id
+            ).values(cancel_requested=True, updated_at=now))
         updated = conn.execute(select(creator_jobs).where(creator_jobs.c.id == job_id)).mappings().one()
         return dict(updated)
 
@@ -165,6 +171,21 @@ def claim_next_job(worker_id: str, lease_seconds: int = 180, max_attempts: int =
     initialize_database()
     now = utcnow()
     with get_engine().begin() as conn:
+        exhausted = select(creator_jobs.c.id).join(
+            worker_leases, worker_leases.c.job_id == creator_jobs.c.id
+        ).where(
+            creator_jobs.c.status == "running",
+            creator_jobs.c.attempts >= max_attempts,
+            worker_leases.c.lease_until < now,
+        ).with_for_update(of=creator_jobs, skip_locked=True)
+        exhausted_ids = [row[0] for row in conn.execute(exhausted).all()]
+        if exhausted_ids:
+            conn.execute(update(creator_jobs).where(
+                creator_jobs.c.id.in_(exhausted_ids)
+            ).values(status="failed", stage="failed",
+                     error="Worker lease expired after maximum attempts.",
+                     finished_at=now, updated_at=now))
+            conn.execute(worker_leases.delete().where(worker_leases.c.job_id.in_(exhausted_ids)))
         eligible = select(creator_jobs).outerjoin(
             worker_leases, worker_leases.c.job_id == creator_jobs.c.id
         ).where(
@@ -306,14 +327,17 @@ def fail_job(job_id: str, worker_id: str, error: str, max_attempts: int = 3) -> 
         row = conn.execute(select(creator_jobs).where(
             creator_jobs.c.id == job_id
         )).mappings().one()
-        status = "failed" if row["attempts"] >= max_attempts else "queued"
+        if row["cancel_requested"]:
+            status = "cancelled"
+        else:
+            status = "failed" if row["attempts"] >= max_attempts else "queued"
         delay = min(300, 15 * (2 ** max(0, row["attempts"] - 1)))
         next_update = now + __import__("datetime").timedelta(seconds=delay) if status == "queued" else now
         conn.execute(update(creator_jobs).where(
             creator_jobs.c.id == job_id
         ).values(status=status, stage="retry_wait" if status == "queued" else "failed",
                  error=error[:2000], updated_at=next_update,
-                 finished_at=now if status == "failed" else None))
+                 finished_at=now if status in {"failed", "cancelled"} else None))
         conn.execute(worker_leases.delete().where(
             worker_leases.c.job_id == job_id, worker_leases.c.worker_id == worker_id
         ))
