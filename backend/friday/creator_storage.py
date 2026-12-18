@@ -51,7 +51,8 @@ def _client():
     )
 
 
-def upload_file(local_path: str | Path, key: str, content_type: str) -> str:
+def upload_file(local_path: str | Path, key: str, content_type: str,
+                progress_callback=None) -> str:
     path = Path(local_path)
     if not path.is_file() or path.stat().st_size <= 0:
         raise RuntimeError("Refusing to upload an empty or missing media artifact.")
@@ -61,6 +62,7 @@ def upload_file(local_path: str | Path, key: str, content_type: str) -> str:
     _client().upload_file(
         str(path), bucket, key,
         ExtraArgs={"ContentType": content_type},
+        Callback=progress_callback,
     )
     return key
 
