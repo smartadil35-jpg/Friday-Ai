@@ -56,7 +56,7 @@ GitHub Actions builds a debug APK and, when signing secrets are configured, a si
 - Guaranteed always-on listening through lock screen, force-stop, battery restrictions, or while the phone is powered off.
 - Unrestricted third-party UI automation or bypassing Android security prompts.
 - Independent autonomous agent servers; current specialist agents are prompt profiles called by a bounded orchestrator.
-- Android/PWA screens are not yet wired to Creator Autopilot job creation, progress, preview and approval APIs.
+- The PWA dashboard is wired to Creator Autopilot job creation, progress, preview and upload approval; native Android screens are not yet wired to those APIs.
 - Live Render worker deployment, PostgreSQL, S3-compatible media bucket, provider keys and YouTube OAuth still need to be configured and verified in the owner's accounts.
 - AI scene consistency and precise character lip-sync depend on provider capabilities; the pipeline does not claim guaranteed lip-sync.
 - Verified physical-device testing for every Android/OEM feature in the current release.
