@@ -222,9 +222,10 @@ def _safe_download_host(url: str) -> None:
         raise RuntimeError("Could not resolve the video provider media host.") from exc
 
 
-async def _download(url: str, destination: Path) -> None:
+async def _download(url: str, destination: Path, heartbeat=None) -> None:
     _safe_download_host(url)
     total = 0
+    last_heartbeat = time.monotonic()
     async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=20.0),
                                  follow_redirects=False) as client:
         async with client.stream("GET", url) as response:
@@ -237,6 +238,11 @@ async def _download(url: str, destination: Path) -> None:
                     if total > MAX_PROVIDER_DOWNLOAD:
                         raise RuntimeError("Provider video exceeded the 200 MB safety limit.")
                     handle.write(chunk)
+                    if heartbeat and time.monotonic() - last_heartbeat >= 15:
+                        heartbeat()
+                        last_heartbeat = time.monotonic()
+    if heartbeat:
+        heartbeat()
     if total < 50_000:
         raise RuntimeError("Video provider returned an unexpectedly small media file.")
 
@@ -267,11 +273,26 @@ async def _check_voice(voice: str, destination: Path) -> None:
         raise RuntimeError("Neural voice preflight returned an empty audio file.")
 
 
-def _run_ffmpeg(args: list[str]) -> None:
-    completed = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", *args],
-                               capture_output=True, text=True, timeout=1200)
-    if completed.returncode:
-        raise RuntimeError("FFmpeg media operation failed: " + (completed.stderr or "")[-1200:])
+def _run_ffmpeg(args: list[str], heartbeat=None, timeout: int = 1200) -> str:
+    process = subprocess.Popen(
+        [_ffmpeg(), "-hide_banner", "-loglevel", "error", *args],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    started = time.monotonic()
+    while True:
+        try:
+            stdout, stderr = process.communicate(timeout=15)
+            break
+        except subprocess.TimeoutExpired:
+            if heartbeat:
+                heartbeat()
+            if time.monotonic() - started >= timeout:
+                process.kill()
+                _, stderr = process.communicate()
+                raise RuntimeError("FFmpeg media operation timed out: " + (stderr or "")[-800:])
+    if process.returncode:
+        raise RuntimeError("FFmpeg media operation failed: " + (stderr or "")[-1200:])
+    return stderr or ""
 
 
 def _font(size: int):
@@ -429,7 +450,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
                       f"Scene {index} of {count}; consistent color palette and visual identity.")
             url = asyncio.run(_create_scene(provider, prompt, seconds, aspect_ratio, heartbeat))
             raw = work / f"scene_{index:02}.mp4"
-            asyncio.run(_download(url, raw))
+            asyncio.run(_download(url, raw, heartbeat))
             raw_clips.append(raw)
             set_stage("generating_scenes", {"completed_scenes": index})
 
@@ -441,6 +462,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
             caption = work / f"caption_{index:02}.png"
             output = work / f"rendered_{index:02}.mp4"
             asyncio.run(edge_tts.Communicate(scene["narration"], voice=voice).save(str(audio)))
+            heartbeat()
             _caption_png(scene["caption"], caption, width, height)
             filters = (f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                        f"crop={width}:{height},fps=30[v0];[v0][2:v]overlay=0:0:shortest=1[v]")
@@ -449,7 +471,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
                          "-filter_complex", filters, "-map", "[v]", "-map", "1:a:0",
                          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
                          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-                         "-shortest", "-movflags", "+faststart", str(output)])
+                         "-shortest", "-movflags", "+faststart", str(output)], heartbeat)
             part_duration = _duration(output)
             subtitles.append(f"{index}\n{_srt_timestamp(cursor)} --> {_srt_timestamp(cursor + part_duration)}\n{scene['caption']}\n")
             cursor += part_duration
@@ -461,25 +483,22 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
         concat.write_text("".join(f"file '{p.as_posix()}'\n" for p in rendered), encoding="utf-8")
         final_video = work / "friday-final.mp4"
         _run_ffmpeg(["-y", "-f", "concat", "-safe", "0", "-i", str(concat),
-                     "-c", "copy", "-movflags", "+faststart", str(final_video)])
+                     "-c", "copy", "-movflags", "+faststart", str(final_video)], heartbeat)
         duration, size = _duration(final_video), final_video.stat().st_size
         if size < 100000 or size > 250 * 1024 * 1024:
             raise RuntimeError("Rendered video failed file-size QA (must be 100 KB–250 MB).")
-        decode = subprocess.run([_ffmpeg(), "-hide_banner", "-v", "error", "-i",
-                                 str(final_video), "-f", "null", "-"],
-                                capture_output=True, text=True, timeout=1200)
-        probe = subprocess.run([_ffmpeg(), "-hide_banner", "-i", str(final_video)],
-                               capture_output=True, text=True, timeout=30).stderr
+        # Explicit maps fail if either required stream is missing; decode while renewing the worker lease.
+        _run_ffmpeg(["-i", str(final_video), "-map", "0:v:0", "-map", "0:a:0",
+                     "-f", "null", "-"], heartbeat, timeout=1200)
         report = {"duration_seconds": round(duration, 2), "requested_duration_seconds": target,
-                  "size_bytes": size, "video_stream": "Video:" in probe,
-                  "audio_stream": "Audio:" in probe, "captions_burned_in": True,
-                  "decode_test": "passed" if decode.returncode == 0 else "failed",
-                  "thumbnail": "pending"}
-        if decode.returncode or not report["video_stream"] or not report["audio_stream"] or duration < max(15, target * 0.5) or duration > target * 1.6:
-            raise RuntimeError("Media QA failed: video/audio stream, duration or decode validation failed.")
+                  "size_bytes": size, "video_stream": True, "audio_stream": True,
+                  "captions_burned_in": True, "decode_test": "passed",
+                  "duration_check": "passed", "thumbnail": "pending"}
+        if duration < max(15, target * 0.5) or duration > target * 1.6:
+            raise RuntimeError("Media QA failed: output duration is too far from the requested duration.")
 
         thumbnail = work / "thumbnail.jpg"
-        _run_ffmpeg(["-y", "-ss", "00:00:01", "-i", str(final_video), "-frames:v", "1", str(thumbnail)])
+        _run_ffmpeg(["-y", "-ss", "00:00:01", "-i", str(final_video), "-frames:v", "1", str(thumbnail)], heartbeat)
         with Image.open(thumbnail) as frame:
             frame = frame.convert("RGB")
             draw = ImageDraw.Draw(frame)
@@ -515,11 +534,11 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
         }
         qa_file = work / "quality.json"
         qa_file.write_text(json.dumps({"review": qa, "media": report}, ensure_ascii=False, indent=2), encoding="utf-8")
-        upload_file(final_video, keys["video"], "video/mp4")
-        upload_file(thumbnail, keys["thumbnail"], "image/jpeg")
-        upload_file(captions_file, keys["captions"], "application/x-subrip")
-        upload_file(script_file, keys["script"], "application/json")
-        upload_file(qa_file, keys["quality_report"], "application/json")
+        upload_file(final_video, keys["video"], "video/mp4", progress_callback=lambda _: heartbeat())
+        upload_file(thumbnail, keys["thumbnail"], "image/jpeg", progress_callback=lambda _: heartbeat())
+        upload_file(captions_file, keys["captions"], "application/x-subrip", progress_callback=lambda _: heartbeat())
+        upload_file(script_file, keys["script"], "application/json", progress_callback=lambda _: heartbeat())
+        upload_file(qa_file, keys["quality_report"], "application/json", progress_callback=lambda _: heartbeat())
         return {
             "title": script["title"], "description": script["description"], "tags": script["tags"],
             "sources": sources, "video_provider": provider, "media": report, "quality": qa,
