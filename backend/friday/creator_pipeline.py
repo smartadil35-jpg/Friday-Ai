@@ -186,7 +186,7 @@ async def _wait_for_kie(task_id: str, heartbeat) -> str:
     raise RuntimeError("KIE scene generation timed out after 20 minutes.")
 
 
-async def _create_scene(provider: str, prompt: str, seconds: int, heartbeat) -> str:
+async def _create_scene(provider: str, prompt: str, seconds: int, aspect_ratio: str, heartbeat) -> str:
     if provider == "agnes":
         from . import main
         from .main import AgnesVideoCreateRequest, create_agnes_trading_video
@@ -197,11 +197,11 @@ async def _create_scene(provider: str, prompt: str, seconds: int, heartbeat) -> 
             await asyncio.sleep(wait)
             cooldown -= wait
         created = await create_agnes_trading_video(AgnesVideoCreateRequest(
-            prompt=prompt, seconds=max(4, min(12, seconds)), aspect_ratio="9:16"))
+            prompt=prompt, seconds=max(4, min(12, seconds)), aspect_ratio=aspect_ratio))
         return await _wait_for_agnes(created["video_id"], heartbeat)
     from .main import KieVideoCreateRequest, kie_video_create
     created = await kie_video_create(KieVideoCreateRequest(
-        prompt=prompt, seconds=max(6, min(30, seconds)), aspect_ratio="9:16",
+        prompt=prompt, seconds=max(6, min(30, seconds)), aspect_ratio=aspect_ratio,
         resolution=os.getenv("CREATOR_VIDEO_RESOLUTION", "480p")))
     return await _wait_for_kie(created["task_id"], heartbeat)
 
@@ -352,6 +352,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
         raise RuntimeError("TAVILY_API_KEY is missing; research is required before generation.")
     output_format = str(request.get("format") or "short")
     width, height = (720, 1280) if output_format == "short" else (1280, 720)
+    aspect_ratio = "9:16" if output_format == "short" else "16:9"
     target = int(request.get("duration_seconds", 30))
     if not 20 <= target <= 180:
         raise RuntimeError("Creator video duration must be between 20 and 180 seconds.")
@@ -387,7 +388,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
                       f". Original cinematic scene for {request.get('audience', 'India')}. "
                       "No text, subtitles, logos, copyrighted characters, watermarks or UI. "
                       f"Scene {index} of {count}; consistent color palette and visual identity.")
-            url = asyncio.run(_create_scene(provider, prompt, seconds, heartbeat))
+            url = asyncio.run(_create_scene(provider, prompt, seconds, aspect_ratio, heartbeat))
             raw = work / f"scene_{index:02}.mp4"
             asyncio.run(_download(url, raw))
             raw_clips.append(raw)
