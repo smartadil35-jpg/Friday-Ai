@@ -16,7 +16,7 @@ import uuid
 from typing import Callable
 
 from .database import (
-    cancellation_checkpoint, claim_next_job, fail_job, finish_job,
+    cancellation_checkpoint, mark_cancelled_by_worker, claim_next_job, fail_job, finish_job,
     heartbeat_job, json_safe_job, update_job_stage,
 )
 
@@ -72,12 +72,9 @@ def run_once(worker_id: str, pipeline: Callable) -> bool:
         checkpoint()
         finish_job(job_id, worker_id, result)
     except InterruptedError:
-        # Persist cancellation even when it was first noticed by a stage update.
-        try:
-            checkpoint()
-        except InterruptedError:
-            pass
-        logger.info("Creator job %s was cancelled", job_id)
+        # Persist cancellation if the stage callback detected it before a checkpoint.
+        mark_cancelled_by_worker(job_id, worker_id)
+        logger.info("Creator job %s cancellation was observed", job_id)
     except Exception as exc:
         logger.exception("Creator job %s failed", job_id)
         fail_job(job_id, worker_id, f"{type(exc).__name__}: {exc}", MAX_ATTEMPTS)
