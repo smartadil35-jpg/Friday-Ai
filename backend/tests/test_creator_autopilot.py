@@ -398,3 +398,27 @@ def test_explicit_upload_queue_is_not_starved_by_waiting_auto_upload_jobs(monkey
     claimed = database.claim_upload_job("upload-worker")
     assert claimed["id"] == manual_id
     assert claimed["status"] == "uploading"
+
+
+def test_no_decision_during_upload_requests_cancellation_at_safe_checkpoint(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Stop upload test"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("creator-worker")
+    database.pause_job_for_review(job_id, "creator-worker", {
+        "title": "Test", "description": "Draft", "artifacts": {"video": "draft.mp4"}
+    })
+    database.record_upload_decision(job_id, "adil", "yes")
+    database.claim_upload_job("upload-worker")
+
+    stopped = client.post(f"/creator/jobs/{job_id}/decision", headers=headers, json={"decision": "no"})
+    assert stopped.status_code == 200
+    assert stopped.json()["job"]["cancel_requested"] is True
+    assert stopped.json()["job"]["result"]["approval"]["upload_status"] == "cancellation_requested"
+
+    assert database.mark_cancelled_by_worker(job_id, "upload-worker") is True
+    final = database.get_job(job_id, "adil")
+    assert final["status"] == "draft_saved"
+    assert final["result_json"]["approval"]["upload_status"] == "cancelled"
