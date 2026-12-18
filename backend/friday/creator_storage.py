@@ -60,7 +60,7 @@ def upload_file(local_path: str | Path, key: str, content_type: str) -> str:
     bucket = _settings()["bucket"]
     _client().upload_file(
         str(path), bucket, key,
-        ExtraArgs={"ContentType": content_type, "ServerSideEncryption": "AES256"},
+        ExtraArgs={"ContentType": content_type},
     )
     return key
 
