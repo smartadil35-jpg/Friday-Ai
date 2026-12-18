@@ -101,3 +101,55 @@ def test_creator_job_idempotency_header_is_allowed_by_cors(monkeypatch):
     )
     assert response.status_code == 200
     assert "idempotency-key" in response.headers.get("access-control-allow-headers", "").lower()
+
+
+def test_worker_claim_is_exclusive_and_job_can_complete(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Gold market basics"})
+    job_id = created.json()["job"]["id"]
+
+    claimed = database.claim_next_job("worker-a", lease_seconds=120)
+    assert claimed["id"] == job_id
+    assert claimed["status"] == "running"
+    assert database.claim_next_job("worker-b", lease_seconds=120) is None
+
+    database.update_job_stage(job_id, "worker-a", "script")
+    assert database.heartbeat_job(job_id, "worker-a", lease_seconds=120) is True
+    database.finish_job(job_id, "worker-a", {"draft": "script ready"})
+
+    final = database.get_job(job_id, "adil")
+    assert final["status"] == "completed"
+    assert final["result_json"]["draft"] == "script ready"
+    assert database.request_cancel(job_id, "adil")["cancel_requested"] is False
+
+
+def test_worker_cancellation_checkpoint_releases_lease(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Kids counting story"})
+    job_id = created.json()["job"]["id"]
+    database.claim_next_job("worker-a", lease_seconds=120)
+    database.request_cancel(job_id, "adil")
+    with pytest.raises(InterruptedError):
+        database.cancellation_checkpoint(job_id, "worker-a")
+    final = database.get_job(job_id, "adil")
+    assert final["status"] == "cancelled"
+    assert database.claim_next_job("worker-b", lease_seconds=120) is None
+
+
+def test_worker_retries_transient_failure_with_backoff(monkeypatch):
+    setup_db(monkeypatch)
+    headers = auth(monkeypatch)
+    client = TestClient(main.app)
+    created = client.post("/creator/jobs", headers=headers, json={"topic": "Simple science facts"})
+    job_id = created.json()["job"]["id"]
+    claimed = database.claim_next_job("worker-a", lease_seconds=120)
+    assert claimed["attempts"] == 1
+    database.fail_job(job_id, "worker-a", "temporary provider outage")
+    row = database.get_job(job_id, "adil")
+    assert row["status"] == "queued"
+    assert row["stage"] == "retry_wait"
+    assert row["error"] == "temporary provider outage"
