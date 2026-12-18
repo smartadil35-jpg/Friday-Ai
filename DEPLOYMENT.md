@@ -36,14 +36,14 @@ The Video Studio can request Agnes Video 2.5 Flash clips in 9:16 (Shorts) or 16:
 
 ## Current limitations
 
-This is a prototype, not a finished autonomous assistant. The current backend provides chat, agent prompt selection, and trading research/script endpoints. The current PWA provides tap-to-talk using browser speech recognition and speech synthesis. It does not provide always-on wake-word listening, native Android controls, persistent agent memory, or a complete AI video production/upload pipeline.
+This is a prototype, not a finished autonomous assistant. The backend includes chat, agent prompt selection, trading research, and the Creator Autopilot pipeline described below. The PWA provides tap-to-talk, speech synthesis, and a Creator Autopilot panel for job creation, progress, preview, YouTube connection and Yes/No approval. The native Android app is not yet wired to Creator Autopilot. Always-on wake-word behavior remains subject to Android/OEM background restrictions.
 
 Do not expose this personal prototype as an unrestricted public API. Before broad access, add authentication, per-user rate limits, request quotas, and monitoring.
 
 
 ## Creator Autopilot production setup
 
-The Creator Autopilot worker is a separate Render Background Worker. The service is declared in `render.yaml` as `friday-ai-worker` on the **Starter** plan (paid). Do not sync/deploy this service unless you accept the Render worker charge.
+The Creator Autopilot worker is a separate Render Background Worker. The service is declared in `render.yaml` as `friday-ai-worker` on the **Starter** plan (paid). It requests up to 300 seconds for graceful shutdown and stops claiming new jobs after SIGTERM. Do not sync/deploy this service unless you accept the Render worker charge.
 
 ### Required web-service environment
 
@@ -91,7 +91,7 @@ Authenticated request example:
 }
 ```
 
-Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creator/jobs/{job_id}` for progress. The Android/PWA UI is not yet wired to these Creator Autopilot endpoints; they are backend APIs at this stage.
+Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creator/jobs/{job_id}` for progress. The PWA dashboard contains the Creator Autopilot panel. The native Android UI is not yet connected to these endpoints.
 
 ### Important limits
 
