@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib
 import logging
 import os
+import signal
 import socket
 import time
 import uuid
@@ -17,6 +18,15 @@ from .database import (
 )
 
 logger = logging.getLogger("friday.creator_worker")
+_shutdown_requested = False
+
+
+def _request_shutdown(signum, frame) -> None:
+    global _shutdown_requested
+    _shutdown_requested = True
+    logger.info("Received signal %s; will stop after the current job finishes.", signum)
+
+
 POLL_SECONDS = max(1, int(os.getenv("CREATOR_WORKER_POLL_SECONDS", "5")))
 LEASE_SECONDS = max(30, int(os.getenv("CREATOR_WORKER_LEASE_SECONDS", "180")))
 MAX_ATTEMPTS = max(1, int(os.getenv("CREATOR_WORKER_MAX_ATTEMPTS", "3")))
@@ -116,9 +126,11 @@ def main() -> None:
     from .database import require_durable_database
     require_durable_database()
     pipeline = load_pipeline()
+    signal.signal(signal.SIGTERM, _request_shutdown)
+    signal.signal(signal.SIGINT, _request_shutdown)
     worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:12]}"
     logger.info("FRIDAY Creator worker %s started", worker_id)
-    while True:
+    while not _shutdown_requested:
         try:
             if run_once(worker_id, pipeline):
                 continue
