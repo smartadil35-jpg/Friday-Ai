@@ -90,6 +90,9 @@ label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight
 .hub-orb{overflow:hidden;padding:0}
 .hub-orb img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 28%;border-radius:50%;mix-blend-mode:screen}
 @media(max-width:560px){.hero{min-height:214px}.orb{width:118px;height:158px;right:3px;top:10px}}
+
+.creator-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.creator-form .full{grid-column:1/-1}.creator-preview{width:100%;max-height:420px;background:#020812;border:1px solid #285779;border-radius:14px;margin-top:10px}.creator-actions{display:flex;gap:7px;flex-wrap:wrap}.creator-actions button{flex:1;min-width:130px}.creator-status{padding:10px;border:1px solid #2b5d7b;background:#091a30;border-radius:12px;font-size:11px;line-height:1.5;color:#bdefff;margin-top:10px}.creator-check{display:flex;align-items:center;gap:8px!important;letter-spacing:0!important;font-weight:600!important}.creator-check input{width:auto}.creator-result-title{font-size:13px;color:#ecfaff;font-weight:850;margin-top:10px}.creator-asset-link{display:inline-block;color:#77eaff;margin:8px 10px 0 0;font-size:11px;overflow-wrap:anywhere}
+@media(max-width:420px){.creator-form{grid-template-columns:1fr}.creator-form .full{grid-column:auto}}
 </style></head><body>
 <section id="loginGate" hidden aria-label="FRIDAY login">
  <form class="loginCard" id="loginForm">
@@ -149,11 +152,32 @@ label{display:block;color:#a8c2df;font-size:9px;letter-spacing:.08em;font-weight
 <section class="panel quick-panel"><div class="panelhead"><strong>FRIDAY QUICK ACCESS</strong><span class="eyebrow">YOUR AI TOOLS</span></div><div class="quick-links"><button data-target="tradingPanel">📈 Research</button><button data-target="videoPanel">🎬 Video Studio</button><button data-target="agentsPanel">🤖 Agents</button><button data-target="settingsPanel">⚙ Settings</button></div></section>
 <section class="panel" id="tradingPanel"><div class="panelhead"><strong>📈 TRADING RESEARCH</strong><span class="eyebrow">RESEARCH → SCRIPT</span></div><label for="researchMarket">MARKET</label><select id="researchMarket"><option value="gold">Gold · India 22K/24K + global XAU</option><option value="nasdaq">NASDAQ · index + US stocks</option></select><label for="researchTopic">TOPIC OR STOCK</label><input id="researchTopic" maxlength="240" placeholder="Gold price, NVIDIA, Apple, Tesla"><button class="secondary wide" id="researchBtn" type="button">🔎 Find trusted news sources</button><button class="wide" id="scriptBtn" type="button">✍️ Create Hindi Shorts script</button><button class="wide" id="autoCreateBtn" type="button">⚡ Auto-create researched Shorts package</button><div class="researchresults" id="researchResults" aria-live="polite">Search recent, dated market news from trusted sources.</div></section>
 <section class="panel" id="videoPanel"><div class="panelhead"><strong>🎬 FRIDAY VIDEO STUDIO</strong><span class="eyebrow">AGNES · AI CLIPS</span></div><p class="muted">Ek prompt se Shorts (9:16), YouTube landscape (16:9), ya dono ke clips banao. Agnes Flash abhi har request mein 4–12 second ka raw clip banata hai; full video ke liye scenes, voiceover, captions aur editing ka next stage zaroori hai.</p><label for="agnesPrompt">VIDEO IDEA / SCENE</label><textarea id="agnesPrompt" maxlength="3000" rows="4" placeholder="Example: A cinematic gold market studio, glowing gold bars, animated price chart, smooth camera movement, realistic lighting."></textarea><label for="agnesSeconds">EACH CLIP LENGTH</label><select id="agnesSeconds"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="12" selected>12 seconds (maximum)</option></select><label for="agnesFormat">OUTPUT FORMAT</label><select id="agnesFormat"><option value="both" selected>Both · Shorts + YouTube landscape</option><option value="9:16">Shorts / Reels · 9:16</option><option value="16:9">YouTube landscape · 16:9</option></select><button id="agnesGenerate" type="button" class="wide">✨ Generate AI video clip(s)</button><div class="researchresults" id="agnesResults" aria-live="polite">Login ke baad Agnes API key aur connection check hoga.</div><a id="renderWorkflow" href="https://github.com/smartadil35-jpg/Friday-Ai/actions/workflows/render-trading-short.yml" target="_blank" rel="noopener noreferrer" class="workflow-link">Open caption + Hindi voice renderer workflow</a></section>
+
+<section class="panel" id="creatorAutopilotPanel">
+ <div class="panelhead"><strong>🚀 CREATOR AUTOPILOT</strong><span class="eyebrow">IDEA → VIDEO → YOUTUBE</span></div>
+ <p class="muted">Topic do. FRIDAY research, script, scenes, Hindi voice, captions, MP4, thumbnail aur quality check karegi. Upload se pehle preview aur approval milega.</p>
+ <div class="creator-form">
+  <div class="full"><label for="creatorTopic">VIDEO TOPIC</label><input id="creatorTopic" maxlength="240" placeholder="Example: Bachchon ke liye 5 amazing space facts"></div>
+  <div><label for="creatorMarket">CONTENT TYPE</label><select id="creatorMarket"><option value="general">General / Education</option><option value="kids">Kids</option><option value="gaming">Gaming</option><option value="gold">Gold / Finance education</option><option value="nasdaq">NASDAQ / Finance education</option></select></div>
+  <div><label for="creatorFormat">FORMAT</label><select id="creatorFormat"><option value="short">YouTube Shorts · 9:16</option><option value="long">YouTube Landscape · 16:9</option></select></div>
+  <div><label for="creatorDuration">DURATION</label><select id="creatorDuration"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></div>
+  <div><label for="creatorLanguage">LANGUAGE</label><select id="creatorLanguage"><option>Hindi/Hinglish</option><option>English</option><option>Urdu</option></select></div>
+  <div><label for="creatorAudience">AUDIENCE</label><select id="creatorAudience"><option value="India">India</option><option value="Kids">Kids</option><option value="Gaming">Gaming</option></select></div>
+  <div><label for="creatorVisibility">YOUTUBE VISIBILITY</label><select id="creatorVisibility"><option value="private">Private (default)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+  <label class="creator-check full"><input type="checkbox" id="creatorAutoUpload"> Enable auto-upload only if I do not answer for 120 seconds</label>
+ </div>
+ <div class="creator-actions"><button id="creatorConnectYoutube" type="button" class="secondary">Connect YouTube</button><button id="creatorStart" type="button">Create video</button></div>
+ <div class="creator-status" id="creatorJobStatus" aria-live="polite">Login required. Connect YouTube before approving an upload. Auto-upload is OFF by default.</div>
+ <div class="creator-result-title" id="creatorResultTitle"></div>
+ <video id="creatorPreview" class="creator-preview" controls playsinline hidden></video>
+ <div id="creatorArtifactLinks"></div>
+ <div class="creator-actions"><button id="creatorApprove" type="button" disabled>✅ Yes, upload</button><button id="creatorKeepDraft" type="button" class="secondary" disabled>✋ No, keep draft</button><button id="creatorCancel" type="button" class="secondary" disabled>Cancel job</button></div>
+</section>
 <section class="panel" id="cogVideoPanel"><div class="panelhead"><strong>🎥 COGVIDEOX FLASH</strong><span class="eyebrow">VIDEO GENERATION</span></div><p class="muted">CogVideoX Flash ke liye prompt 10–512 characters ka hona chahiye. Provider duration control karta hai; output ko task status se check karo.</p><label for="cogPrompt">VIDEO PROMPT</label><textarea id="cogPrompt" maxlength="512" rows="3" placeholder="Describe the scene, camera movement, lighting and subject…"></textarea><label for="cogRatio">ASPECT RATIO</label><select id="cogRatio"><option value="9:16">Shorts / Reels · 9:16</option><option value="16:9">YouTube landscape · 16:9</option><option value="1:1">Square · 1:1</option></select><button id="cogGenerate" type="button" class="wide">✨ Generate with CogVideoX Flash</button><div class="researchresults" id="cogResults" aria-live="polite">Login ke baad provider key aur API status check hoga.</div></section><section class="panel" id="agentsPanel"><div class="panelhead"><strong>🤖 MULTI-AGENT WORKSPACE</strong><span class="eyebrow">PLAN · EXECUTE</span></div><label for="agentTask">WHAT SHOULD FRIDAY DO?</label><textarea id="agentTask" maxlength="12000" rows="3" placeholder="Research latest market news and create a YouTube Shorts package…"></textarea><button id="agentRun" type="button" class="wide">Run multi-agent task</button><div class="researchresults" id="agentResults" aria-live="polite">Research → script → specialist agents.</div></section>
 <section class="panel settings-card" id="settingsPanel"><div class="panelhead"><strong>⚙ FRIDAY SETTINGS</strong></div><label for="voiceSelect">FRIDAY VOICE</label><select id="voiceSelect"><option value="">Female voice · best available Hindi</option></select><label for="backendUrl">SERVER URL</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary wide" id="saveBackend">Save server</button><small id="backendStatus" class="muted">Local demo mode · Add your deployed backend URL.</small><label for="loginUsername">USERNAME</label><input id="loginUsername" autocomplete="username" maxlength="120" placeholder="Your login username"><label for="loginPassword">PASSWORD</label><input id="loginPassword" type="password" autocomplete="current-password" maxlength="256" placeholder="Your private password"><button id="loginBtn" type="button" class="wide">Login securely</button><button id="logoutBtn" class="secondary wide" type="button">Logout</button><small id="loginStatus" class="muted">Login required for AI and research features.</small></section>
 <footer class="hint">FRIDAY AI · THINK · PLAN · CREATE</footer></main>
 
-<nav class="bottomnav"><button class="active" data-target="top">⌂<small>Home</small></button><button data-target="tradingPanel">⌁<small>Research</small></button><button data-target="videoPanel">✧<small>Video</small></button><button data-target="agentsPanel">◈<small>Agents</small></button><button data-target="settingsPanel">⚙<small>Settings</small></button></nav>
+<nav class="bottomnav"><button class="active" data-target="top">⌂<small>Home</small></button><button data-target="tradingPanel">⌁<small>Research</small></button><button data-target="creatorAutopilotPanel">🚀<small>Create</small></button><button data-target="videoPanel">✧<small>Video</small></button><button data-target="agentsPanel">◈<small>Agents</small></button><button data-target="settingsPanel">⚙<small>Settings</small></button></nav>
 <script>
 
 const loginGate=document.querySelector('#loginGate'),loginForm=document.querySelector('#loginForm'),loginError=document.querySelector('#loginError'),loginSubmit=document.querySelector('#loginSubmit');
@@ -431,6 +455,141 @@ function logFridayError(area,error){
  if(fridayErrors.length>8)fridayErrors.length=8;
  renderFridayErrors();
 }
+
+const creatorStatusEl=document.querySelector('#creatorJobStatus');
+const creatorStartBtn=document.querySelector('#creatorStart');
+const creatorConnectBtn=document.querySelector('#creatorConnectYoutube');
+const creatorApproveBtn=document.querySelector('#creatorApprove');
+const creatorDraftBtn=document.querySelector('#creatorKeepDraft');
+const creatorCancelBtn=document.querySelector('#creatorCancel');
+const creatorPreview=document.querySelector('#creatorPreview');
+const creatorTitle=document.querySelector('#creatorResultTitle');
+const creatorLinks=document.querySelector('#creatorArtifactLinks');
+let activeCreatorJobId=null,creatorPollTimer=null,creatorLastStatus='';
+function creatorBase(){return (localStorage.getItem('friday_backend_url')||'').replace(/\/+$/,'')}
+function setCreatorStatus(message){creatorStatusEl.textContent=message}
+function setCreatorButtons(status){
+ const waiting=status==='awaiting_decision';
+ creatorApproveBtn.disabled=!waiting;creatorDraftBtn.disabled=!waiting;
+ creatorCancelBtn.disabled=!activeCreatorJobId||['uploaded','draft_saved','cancelled','failed'].includes(status);
+}
+async function refreshCreatorYoutubeStatus(){
+ const base=creatorBase();
+ if(!base||!sessionStorage.getItem(authTokenKey))return;
+ try{
+  const response=await secureFetch(base+'/youtube/connection');const data=await response.json();
+  if(response.ok&&data.connected)setCreatorStatus('YouTube connected: '+(data.channel_title||data.channel_id)+'. Upload approval available.');
+  else if(response.ok)setCreatorStatus('YouTube not connected yet. Tap “Connect YouTube” before approving an upload.');
+  else setCreatorStatus(data.detail||'Could not check YouTube connection.');
+ }catch(error){setCreatorStatus('YouTube connection check failed: '+error.message)}
+}
+creatorConnectBtn.addEventListener('click',async()=>{
+ const base=creatorBase();
+ if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo aur backend URL save karo.');return}
+ const popup=window.open('about:blank','_blank');
+ creatorConnectBtn.disabled=true;setCreatorStatus('Google OAuth connection URL le rahi hoon…');
+ try{
+  const response=await secureFetch(base+'/youtube/connect');const data=await response.json();
+  if(!response.ok)throw Error(data.detail||'YouTube connection setup failed');
+  if(popup)popup.location.href=data.authorization_url;
+  else{creatorLinks.replaceChildren();const link=document.createElement('a');link.className='creator-asset-link';link.href=data.authorization_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open Google YouTube authorization';creatorLinks.appendChild(link)}
+  setCreatorStatus('Google page par intended YouTube channel authorize karo. Authorization ke baad FRIDAY par wapas aakar connection status check karo.');
+ }catch(error){if(popup)popup.close();setCreatorStatus(error.message)}
+ finally{creatorConnectBtn.disabled=false}
+});
+async function loadCreatorArtifacts(jobId){
+ const base=creatorBase();
+ const response=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(jobId)+'/artifacts');
+ const data=await response.json();if(!response.ok)throw Error(data.detail||'Preview link unavailable');
+ const assets=data.artifacts||{};
+ if(assets.video){creatorPreview.src=assets.video;creatorPreview.hidden=false}
+ creatorLinks.replaceChildren();
+ for(const [key,url] of Object.entries(assets)){
+  const link=document.createElement('a');link.className='creator-asset-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent=({video:'Open MP4',thumbnail:'Open thumbnail',captions:'Open captions',script:'Open script',quality_report:'Open QA report'}[key]||'Open '+key);
+  creatorLinks.appendChild(link);
+ }
+}
+function scheduleCreatorPoll(jobId){
+ if(creatorPollTimer)clearTimeout(creatorPollTimer);
+ creatorPollTimer=setTimeout(()=>pollCreatorJob(jobId),5000);
+}
+async function pollCreatorJob(jobId){
+ const base=creatorBase();
+ try{
+  const response=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(jobId));
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Could not load Creator job');
+  const job=data.job||{},status=job.status||'unknown';
+  creatorLastStatus=status;setCreatorButtons(status);
+  setCreatorStatus('Job '+job.id+' · '+status.toUpperCase()+' · Stage: '+(job.stage||'—')+' · Attempts: '+(job.attempts||0)+(job.error?' · '+job.error:''));
+  if(job.result&&job.result.title)creatorTitle.textContent=job.result.title;
+  if(['awaiting_decision','draft_saved','upload_failed','upload_queued','uploading','uploaded'].includes(status)){
+   try{await loadCreatorArtifacts(jobId)}catch(error){if(status==='awaiting_decision')setCreatorStatus(creatorStatusEl.textContent+' · Preview link: '+error.message)}
+  }
+  if(status==='awaiting_decision'){
+   const approval=(job.result||{}).approval||{};
+   const due=approval.due_at?' · Decision deadline: '+new Date(approval.due_at).toLocaleTimeString():'';
+   setCreatorStatus('Video ready · QA passed. Visibility: '+(approval.visibility||'private').toUpperCase()+due+(approval.auto_upload_enabled?' · 120-second auto-upload is enabled':' · Auto-upload is OFF. Choose Yes or No.'));
+  }else if(status==='uploaded'){
+   const yt=(job.result||{}).youtube||{};
+   setCreatorStatus('✅ Uploaded to YouTube · '+(yt.visibility||'private').toUpperCase()+' · '+(yt.video_url||'Video upload confirmed.'));
+   creatorApproveBtn.disabled=true;creatorDraftBtn.disabled=true;creatorCancelBtn.disabled=true;
+  }else if(status==='draft_saved'){
+   setCreatorStatus('Draft saved. No upload will happen. Preview and files remain available.');
+  }else if(status==='upload_failed'){
+   setCreatorStatus('YouTube upload failed: '+(job.error||'Check connection and retry by approving again.'));
+  }else if(status==='failed'||status==='cancelled'){
+   setCreatorStatus('Job '+status+'. '+(job.error||'No upload was made.'));
+  }else scheduleCreatorPoll(jobId);
+ }catch(error){setCreatorStatus(error.message);scheduleCreatorPoll(jobId)}
+}
+creatorStartBtn.addEventListener('click',async()=>{
+ const base=creatorBase(),topic=document.querySelector('#creatorTopic').value.trim();
+ if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo aur server URL save karo.');return}
+ if(topic.length<3){setCreatorStatus('Video topic kam se kam 3 characters ka hona chahiye.');return}
+ creatorStartBtn.disabled=true;setCreatorStatus('Creator Autopilot job queue kar rahi hoon…');
+ creatorPreview.hidden=true;creatorPreview.removeAttribute('src');creatorLinks.replaceChildren();creatorTitle.textContent='';
+ try{
+  const payload={
+   topic,market:document.querySelector('#creatorMarket').value,
+   format:document.querySelector('#creatorFormat').value,
+   duration_seconds:Number(document.querySelector('#creatorDuration').value),
+   language:document.querySelector('#creatorLanguage').value,
+   audience:document.querySelector('#creatorAudience').value,
+   auto_upload_after_120_seconds:document.querySelector('#creatorAutoUpload').checked,
+   visibility:document.querySelector('#creatorVisibility').value
+  };
+  const idempotency=window.crypto&&crypto.randomUUID?crypto.randomUUID():'friday-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const response=await secureFetch(base+'/creator/jobs',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':idempotency},body:JSON.stringify(payload)});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Could not start Creator Autopilot');
+  activeCreatorJobId=data.job.id;setCreatorButtons(data.job.status);
+  setCreatorStatus('Job queued · '+activeCreatorJobId+'. FRIDAY is starting research and video production.');
+  await pollCreatorJob(activeCreatorJobId);
+ }catch(error){setCreatorStatus(error.message)}
+ finally{creatorStartBtn.disabled=false}
+});
+async function creatorDecision(decision){
+ if(!activeCreatorJobId)return;
+ const base=creatorBase();creatorApproveBtn.disabled=true;creatorDraftBtn.disabled=true;
+ try{
+  const response=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(activeCreatorJobId)+'/decision',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision})
+  });
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Upload decision failed');
+  setCreatorStatus(data.message||'Decision saved.');await pollCreatorJob(activeCreatorJobId);
+ }catch(error){setCreatorStatus(error.message);creatorApproveBtn.disabled=false;creatorDraftBtn.disabled=false}
+}
+creatorApproveBtn.addEventListener('click',()=>creatorDecision('yes'));
+creatorDraftBtn.addEventListener('click',()=>creatorDecision('no'));
+creatorCancelBtn.addEventListener('click',async()=>{
+ if(!activeCreatorJobId)return;
+ try{
+  const response=await secureFetch(creatorBase()+'/creator/jobs/'+encodeURIComponent(activeCreatorJobId)+'/cancel',{method:'POST'});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Cancel failed');
+  setCreatorStatus(data.message||'Cancellation requested.');await pollCreatorJob(activeCreatorJobId);
+ }catch(error){setCreatorStatus(error.message)}
+});
+
 function renderFridayErrors(){
  const box=document.querySelector("#systemErrorLog");if(!box)return;box.replaceChildren();
  if(!fridayErrors.length){const p=document.createElement("div");p.className="muted";p.textContent="No runtime errors recorded in this session.";box.appendChild(p);return}
