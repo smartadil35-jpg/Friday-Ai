@@ -200,15 +200,15 @@ def test_worker_process_runs_configured_pipeline(monkeypatch):
 
     assert worker.run_once("test-worker", fake_pipeline) is True
     final = database.get_job(job_id, "adil")
-    assert final["status"] == "completed"
+    assert final["status"] == "awaiting_decision"
     assert final["result_json"]["draft"] == "script ready"
+    assert final["result_json"]["approval"]["visibility"] == "private"
 
 
-def test_worker_requires_explicit_real_pipeline_configuration(monkeypatch):
+def test_worker_loads_real_default_pipeline(monkeypatch):
     from friday import worker
     monkeypatch.delenv("FRIDAY_CREATOR_PIPELINE", raising=False)
-    with pytest.raises(RuntimeError, match="not configured"):
-        worker.load_pipeline()
+    assert worker.load_pipeline().__module__ == "friday.creator_pipeline"
 
 
 
