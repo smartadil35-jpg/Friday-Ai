@@ -39,3 +39,63 @@ The Video Studio can request Agnes Video 2.5 Flash clips in 9:16 (Shorts) or 16:
 This is a prototype, not a finished autonomous assistant. The current backend provides chat, agent prompt selection, and trading research/script endpoints. The current PWA provides tap-to-talk using browser speech recognition and speech synthesis. It does not provide always-on wake-word listening, native Android controls, persistent agent memory, or a complete AI video production/upload pipeline.
 
 Do not expose this personal prototype as an unrestricted public API. Before broad access, add authentication, per-user rate limits, request quotas, and monitoring.
+
+
+## Creator Autopilot production setup
+
+The Creator Autopilot worker is a separate Render Background Worker. The service is declared in `render.yaml` as `friday-ai-worker` on the **Starter** plan (paid). Do not sync/deploy this service unless you accept the Render worker charge.
+
+### Required web-service environment
+
+Set these on `friday-ai-api` in Render Environment:
+
+- `DATABASE_URL`: managed PostgreSQL connection string. The API and worker must use the same database.
+- `FRIDAY_MEDIA_BUCKET`: private S3-compatible bucket name.
+- `FRIDAY_S3_ENDPOINT_URL`: HTTPS S3 endpoint (for Cloudflare R2, use the account R2 endpoint).
+- `FRIDAY_S3_ACCESS_KEY_ID` and `FRIDAY_S3_SECRET_ACCESS_KEY`: credentials for that bucket.
+- `FRIDAY_S3_REGION=auto` for R2, or the region used by your S3 provider.
+- `TAVILY_API_KEY`, `FRIDAY_LLM_API_KEY`, and `AGNES_API_KEY`.
+- `FRIDAY_CREATOR_PIPELINE=friday.creator_pipeline:run`.
+- `CREATOR_VIDEO_PROVIDER=agnes` (the default uses the Agnes adapter already in FRIDAY; KIE is an optional explicitly selected provider and can consume paid credits).
+- `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REDIRECT_URI`, and `FRIDAY_TOKEN_ENCRYPTION_KEY`.
+
+Set the Google OAuth redirect URI to the exact HTTPS URL:
+`https://YOUR-FRIDAY-API-HOST/youtube/oauth/callback`
+and add that same URL to the Google OAuth client's authorized redirect URIs. Connect the YouTube channel from the authenticated FRIDAY session using `GET /youtube/connect`, then open the returned authorization URL.
+
+Generate a valid Fernet key for `FRIDAY_TOKEN_ENCRYPTION_KEY` using Python's `Fernet.generate_key()`. Keep it private. The worker must receive the **same** database URL, S3 credentials, LLM/Tavily/video provider keys, YouTube OAuth client credentials, and Fernet key as the web service. The Render worker entry in `render.yaml` declares these as separate secret prompts; copy the same values into the worker Environment.
+
+### Media and publishing behavior
+
+- The pipeline researches sources with Tavily, asks FRIDAY's configured LLM for an original scene-based script, generates clips with the explicitly selected video adapter, creates Hindi/Hinglish neural narration, burns readable captions into the MP4, makes a thumbnail, runs media decode checks and an AI factual/editorial review, then stores MP4/SRT/thumbnail/script/QA in the private bucket.
+- Private S3 object links returned by `GET /creator/jobs/{job_id}/artifacts` expire after 24 hours.
+- A generated job enters `awaiting_decision`. Call `POST /creator/jobs/{job_id}/decision` with `{"decision":"yes"}` to queue the upload or `{"decision":"no"}` to preserve it as a draft. A Yes decision requires a connected YouTube channel.
+- The default visibility is **Private**. `auto_upload_after_120_seconds` is opt-in and defaults to false. Silence only queues the upload after 120 seconds when that field was set true on job creation. An explicit No disables the timer and keeps the artifact draft.
+- The worker uses the YouTube Data API resumable upload protocol and saves upload session/offset progress in the job result. Thumbnail upload is attempted after the video upload; a thumbnail error is reported separately and does not misreport the video upload.
+- KIE is not silently selected as a paid fallback. To use it, explicitly set `CREATOR_VIDEO_PROVIDER=kie` and provide `KIE_API_KEY` to both services. Verify account pricing/credits before using it.
+
+### Creating a job
+
+Authenticated request example:
+
+```json
+{
+  "topic": "A beginner-friendly science fact",
+  "market": "general",
+  "format": "short",
+  "duration_seconds": 30,
+  "language": "Hindi/Hinglish",
+  "audience": "India",
+  "auto_upload_after_120_seconds": false,
+  "visibility": "private"
+}
+```
+
+Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creator/jobs/{job_id}` for progress. The Android/PWA UI is not yet wired to these Creator Autopilot endpoints; they are backend APIs at this stage.
+
+### Important limits
+
+- Provider quota, model availability, costs, commercial-use terms and upload quota are controlled by their providers. AI-generated media is not a guarantee of copyright clearance; review the provider's terms before approving publication.
+- TTS uses Edge neural speech and requires outbound internet from the worker.
+- Agnes is rate-limited by the existing adapter (one generation request per minute). Multi-scene jobs can take several minutes.
+- This pipeline is implemented and covered by automated tests, but a live end-to-end generation/upload still requires real Render secrets, bucket configuration, connected YouTube channel, provider quota and a human test upload. Do not treat CI as proof that the user's live service is configured.
