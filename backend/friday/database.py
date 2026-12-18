@@ -463,50 +463,82 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
     initialize_database()
     now = utcnow()
     with get_engine().begin() as conn:
-        rows = conn.execute(select(creator_jobs).where(
-            creator_jobs.c.status.in_(["upload_queued", "awaiting_decision", "uploading"])
-        ).order_by(creator_jobs.c.created_at.asc()).limit(50).with_for_update(
-            of=creator_jobs, skip_locked=True
-        )).mappings().all()
         selected = None
-        for row in rows:
-            if row["cancel_requested"]:
-                continue
-            result = dict(row["result_json"] or {})
-            approval = dict(result.get("approval") or {})
-            eligible = row["status"] == "upload_queued"
-            if row["status"] == "awaiting_decision" and approval.get("auto_upload_enabled") is True:
-                due_value = approval.get("due_at")
-                try:
-                    due = datetime.fromisoformat(str(due_value))
-                    if due.tzinfo is None:
-                        due = due.replace(tzinfo=timezone.utc)
-                    eligible = due <= now
-                except (TypeError, ValueError):
-                    eligible = False
-            if row["status"] == "uploading":
+
+        # Explicit/manual Yes decisions and retry jobs always outrank timed jobs.
+        queued = conn.execute(select(creator_jobs).where(
+            creator_jobs.c.status == "upload_queued",
+            creator_jobs.c.cancel_requested.is_(False),
+            creator_jobs.c.updated_at <= now,
+        ).order_by(creator_jobs.c.created_at.asc()).limit(1).with_for_update(
+            of=creator_jobs, skip_locked=True
+        )).mappings().first()
+        if queued:
+            selected = queued
+
+        # Recover abandoned uploads only when their lease has expired.
+        if selected is None:
+            running_rows = conn.execute(select(creator_jobs).where(
+                creator_jobs.c.status == "uploading",
+                creator_jobs.c.cancel_requested.is_(False),
+            ).order_by(creator_jobs.c.created_at.asc()).limit(50).with_for_update(
+                of=creator_jobs, skip_locked=True
+            )).mappings().all()
+            for row in running_rows:
                 old_lease = conn.execute(select(worker_leases).where(
                     worker_leases.c.job_id == row["id"]
                 )).mappings().first()
                 if old_lease and (_as_utc(old_lease["lease_until"]) or now) > now:
                     continue
+                result = dict(row["result_json"] or {})
+                approval = dict(result.get("approval") or {})
                 if int(approval.get("upload_attempts") or 0) >= 3:
-                    approval.update({"upload_status": "failed", "upload_error": "Worker lease expired during upload.", "decision": None})
+                    approval.update({
+                        "upload_status": "failed",
+                        "upload_error": "Worker lease expired during upload.",
+                        "decision": None,
+                    })
                     result["approval"] = approval
                     conn.execute(update(creator_jobs).where(
                         creator_jobs.c.id == row["id"]
                     ).values(status="upload_failed", stage="upload_failed",
                              result_json=result, error="Worker lease expired during upload.",
                              finished_at=now, updated_at=now))
-                    conn.execute(worker_leases.delete().where(worker_leases.c.job_id == row["id"]))
+                    conn.execute(worker_leases.delete().where(
+                        worker_leases.c.job_id == row["id"]
+                    ))
                     continue
-                eligible = True
-            if not eligible or (_as_utc(row["updated_at"]) or now) > now:
-                continue
-            selected = row
-            break
+                selected = row
+                break
+
+        # Silence-triggered uploads are considered only after queued and
+        # recoverable uploads, and only when the owner explicitly opted in.
+        if selected is None:
+            waiting_rows = conn.execute(select(creator_jobs).where(
+                creator_jobs.c.status == "awaiting_decision",
+                creator_jobs.c.cancel_requested.is_(False),
+            ).order_by(creator_jobs.c.created_at.asc()).limit(50).with_for_update(
+                of=creator_jobs, skip_locked=True
+            )).mappings().all()
+            for row in waiting_rows:
+                if (_as_utc(row["updated_at"]) or now) > now:
+                    continue
+                result = dict(row["result_json"] or {})
+                approval = dict(result.get("approval") or {})
+                if approval.get("auto_upload_enabled") is not True:
+                    continue
+                try:
+                    due = datetime.fromisoformat(str(approval.get("due_at")))
+                    due = due.replace(tzinfo=timezone.utc) if due.tzinfo is None else due
+                except (TypeError, ValueError):
+                    continue
+                if due <= now:
+                    selected = row
+                    break
+
         if selected is None:
             return None
+
         lease = conn.execute(select(worker_leases).where(
             worker_leases.c.job_id == selected["id"]
         )).mappings().first()
@@ -535,7 +567,6 @@ def claim_upload_job(worker_id: str, lease_seconds: int = 180) -> dict | None:
         return dict(conn.execute(select(creator_jobs).where(
             creator_jobs.c.id == selected["id"]
         )).mappings().one())
-
 
 def finish_upload_job(job_id: str, worker_id: str, upload_result: dict) -> dict:
     now = utcnow()
