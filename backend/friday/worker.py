@@ -72,6 +72,11 @@ def run_once(worker_id: str, pipeline: Callable) -> bool:
         checkpoint()
         finish_job(job_id, worker_id, result)
     except InterruptedError:
+        # Persist cancellation even when it was first noticed by a stage update.
+        try:
+            checkpoint()
+        except InterruptedError:
+            pass
         logger.info("Creator job %s was cancelled", job_id)
     except Exception as exc:
         logger.exception("Creator job %s failed", job_id)
