@@ -518,7 +518,7 @@ async function loadCreatorArtifacts(jobId){
  const response=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(jobId)+'/artifacts');
  const data=await response.json();if(!response.ok)throw Error(data.detail||'Preview link unavailable');
  const assets=data.artifacts||{};
- if(assets.video){creatorPreview.src=assets.video;creatorPreview.hidden=false}
+ if(assets.video&&creatorPreview.dataset.jobId!==jobId){creatorPreview.src=assets.video;creatorPreview.dataset.jobId=jobId;creatorPreview.hidden=false}
  creatorLinks.replaceChildren();
  for(const [key,url] of Object.entries(assets)){
   const link=document.createElement('a');link.className='creator-asset-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';
@@ -540,11 +540,11 @@ async function pollCreatorJob(jobId){
   setCreatorStatus('Job '+job.id+' · '+status.toUpperCase()+' · Stage: '+(job.stage||'—')+' · Attempts: '+(job.attempts||0)+(job.error?' · '+job.error:''));
   if(job.result&&job.result.title)creatorTitle.textContent=job.result.title;
   if(['awaiting_decision','draft_saved','upload_failed','upload_queued','uploading','uploaded'].includes(status)){
-   try{await loadCreatorArtifacts(jobId)}catch(error){if(status==='awaiting_decision')setCreatorStatus(creatorStatusEl.textContent+' · Preview link: '+error.message)}
+   try{if(creatorPreview.dataset.jobId!==jobId)await loadCreatorArtifacts(jobId)}catch(error){if(status==='awaiting_decision')setCreatorStatus(creatorStatusEl.textContent+' · Preview link: '+error.message)}
   }
   if(status==='awaiting_decision'){
    const approval=(job.result||{}).approval||{};
-   const due=approval.due_at?' · Decision deadline: '+new Date(approval.due_at).toLocaleTimeString():'';
+   const due=approval.auto_upload_enabled&&approval.due_at?' · Auto-upload deadline: '+new Date(approval.due_at).toLocaleTimeString():'';
    setCreatorStatus('Video ready · QA passed. Visibility: '+(approval.visibility||'private').toUpperCase()+due+(approval.auto_upload_enabled?' · 120-second auto-upload is enabled':' · Auto-upload is OFF. Choose Yes or No.'));
    scheduleCreatorPoll(jobId);
   }else if(status==='uploaded'){
@@ -565,7 +565,7 @@ creatorStartBtn.addEventListener('click',async()=>{
  if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo aur server URL save karo.');return}
  if(topic.length<3){setCreatorStatus('Video topic kam se kam 3 characters ka hona chahiye.');return}
  creatorStartBtn.disabled=true;setCreatorStatus('Creator Autopilot job queue kar rahi hoon…');
- creatorPreview.hidden=true;creatorPreview.removeAttribute('src');creatorLinks.replaceChildren();creatorTitle.textContent='';
+ creatorPreview.hidden=true;creatorPreview.removeAttribute('src');delete creatorPreview.dataset.jobId;creatorLinks.replaceChildren();creatorTitle.textContent='';
  try{
   const payload={
    topic,market:document.querySelector('#creatorMarket').value,
