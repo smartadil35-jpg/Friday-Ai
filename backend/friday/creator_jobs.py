@@ -12,6 +12,7 @@ from .auth import verify_session
 from .database import (
     creator_jobs, create_job, get_engine, get_job, json_safe_job,
     list_jobs, request_cancel, require_durable_database, utcnow,
+    record_upload_decision, youtube_connections,
 )
 
 router = APIRouter(prefix="/creator", tags=["Creator Autopilot"])
@@ -102,3 +103,56 @@ async def cancel_creator_job(job_id: str, authorization: str | None = Header(def
     if not row:
         raise HTTPException(status_code=404, detail="Creator job not found.")
     return {"job": json_safe_job(row), "message": "Cancellation requested. A running stage will stop at its next safe checkpoint."}
+
+
+
+class UploadDecisionRequest(BaseModel):
+    decision: str = Field(pattern="^(yes|no)$")
+
+
+@router.post("/jobs/{job_id}/decision")
+async def decide_creator_upload(
+    job_id: str,
+    request: UploadDecisionRequest,
+    authorization: str | None = Header(default=None),
+):
+    owner = _owner(authorization)
+    require_durable_database()
+    if request.decision == "yes":
+        with get_engine().connect() as conn:
+            connected = conn.execute(select(youtube_connections.c.owner_id).where(
+                youtube_connections.c.owner_id == owner
+            )).first()
+        if not connected:
+            raise HTTPException(status_code=409, detail="Connect your YouTube channel before approving upload.")
+    try:
+        row = record_upload_decision(job_id, owner, request.decision)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not row:
+        raise HTTPException(status_code=404, detail="Creator job not found.")
+    if request.decision == "yes":
+        message = "Upload approved. The worker will upload the finished video."
+    elif row["status"] == "uploading":
+        message = "Upload cancellation requested. If YouTube has already accepted the video, it cannot be withdrawn automatically."
+    else:
+        message = "Upload cancelled. The finished video remains saved as a draft."
+    return {"job": json_safe_job(row), "message": message}
+
+
+@router.get("/jobs/{job_id}/artifacts")
+async def get_creator_artifacts(job_id: str, authorization: str | None = Header(default=None)):
+    owner = _owner(authorization)
+    require_durable_database()
+    row = get_job(job_id, owner)
+    if not row:
+        raise HTTPException(status_code=404, detail="Creator job not found.")
+    keys = (row.get("result_json") or {}).get("artifacts") or {}
+    if not keys:
+        raise HTTPException(status_code=409, detail="This job does not have finished media artifacts.")
+    from .creator_storage import presigned_url
+    try:
+        urls = {name: presigned_url(key, 86400) for name, key in keys.items()}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not create temporary media links. Check artifact storage.") from exc
+    return {"job_id": job_id, "expires_in_seconds": 86400, "artifacts": urls}

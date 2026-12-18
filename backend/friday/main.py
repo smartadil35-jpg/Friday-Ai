@@ -65,11 +65,23 @@ async def limit_expensive_requests(request, call_next):
         if not verify_session(token):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=401, content={"detail": "Login required or session expired."})
-    if request.url.path not in _RATE_LIMIT_PATHS:
+    rate_limited = request.url.path in _RATE_LIMIT_PATHS or any(
+        request.url.path.startswith(prefix + "/")
+        for prefix in ("/creator/jobs", "/youtube")
+    )
+    if not rate_limited:
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
+    path = request.url.path
+    if path.startswith("/creator/jobs"):
+        rate_scope = "creator"
+    elif path.startswith("/youtube"):
+        rate_scope = "youtube"
+    else:
+        rate_scope = path
+    rate_key = client_ip + ":" + rate_scope
     now = time.monotonic()
-    recent = _request_times[client_ip]
+    recent = _request_times[rate_key]
     while recent and now - recent[0] >= _RATE_LIMIT_WINDOW_SECONDS:
         recent.popleft()
     if len(recent) >= _RATE_LIMIT_MAX_REQUESTS:
@@ -291,10 +303,13 @@ async def chat(request: ChatRequest):
     # GPT-6.2 on OpenAI Chat Completions does not accept temperature or
     # top_p; use max_completion_tokens there. Keep max_tokens for the
     # OpenRouter free-model endpoints, which use the OpenAI-compatible form.
+    # The Creator pipeline needs structured scene JSON; give only that
+    # specialist a larger response budget for 20–180 second jobs.
+    completion_budget = 4000 if agent_id == "youtube" else 1200
     if use_free_router:
-        payload_base["max_tokens"] = 1200
+        payload_base["max_tokens"] = completion_budget
     else:
-        payload_base["max_completion_tokens"] = 1200
+        payload_base["max_completion_tokens"] = completion_budget
     reply = None
     used_model = LLM_MODEL
     last_error = None

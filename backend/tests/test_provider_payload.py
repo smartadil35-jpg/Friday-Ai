@@ -37,7 +37,7 @@ class FakeAsyncClient:
         return FakeResponse()
 
 
-def run_chat_with_stub(monkeypatch, base_url, model):
+def run_chat_with_stub(monkeypatch, base_url, model, agent="general"):
     captured = []
     monkeypatch.setattr(main, "LLM_API_KEY", "test-provider-key")
     monkeypatch.setattr(main, "LLM_BASE_URL", base_url)
@@ -51,7 +51,7 @@ def run_chat_with_stub(monkeypatch, base_url, model):
     main._request_times.clear()
     response = TestClient(main.app).post(
         "/chat",
-        json={"message": "Hello Friday", "agent": "general"},
+        json={"message": "Hello Friday", "agent": agent},
         headers=auth_headers(monkeypatch),
     )
     assert response.status_code == 200, response.text
@@ -101,3 +101,15 @@ def test_friday_persona_addresses_owner_as_boss_and_matches_language(monkeypatch
     assert "FRIDAY has a feminine persona" in system_prompt
     assert "main karti hoon" in system_prompt
     assert "Never use masculine self-reference" in system_prompt
+
+
+
+def test_youtube_creator_agent_has_larger_json_completion_budget(monkeypatch):
+    payload = run_chat_with_stub(
+        monkeypatch,
+        "https://openrouter.ai/api/v1",
+        "openrouter/free",
+        agent="youtube",
+    )
+    assert payload["max_tokens"] == 4000
+    assert "max_completion_tokens" not in payload
