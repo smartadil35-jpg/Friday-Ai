@@ -72,8 +72,16 @@ async def limit_expensive_requests(request, call_next):
     if not rate_limited:
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
+    path = request.url.path
+    if path.startswith("/creator/jobs"):
+        rate_scope = "creator"
+    elif path.startswith("/youtube"):
+        rate_scope = "youtube"
+    else:
+        rate_scope = path
+    rate_key = client_ip + ":" + rate_scope
     now = time.monotonic()
-    recent = _request_times[client_ip]
+    recent = _request_times[rate_key]
     while recent and now - recent[0] >= _RATE_LIMIT_WINDOW_SECONDS:
         recent.popleft()
     if len(recent) >= _RATE_LIMIT_MAX_REQUESTS:
