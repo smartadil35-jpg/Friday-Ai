@@ -245,6 +245,28 @@ def _ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def _check_renderer() -> None:
+    try:
+        result = subprocess.run(
+            [_ffmpeg(), "-hide_banner", "-encoders"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError("Bundled FFmpeg could not start. Check the worker build.") from exc
+    encoders = result.stdout + result.stderr
+    if result.returncode != 0 or "libx264" not in encoders or " aac " not in encoders:
+        raise RuntimeError("FFmpeg must provide the libx264 video and AAC audio encoders.")
+
+
+async def _check_voice(voice: str, destination: Path) -> None:
+    try:
+        await edge_tts.Communicate("FRIDAY voice preflight check.", voice=voice).save(str(destination))
+    except Exception as exc:
+        raise RuntimeError("Neural voice preflight failed. Check worker internet access and FRIDAY_TTS_VOICE.") from exc
+    if not destination.is_file() or destination.stat().st_size < 500:
+        raise RuntimeError("Neural voice preflight returned an empty audio file.")
+
+
 def _run_ffmpeg(args: list[str]) -> None:
     completed = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", *args],
                                capture_output=True, text=True, timeout=1200)
@@ -347,7 +369,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
         raise RuntimeError("Creator job is missing a valid topic.")
     provider = _provider_name()
     from . import creator_storage
-    creator_storage._settings()
+    creator_storage.assert_bucket_access()
     if not TAVILY_API_KEY:
         raise RuntimeError("TAVILY_API_KEY is missing; research is required before generation.")
     output_format = str(request.get("format") or "short")
@@ -359,12 +381,21 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
 
     with tempfile.TemporaryDirectory(prefix="friday-creator-") as temp_dir:
         work = Path(temp_dir)
+        set_stage("preflight")
+        _check_renderer()
+        voice = _voice_for(str(request.get("language") or "Hindi/Hinglish"))
+        asyncio.run(_check_voice(voice, work / "voice-preflight.mp3"))
         set_stage("researching")
         sources = asyncio.run(_research(topic, str(request.get("market") or "general"),
                                         str(request.get("audience") or "India")))
         checkpoint()
         set_stage("scripting", {"sources": sources})
         script = _make_script(topic, request, sources)
+        checkpoint()
+        set_stage("script_quality_check")
+        script_qa = _qa_review(script, sources, {"stage": "pre_render", "rendered": False})
+        if not script_qa["passed"]:
+            raise RuntimeError("Script quality review blocked video generation: " + json.dumps(script_qa.get("issues", []))[:1000])
         checkpoint()
 
         max_clip = 12 if provider == "agnes" else 30
@@ -403,7 +434,6 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
             set_stage("generating_scenes", {"completed_scenes": index})
 
         set_stage("voice_and_captions")
-        voice = _voice_for(str(request.get("language") or "Hindi/Hinglish"))
         rendered, subtitles, cursor = [], [], 0.0
         for index, (scene, raw) in enumerate(zip(scenes, raw_clips), start=1):
             checkpoint()
@@ -445,7 +475,7 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
                   "audio_stream": "Audio:" in probe, "captions_burned_in": True,
                   "decode_test": "passed" if decode.returncode == 0 else "failed",
                   "thumbnail": "pending"}
-        if decode.returncode or not report["video_stream"] or not report["audio_stream"] or duration < 15:
+        if decode.returncode or not report["video_stream"] or not report["audio_stream"] or duration < max(15, target * 0.5) or duration > target * 1.6:
             raise RuntimeError("Media QA failed: video/audio stream, duration or decode validation failed.")
 
         thumbnail = work / "thumbnail.jpg"
@@ -464,9 +494,15 @@ def run(*, job: dict, set_stage, checkpoint, heartbeat) -> dict:
 
         set_stage("quality_check")
         report["thumbnail"] = "passed" if thumbnail.stat().st_size > 1000 else "failed"
-        qa = _qa_review(script, sources, report)
-        if not qa["passed"] or report["thumbnail"] == "failed":
-            raise RuntimeError("Quality review blocked publication: " + json.dumps(qa.get("issues", []))[:1000])
+        if report["thumbnail"] == "failed":
+            raise RuntimeError("Media QA failed: thumbnail could not be generated.")
+        qa = {
+            "passed": bool(script_qa["passed"]),
+            "summary": "Script passed factual/editorial review; rendered media passed technical checks.",
+            "script_review": script_qa,
+            "media_checks": report,
+            "warnings": list(script_qa.get("warnings") or []),
+        }
 
         set_stage("packaging")
         job_id = str(job["id"])
