@@ -697,6 +697,28 @@ class MainActivity : AppCompatActivity() {
     private fun exportSelectedVideo() {
         val uri = selectedUri
         if (uri == null) { status.text = "Pehle Gallery se video select karo."; return }
+        val safety = FridayPhoneSafety.check(this)
+        if (!safety.allowed) {
+            status.text = safety.message
+            Toast.makeText(this, safety.message, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (safety.warning.isNotBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("FRIDAY • Phone safety")
+                .setMessage(safety.warning + "\n\nExport phir bhi shuru karna hai?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Continue") { _, _ -> startSafeVideoExport(uri) }
+                .show()
+            return
+        }
+        startSafeVideoExport(uri)
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun startSafeVideoExport(uri: android.net.Uri) {
+        val safety = FridayPhoneSafety.check(this)
+        if (!safety.allowed) { status.text = safety.message; return }
         val workDir = getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir
         val tempFile = File(workDir, "friday_export_${System.currentTimeMillis()}.mp4")
         status.text = "Video export ho raha hai. App band mat karo."
