@@ -42,10 +42,11 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
     "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
+    "/github/video-jobs", "/github/video-jobs/latest",
 }
 _AUTH_PATHS = {
     "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
+    "/trading/research-script", "/trading/research-sources", "/github/video-jobs", "/github/video-jobs/latest", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
@@ -945,3 +946,104 @@ from .creator_jobs import router as creator_jobs_router
 from .youtube_oauth import router as youtube_router
 app.include_router(creator_jobs_router)
 app.include_router(youtube_router)
+
+
+class GitHubVideoJobRequest(BaseModel):
+    market: str = Field(default="gold", pattern="^(gold|nasdaq)$")
+    title: str = Field(default="", max_length=120)
+    captions: str = Field(default="", max_length=1800)
+    narration: str = Field(default="", max_length=2500)
+    duration: int = Field(default=30, ge=20, le=45)
+
+
+GITHUB_REPOSITORY = "smartadil35-jpg/Friday-Ai"
+GITHUB_VIDEO_WORKFLOW = "render-trading-short.yml"
+
+
+@app.post("/github/video-jobs")
+async def create_github_video_job(request: GitHubVideoJobRequest):
+    """Dispatch the free GitHub Actions CPU renderer; no external video API."""
+    token = os.getenv("FRIDAY_GITHUB_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(
+            status_code=503,
+            detail="GitHub render is not connected yet. Add FRIDAY_GITHUB_TOKEN to the FRIDAY backend environment with Actions:write permission."
+        )
+    payload = {
+        "ref": "main",
+        "inputs": {
+            "market": request.market,
+            "title": request.title,
+            "captions": request.captions,
+            "narration": request.narration,
+            "duration": str(request.duration),
+        },
+    }
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post(
+                f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/workflows/{GITHUB_VIDEO_WORKFLOW}/dispatches",
+                json=payload, headers=headers,
+            )
+        if response.status_code == 204:
+            return {
+                "status": "queued",
+                "engine": "github-actions-cpu",
+                "workflow": GITHUB_VIDEO_WORKFLOW,
+                "message": "Free CPU render queued on GitHub Actions. This workflow creates a 720x1280 educational motion-graphics Short, Hindi voice and thumbnail; it is not a generative 3D video model.",
+                "check_url": f"https://github.com/{GITHUB_REPOSITORY}/actions/workflows/{GITHUB_VIDEO_WORKFLOW}",
+            }
+        if response.status_code in (401, 403):
+            raise HTTPException(status_code=503, detail="GitHub rejected the server token or it lacks Actions:write permission.")
+        if response.status_code == 404:
+            raise HTTPException(status_code=503, detail="GitHub workflow was not found or the token cannot access the repository.")
+        logger.warning("GitHub workflow dispatch failed HTTP %s", response.status_code)
+        raise HTTPException(status_code=502, detail=f"GitHub workflow dispatch failed (HTTP {response.status_code}).")
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="GitHub dispatch timed out. Check Actions before submitting again.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not connect to GitHub Actions.") from exc
+
+
+@app.get("/github/video-jobs/latest")
+async def latest_github_video_job():
+    """Return the latest render run without exposing the GitHub token."""
+    token = os.getenv("FRIDAY_GITHUB_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=503, detail="GitHub render is not connected. Configure FRIDAY_GITHUB_TOKEN on the backend.")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/workflows/{GITHUB_VIDEO_WORKFLOW}/runs",
+                params={"branch": "main", "event": "workflow_dispatch", "per_page": 1},
+                headers=headers,
+            )
+            response.raise_for_status()
+            data = response.json()
+        runs = data.get("workflow_runs") or []
+        if not runs:
+            return {"status": "not_started", "message": "No GitHub render job has been started yet."}
+        run = runs[0]
+        return {
+            "status": run.get("status"),
+            "conclusion": run.get("conclusion"),
+            "run_number": run.get("run_number"),
+            "created_at": run.get("created_at"),
+            "updated_at": run.get("updated_at"),
+            "run_url": run.get("html_url"),
+            "artifacts_url": run.get("artifacts_url"),
+        }
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"Could not read GitHub render status (HTTP {exc.response.status_code}).") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Could not retrieve GitHub render status.") from exc
