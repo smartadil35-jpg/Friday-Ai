@@ -704,7 +704,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (safety.warning.isNotBlank()) {
-            AlertDialog.Builder(this)
+            android.app.AlertDialog.Builder(this)
                 .setTitle("FRIDAY • Phone safety")
                 .setMessage(safety.warning + "\n\nExport phir bhi shuru karna hai?")
                 .setNegativeButton("Cancel", null)
