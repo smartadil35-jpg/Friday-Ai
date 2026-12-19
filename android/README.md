@@ -34,6 +34,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Trim start/end, mute original audio, export at original/720p/480p resolution.
 - Keep original ratio or centre-crop to Shorts 9:16, YouTube 16:9 or Square 1:1.
 - Export MP4 to Movies/FRIDAY.
+- Before on-device export, FRIDAY checks Android thermal status and battery level: it blocks export when thermal status is moderate or higher, or battery is below 15% while unplugged; it asks for confirmation at 15–24% and warns on light thermal throttling. Android thermal reporting varies by device and is not an exact surface-temperature reading; this is a conservative guard, not a guarantee against all heating.
 - AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. FRIDAY writes every generation prompt for a 10-second scene and precise natural lip-sync when dialogue is present. Agnes and KIE receive a 10-second duration parameter. CogVideoX Flash does not accept a duration field in this integration, so its actual clip length may be provider-controlled. KIE Grok Imagine uses 480p by default; check provider quotas and credits before generating.
 
 ## Install and validation status
