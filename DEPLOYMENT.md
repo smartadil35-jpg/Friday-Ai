@@ -113,3 +113,18 @@ Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creat
 - TTS uses Edge neural speech and requires outbound internet from the worker.
 - Agnes is rate-limited by the existing adapter (one generation request per minute). Multi-scene jobs can take several minutes.
 - This pipeline is implemented and covered by automated tests, but a live end-to-end generation/upload still requires real Render secrets, bucket configuration, connected YouTube channel, provider quota and a human test upload. Do not treat CI as proof that the user's live service is configured.
+
+
+## GitHub Free CPU video renderer connection
+
+The Android Video Studio's GitHub Free CPU Video Render action calls the authenticated FRIDAY backend. The GitHub token is used only by the backend; never put it in Android, GitHub source files, or a browser.
+
+1. Create a GitHub fine-grained personal access token restricted to `smartadil35-jpg/Friday-Ai`.
+2. Grant repository **Actions: Read and write** permission only; do not grant broader repository permissions.
+3. In the Render `friday-ai-api` web service Environment, set `FRIDAY_GITHUB_TOKEN` to that token. The Render Blueprint declares it as a secret prompt (`sync: false`). Do not add it to the background worker.
+4. Redeploy the web service after setting the variable.
+5. In FRIDAY Android Video Studio, open **GitHub Free CPU Video Render**, enter the HTTPS Render API URL and FRIDAY login, choose Gold or NASDAQ education, add a title/captions/narration, then submit.
+6. Open the returned GitHub Actions link. Download the `friday-trading-short` artifact when the workflow succeeds. It contains an MP4 and thumbnail; Actions artifact retention is 7 days.
+7. If dispatch returns a permission error, confirm the token is scoped to this repository and has Actions read/write permission. If it returns a missing-token error, set `FRIDAY_GITHUB_TOKEN` on the Render web service and redeploy.
+
+This is a **free GitHub-hosted CPU motion-graphics renderer**, not an AI 3D/cinematic video generator. It produces a 720×1280 educational Short with Hindi neural voice and a thumbnail. GitHub runner availability, workflow quotas, and artifact retention are controlled by GitHub.
