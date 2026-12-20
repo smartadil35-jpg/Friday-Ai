@@ -20,6 +20,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.content.IntentFilter
 import android.net.Uri
+import android.provider.ContactsContract
 import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.core.content.ContextCompat
@@ -35,6 +36,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var consecutiveSpeechErrors = 0
     private var commandExpiresAt = 0L
     private var activeSpeechText: String = ""
+    private data class VoiceContact(val name: String, val number: String)
+    private var pendingCallContact: VoiceContact? = null
+    private var pendingCallExpiresAt = 0L
 
     private val languageIndex: Int
         get() = getSharedPreferences("friday_voice", MODE_PRIVATE).getInt("language_index", 0).coerceIn(0, 3)
@@ -215,14 +219,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("Command window expired. Say Friday again.")
                 return
             }
-            runCommand(phrase)
+            dispatchRecognizedCommand(phrase)
             return
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
         val command = phrase.substringAfter(wakeWord).trim().trimStart(',', '.', ' ')
         if (command.isNotBlank()) {
-            runCommand(command)
+            dispatchRecognizedCommand(command)
         } else {
             commandMode = true
             commandExpiresAt = android.os.SystemClock.elapsedRealtime() + 15_000L
@@ -258,30 +262,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "open agent network", "agent network", "error monitor", "system diagnostics",
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
-            // Camera close must be checked before the generic camera-open matcher.
-            listOf("close camera", "quit camera", "exit camera", "camera close", "camera close karo", "camera band", "camera band karo", "camera band kar do", "कैमरा बंद", "कैमरा बंद करो", "کیمرا بند", "کیمرا بند کرو").any { phrase.contains(it) } ->
-                closeCameraFromRecents()
-            // Closing an app means dismissing its task from Android Recents via the user-enabled Accessibility Service.
-            listOf("close whatsapp", "quit whatsapp", "exit whatsapp", "whatsapp band", "whatsapp band karo", "बंद व्हाट्सएप", "واٹس ایپ بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.whatsapp", "WhatsApp")
-            listOf("close youtube", "quit youtube", "exit youtube", "youtube band", "youtube band karo", "यूट्यूब बंद", "یوٹیوب بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.google.android.youtube", "YouTube")
-            listOf("close chrome", "quit chrome", "exit chrome", "chrome band", "browser band", "क्रोम बंद", "کروم بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.google.android.chrome", "Chrome")
-            listOf("close instagram", "quit instagram", "exit instagram", "instagram band", "इंस्टाग्राम बंद", "انسٹاگرام بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.instagram.android", "Instagram")
-            listOf("close maps", "quit maps", "maps band", "maps band karo", "मैप्स बंद", "میپس بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.google.android.apps.maps", "Maps")
-            listOf("close gmail", "quit gmail", "gmail band", "जीमेल बंद", "جی میل بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("com.google.android.gm", "Gmail")
-            listOf("close telegram", "quit telegram", "telegram band", "टेलीग्राम बंद", "ٹیلیگرام بند").any { phrase.contains(it) } ->
-                closeAppFromRecents("org.telegram.messenger", "Telegram")
+            // Standard Android apps cannot dismiss other apps or synthesize system Back/Recents.
+            listOf("close whatsapp", "close youtube", "close chrome", "close instagram", "close facebook",
+                "close maps", "close gmail", "close telegram", "close camera", "whatsapp band", "youtube band",
+                "instagram band", "facebook band", "camera band", "व्हाट्सएप बंद", "इंस्टाग्राम बंद").any { phrase.contains(it) } ->
+                say("Android security doosri apps ko force-close karne nahi deti. App switcher se manually close karo.")
             listOf("home screen", "go home", "press home", "होम स्क्रीन", "ہوم اسکرین").any { phrase.contains(it) } ->
-                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME, "Home screen opened.")
-            listOf("go back", "press back", "back button", "वापस जाओ", "پیچھے جاؤ").any { phrase.contains(it) } ->
-                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK, "Going back.")
-            listOf("open recents", "recent apps", "show recent apps", "रीसेंट ऐप्स", "حالیہ ایپس").any { phrase.contains(it) } ->
-                performPhoneAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS, "Recent apps opened.")
+                openHomeScreen()
+            listOf("go back", "press back", "back button", "वापस जाओ", "پیچھے جاؤ",
+                "open recents", "recent apps", "show recent apps", "रीसेंट ऐप्स", "حالیہ ایپس").any { phrase.contains(it) } ->
+                say("Back aur Recents ko doosri apps ke upar control karna Android normal apps ko allow nahi karta. Phone ke system buttons use karo.")
+            extractWhatsAppContactName(phrase) != null ->
+                openWhatsAppChatForContact(extractWhatsAppContactName(phrase)!!)
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
                 openApp("com.whatsapp", "Opening WhatsApp.")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
@@ -296,6 +288,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
+            listOf("facebook", "फेसबुक", "فیس بک").any { phrase.contains(it) } ->
+                openFacebook()
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
                 openApp("com.google.android.youtube", "Opening YouTube.")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } ->
@@ -320,6 +314,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
                 openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Dialer opened. Review the number and tap call yourself.")
             }
+            extractCallContactName(phrase) != null ->
+                requestCallByContactName(extractCallContactName(phrase)!!)
             listOf("flashlight on", "torch on", "टॉर्च चालू", "لائٹ آن").any { phrase.contains(it) } ->
                 setFlashlight(true)
             listOf("flashlight off", "torch off", "टॉर्च बंद", "لائٹ بند").any { phrase.contains(it) } ->
@@ -351,11 +347,171 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun dispatchRecognizedCommand(command: String) {
+        if (pendingCallContact != null) {
+            handlePendingCallConfirmation(command)
+            return
+        }
+        runCommand(command)
+    }
+
+    private fun normalizeContactName(value: String): String =
+        value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+
+    private fun extractCallContactName(phrase: String): String? {
+        val text = phrase.trim()
+        val match = Regex("""^(?:please\s+)?(?:call|phone|dial|ring|कॉल|फोन)\s+(?:to\s+)?(.+)$""", RegexOption.IGNORE_CASE)
+            .find(text)
+        val nameFirst = Regex("""^(.+?)\s+(?:ko\s+)?(?:call|phone|dial|ring)(?:\s+(?:karo|kar do|lagao))?$""", RegexOption.IGNORE_CASE)
+            .find(text)
+        var name = (match?.groupValues?.get(1) ?: nameFirst?.groupValues?.get(1) ?: return null).trim()
+        listOf(" kar do", " karo", " lagao", " please", " now", " ko").forEach { suffix ->
+            if (name.endsWith(suffix, ignoreCase = true)) name = name.dropLast(suffix.length).trim()
+        }
+        if (name.isBlank() || name.matches(Regex("""[+0-9][0-9 +()\-]{5,}"""))) return null
+        return name
+    }
+
+    private fun extractWhatsAppContactName(phrase: String): String? {
+        val text = phrase.trim()
+        var name = when {
+            text.startsWith("whatsapp message to ") -> text.removePrefix("whatsapp message to ")
+            text.startsWith("message on whatsapp to ") -> text.removePrefix("message on whatsapp to ")
+            text.startsWith("whatsapp chat with ") -> text.removePrefix("whatsapp chat with ")
+            text.startsWith("whatsapp to ") -> text.removePrefix("whatsapp to ")
+            text.startsWith("whatsapp ") -> text.removePrefix("whatsapp ")
+            else -> return null
+        }.trim()
+        listOf(" kar do", " karo", " bhejo", " message", " msg", " chat", " ko").forEach { suffix ->
+            if (name.endsWith(suffix, ignoreCase = true)) name = name.dropLast(suffix.length).trim()
+        }
+        if (name.isBlank() || name in setOf("open", "kholo", "khol do", "app")) return null
+        return name
+    }
+
+    private fun findVoiceContacts(query: String): List<VoiceContact> {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            say("Contacts permission abhi nahi mili. FRIDAY app kholo aur Enable contact and calling voice control dabao.")
+            return emptyList()
+        }
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        val all = mutableListOf<VoiceContact>()
+        runCatching {
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                null,
+                null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+            )?.use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val contactName = cursor.getString(nameIndex)?.trim().orEmpty()
+                    val number = cursor.getString(numberIndex)?.trim().orEmpty()
+                    if (contactName.isNotBlank() && number.isNotBlank()) all.add(VoiceContact(contactName, number))
+                }
+            }
+        }.onFailure { error ->
+            FridaySystemMonitor.recordError("Contact lookup", error.message ?: "Contacts provider query failed.")
+        }
+        val normalized = normalizeContactName(query)
+        if (normalized.isBlank()) return emptyList()
+        val exact = all.filter { normalizeContactName(it.name) == normalized }
+        val candidates = if (exact.isNotEmpty()) exact else all.filter {
+            val contactName = normalizeContactName(it.name)
+            contactName.contains(normalized) || normalized.contains(contactName)
+        }
+        return candidates.distinctBy { it.name + "|" + it.number.filter(Char::isDigit) }.take(6)
+    }
+
+    private fun requestCallByContactName(name: String) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            say("Contacts permission chahiye. FRIDAY app mein Phone Shortcuts se contact calling enable karo.")
+            return
+        }
+        val matches = findVoiceContacts(name)
+        when {
+            matches.isEmpty() -> say("Boss, $name naam ka contact nahi mila. Saved full name ke saath dobara bolo.")
+            matches.size > 1 -> say("Boss, $name ke multiple matches mile. Contact ka poora saved name bolo.")
+            else -> {
+                pendingCallContact = matches.first()
+                pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
+                val contact = matches.first()
+                val lastFour = contact.number.filter(Char::isDigit).takeLast(4)
+                say("Boss, ${contact.name}, number ke aakhri chaar ank $lastFour hain. Kya call karun? Friday confirm call ya Friday cancel call bolo.")
+            }
+        }
+    }
+
+    private fun handlePendingCallConfirmation(phrase: String) {
+        val contact = pendingCallContact ?: return
+        if (android.os.SystemClock.elapsedRealtime() > pendingCallExpiresAt) {
+            pendingCallContact = null
+            say("Call confirmation expire ho gaya. Contact ka naam dobara bolo.")
+            return
+        }
+        val command = phrase.lowercase(Locale.ROOT).trim()
+        val cancel = listOf("cancel", "cancel call", "no", "nahi", "nahin", "mat karo", "रद्द", "नहीं")
+            .any { command.contains(it) }
+        val confirm = listOf("confirm", "confirm call", "yes", "haan", "han", "ha", "call karo", "kar do", "करो", "हाँ")
+            .any { command.contains(it) }
+        when {
+            cancel -> {
+                pendingCallContact = null
+                say("Theek hai Boss, call cancel kar diya.")
+            }
+            confirm -> {
+                pendingCallContact = null
+                val number = contact.number
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+                    openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:$number")), "Calling ${contact.name}.")
+                } else {
+                    openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Phone permission nahi mili, dialer khol diya hai. Call button tum dabao.")
+                }
+            }
+            else -> say("Boss, please Friday confirm call ya Friday cancel call bolo.")
+        }
+    }
+
+    private fun openWhatsAppChatForContact(name: String) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            say("WhatsApp par saved contact dhoondhne ke liye FRIDAY app mein contacts permission enable karo.")
+            return
+        }
+        val matches = findVoiceContacts(name)
+        when {
+            matches.isEmpty() -> say("$name naam ka saved contact nahi mila.")
+            matches.size > 1 -> say("$name ke multiple contacts mile. Poora saved name bolo.")
+            else -> {
+                var digits = matches.first().number.filter(Char::isDigit)
+                if (digits.length == 10) digits = "91$digits"
+                else if (digits.length == 11 && digits.startsWith("0")) digits = digits.drop(1)
+                if (digits.length !in 11..15) {
+                    say("Is contact ka WhatsApp number format samajh nahi aaya.")
+                    return
+                }
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits"))
+                if (packageManager.getLaunchIntentForPackage("com.whatsapp") != null) intent.setPackage("com.whatsapp")
+                openIntent(intent, "WhatsApp chat ${matches.first().name} ke liye khol rahi hoon.")
+            }
+        }
+    }
+
+    private fun openHomeScreen() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        openIntent(home, "Home screen khol rahi hoon.")
+    }
+
     private fun capabilitiesReply(): String = when (languageIndex) {
-        1 -> "मैं FRIDAY हूँ, Boss। मैं समर्थित apps खोल सकती हूँ और Android permissions मिलने पर Home, Back, Recents, notifications, brightness, volume, flashlight, screenshot और visible screen controls में मदद कर सकती हूँ। AI Brain login और internet के साथ सवालों के जवाब और multi-turn बातचीत कर सकती हूँ। Video Studio में permission मिलने पर latest accessible Gallery video select करके trim, mute, crop और export कर सकती हूँ। Configured AI provider होने पर छोटे video clips generate कर सकती हूँ। Agent Network में research, coding, YouTube और दूसरे specialist profiles उपलब्ध हैं; ये अभी independent autonomous servers नहीं हैं। Direct YouTube auto-upload और पूरा automatic video production अभी connected नहीं है। कुछ कामों के लिए permissions, backend login और provider keys चाहिए।"
-        2 -> "میں FRIDAY ہوں، Boss۔ میں supported apps کھول سکتی ہوں اور Android permissions کے ساتھ Home، Back، Recents، notifications، brightness، volume، flashlight، screenshot اور visible screen controls میں مدد کر سکتی ہوں۔ AI Brain login اور internet کے ساتھ سوالات کے جواب اور multi-turn گفتگو کر سکتی ہوں۔ Video Studio میں اجازت ملنے پر Gallery کی latest accessible video select کرکے trim، mute، crop اور export کر سکتی ہوں۔ Configured AI provider ہو تو مختصر video clips generate کر سکتی ہوں۔ Agent Network میں research، coding، YouTube اور دوسرے specialist profiles موجود ہیں؛ یہ ابھی الگ autonomous servers نہیں ہیں۔ Direct YouTube auto-upload اور مکمل automatic video production ابھی connected نہیں۔ کچھ کاموں کے لیے permissions، backend login اور provider keys درکار ہیں۔"
-        3 -> "I am FRIDAY, Boss. I can open supported apps and, with Android permissions, help with brightness, volume and flashlight. With AI Brain login and internet, I can answer questions and continue multi-turn conversations. Video Studio can select the latest accessible Gallery video after you grant media permission, then trim, mute, crop and export it. With a configured AI provider, I can generate short clips. Agent Network includes research, coding, YouTube and other specialist profiles; they are not independent autonomous servers yet. Direct YouTube auto-upload and fully automatic video production are not connected. Some features require Android permissions, backend login and provider API keys."
-        else -> "Main FRIDAY hoon, Boss. Main supported apps khol sakti hoon aur Android permissions ke saath brightness, volume aur flashlight mein help kar sakti hoon. AI Brain login aur internet ke saath sawalon ke jawab aur multi-turn conversation kar sakti hoon. Video Studio mein tumhare select kiye video ko trim, mute, crop aur export kar sakti hoon. Configured AI provider ho to short video clips generate kar sakti hoon. Agent Network mein research, coding, YouTube aur doosre specialist profiles hain; ye abhi alag autonomous servers nahi hain. Direct YouTube auto-upload aur full automatic video production abhi connected nahi hai. Kuch features ke liye Android permissions, backend login aur provider API keys chahiye."
+        1 -> "मैं FRIDAY हूँ, Boss। मैं WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail और Telegram खोल सकती हूँ। Contacts permission मिलने पर saved contact के नाम से WhatsApp chat खोल सकती हूँ और call के लिए contact खोज सकती हूँ। Call करने से पहले नाम और नंबर के आखिरी चार अंक बताकर confirmation लूँगी। Home screen, brightness, volume और flashlight भी control कर सकती हूँ। Android security के कारण दूसरी apps को force-close या उनके ऊपर system Back/Recents control नहीं कर सकती। AI Brain और Video Studio के लिए configured backend/provider चाहिए।"
+        2 -> "میں FRIDAY ہوں، Boss۔ میں WhatsApp، Instagram، Facebook، YouTube، Maps، Gmail اور Telegram کھول سکتی ہوں۔ Contacts permission کے بعد saved contact کے نام سے WhatsApp chat کھول سکتی ہوں اور call کے لیے contact تلاش کر سکتی ہوں۔ Call سے پہلے نام اور نمبر کے آخری چار ہندسے بتا کر confirmation لوں گی۔ Home screen، brightness، volume اور flashlight بھی control کر سکتی ہوں۔ Android security کی وجہ سے دوسری apps کو force-close یا ان کے اوپر system Back/Recents control نہیں کر سکتی۔ AI Brain اور Video Studio کے لیے configured backend/provider چاہیے۔"
+        3 -> "I can open WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail and Telegram. With Contacts permission, I can find a saved contact by name, open their WhatsApp chat, and place a call after speaking the contact name and last four digits and getting your confirmation. I can open the Home screen and control brightness, volume and flashlight where Android permissions allow. Android does not let a normal app force-close other apps or control system Back/Recents. AI Brain and video generation require a configured backend and providers."
+        else -> "Main WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail aur Telegram khol sakti hoon. Contacts permission dene par saved contact ke naam se WhatsApp chat khol sakti hoon aur call se pehle naam aur number ke aakhri chaar ank batakar tumhari confirmation leti hoon. Home screen, brightness, volume aur flashlight control kar sakti hoon. Android security ke karan doosri apps force-close ya system Back/Recents control nahi kar sakti. AI Brain aur video generation ke liye configured backend aur providers chahiye."
     }
 
     private fun openWifiPanel() {
@@ -435,32 +591,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }.onFailure { say("Flashlight control failed.") }
     }
 
-    private fun closeAppFromRecents(packageName: String, appLabel: String) {
-        val installedLabel = runCatching {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-        }.getOrDefault(appLabel)
-        val requested = FridayAccessibilityService.requestCloseApp(installedLabel) { success ->
-            android.os.Handler(mainLooper).post {
-                say(if (success) "$appLabel ko Recent Apps se hata diya." else
-                    "$appLabel ka card Recents mein nahi mila. Recent Apps kholkar manually swipe karo.")
-            }
-        }
-        if (!requested) {
-            say("App close control ke liye FRIDAY Accessibility permission enable karo. Main settings khol rahi hoon.")
-            val settings = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { startActivity(settings) }
-        }
-    }
-
-    private fun performPhoneAction(action: Int, successReply: String) {
-        if (!FridayAccessibilityService.performPhoneAction(action)) {
-            say("Phone navigation ke liye FRIDAY Accessibility permission enable karo. Main settings khol rahi hoon.")
-            runCatching {
-                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        } else say(successReply)
+    private fun openFacebook() {
+        val facebookIntent = packageManager.getLaunchIntentForPackage("com.facebook.katana")
+            ?: packageManager.getLaunchIntentForPackage("com.facebook.lite")
+        if (facebookIntent == null) say("Facebook app installed nahi hai.")
+        else openIntent(facebookIntent, "Opening Facebook.")
     }
 
     private fun openApp(pkg: String, reply: String) {
@@ -488,30 +623,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }.onFailure { error ->
             FridaySystemMonitor.recordError("Open app command", error.message ?: "Android blocked the requested app launch.")
             say("Android ne background se app kholne ki permission nahi di. FRIDAY ko screen par lao aur command dobara bolo.")
-        }
-    }
-
-    private fun closeCameraFromRecents() {
-        val cameraIntent = Intent("android.media.action.IMAGE_CAPTURE")
-        val cameraPackage = packageManager.resolveActivity(cameraIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName
-        val cameraLabel = cameraPackage?.let { pkg ->
-            runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-            }.getOrNull()
-        } ?: "Camera"
-        val requested = FridayAccessibilityService.requestCloseApp(cameraLabel) { success ->
-            android.os.Handler(mainLooper).post {
-                say(if (success) "Camera band kar diya." else
-                    "Camera ka card Recents mein nahi mila. Recent Apps kholkar Camera ko swipe karo.")
-            }
-        }
-        if (!requested) {
-            say("Camera close karne ke liye FRIDAY Accessibility permission enable karo.")
-            runCatching {
-                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
         }
     }
 

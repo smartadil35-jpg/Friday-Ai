@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <!-- Contact lookup and direct calls are used only after the owner grants runtime permission. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
 
     <queries>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
@@ -14,6 +17,8 @@
         <package android:name="com.google.android.chrome"/>
         <package android:name="com.whatsapp"/>
         <package android:name="com.instagram.android"/>
+        <package android:name="com.facebook.katana"/>
+        <package android:name="com.facebook.lite"/>
         <package android:name="org.telegram.messenger"/>
         <package android:name="com.google.android.gm"/>
         <package android:name="com.android.vending"/>
@@ -38,19 +43,5 @@
             android:name=".WakeWordService"
             android:exported="false"
             android:foregroundServiceType="microphone"/>
-        <!-- Optional: user must explicitly enable this service in Android Settings.
-             It is used only for Home/Back/Recents and matching a named app card
-             in Recents after an explicit spoken close command. -->
-        <service
-            android:name=".FridayAccessibilityService"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/friday_accessibility_service"/>
-        </service>
     </application>
 </manifest>

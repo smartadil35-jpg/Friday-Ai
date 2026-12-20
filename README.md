@@ -4,14 +4,14 @@ FRIDAY is a native Android personal-assistant prototype with a FastAPI AI backen
 
 ## Android app
 
-Current source version: **0.9.29** (version code 38).
+Current source version: **0.9.31** (version code 40).
 
 Implemented native features:
 - Animated cyan HUD and FRIDAY avatar screen.
 - Tap-to-talk and microphone foreground-service wake phrase flow, subject to Android/OEM background restrictions.
 - Owner passphrase check, stored locally as a salted PBKDF2 hash. This is not speaker/voice biometric authentication.
 - Hinglish, Hindi, Urdu and English recognition choices; speech output prefers an installed female Android TTS voice. AI replies are instructed to use feminine first-person grammar in Hindi/Hinglish.
-- Supported app launches and Android phone actions through intents and an explicitly enabled Accessibility Service.
+- App launches through Android intents, local saved-contact lookup, confirmed direct calls and WhatsApp contact-chat links. No Accessibility Service is included.
 - Explicit read-screen, visible-label tap and non-password text entry; sensitive actions are blocked from voice tapping.
 - Authenticated AI Brain chat. Recent turns are kept in RAM only and shared with the voice assistant for conversational continuity.
 - Local video editing basics: choose, preview, trim, mute, crop/resize and export a video.
@@ -66,7 +66,7 @@ GitHub Actions builds a debug APK and, when signing secrets are configured, a si
 - The owner passphrase hash is stored locally; the original phrase is not stored.
 - AI chat messages and the recent in-memory context are sent to the configured backend/provider for responses. The app does not currently implement persistent personal memory.
 - Server passwords are used for sign-in and are not saved by the Android app. The short-lived bearer session is held in memory.
-- Accessibility screen access occurs only after explicit user commands; screen contents are not intentionally stored or uploaded by that service.
+- Saved contacts are queried locally only after the owner grants Contacts permission. Calls require a separate Phone permission and explicit spoken confirmation.
 - External publishing is not connected yet. The planned YouTube flow requires the owner to connect the channel and enable the narrow 120-second no-response upload policy; explicit No cancels and default visibility is Private.
 
 **Status labels matter:** CI-compiled and signature-verified does not mean real-device tested or fully production-ready. Configure the backend and test the app on the target phone before relying on it.
