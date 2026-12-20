@@ -18,7 +18,7 @@ from .agents import (
 )
 from .orchestration import build_task_plan
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, TAVILY_API_KEY
-from .auth import auth_configured, create_session, verify_login, verify_session
+from .auth import TOKEN_TTL_SECONDS, auth_configured, create_session, verify_login, verify_session
 
 logger = logging.getLogger("friday.provider")
 app = FastAPI(title="FRIDAY AI API", version="0.4.0",
@@ -114,7 +114,7 @@ async def auth_login(request: LoginRequest):
     if not verify_login(request.username, request.password):
         raise HTTPException(status_code=401, detail="Incorrect username or password.")
     return {"access_token": create_session(request.username),
-            "token_type": "bearer", "expires_in": 28800}
+            "token_type": "bearer", "expires_in": TOKEN_TTL_SECONDS}
 
 
 class ChatRequest(BaseModel):
@@ -229,7 +229,7 @@ async def system_diagnostics():
             "provider": ai_provider,
             "model": LLM_MODEL if LLM_API_KEY else None,
         },
-        "auth": {"configured": auth_configured(), "session_ttl_seconds": 28800},
+        "auth": {"configured": auth_configured(), "session_ttl_seconds": TOKEN_TTL_SECONDS},
         "agents": agents_data,
         "agent_count": len(agents_data),
         "providers": providers,
