@@ -271,14 +271,20 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun showPreviousCrashIfAvailable() {
-        val report = FridayCrashReporter.readAndClear(this) ?: return
+        val crash = FridayCrashReporter.readAndClear(this)
+        val trace = FridayCrashReporter.readTrace(this)
+        val report = listOfNotNull(
+            crash?.let { "FATAL CRASH REPORT\\n$it" },
+            trace?.let { "VOICE SERVICE TRACE\\n$it" }
+        ).joinToString("\\n\\n")
+        if (report.isBlank()) return
         android.app.AlertDialog.Builder(this)
-            .setTitle("FRIDAY crash report")
-            .setMessage("Pichhli baar FRIDAY band ho gayi thi. Ye diagnostic report developer ko exact problem pakadne mein madad karegi.\n\n$report")
-            .setPositiveButton("Copy report") { _, _ ->
+            .setTitle("FRIDAY diagnostics")
+            .setMessage("FRIDAY ke pichhle session ki diagnostic details:\\n\\n$report")
+            .setPositiveButton("Copy diagnostics") { _, _ ->
                 val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FRIDAY crash report", report))
-                Toast.makeText(this, "Crash report copied", Toast.LENGTH_SHORT).show()
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FRIDAY diagnostics", report))
+                Toast.makeText(this, "Diagnostics copied. Chat mein paste kar dena.", Toast.LENGTH_LONG).show()
             }
             .setNegativeButton("Close", null)
             .show()
