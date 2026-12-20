@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.29
+## Implemented in version 0.9.31
 
 ### Voice and AI
 - Wake phrase listener using Android SpeechRecognizer in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening.
@@ -24,10 +24,12 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 ### Supported phone actions
 - Launch YouTube, Instagram, WhatsApp, Chrome, Maps, Gmail, Telegram, Contacts and Camera (where installed).
 - Voice shortcuts: “Friday, open Video Studio” and “Friday, open Agent Network” open their corresponding FRIDAY screens.
-- Home, Back, Recents, Notifications, Quick Settings, Lock Screen, Power Menu and vertical scroll through the user-enabled Android Accessibility Service.
-- On explicit commands only: read visible screen text, tap a matching visible label, and fill a focused non-password text field.
+- Open the Android Home screen through the standard Home intent. System Back, Recents, notification shade control, scrolling and force-closing other apps are not available without Accessibility; this version does not include an Accessibility Service.
+- Search locally saved contacts by spoken name after the owner grants Contacts permission. FRIDAY reads contact names and phone numbers from Android Contacts Provider on-device; it does not upload the contacts list.
+- Place a direct phone call only after FRIDAY speaks the matched contact name and last four digits and the user says “Friday, confirm call”. This requires the optional Phone permission. If Phone permission is denied, FRIDAY opens the dialer so the user can tap Call.
+- Open a saved contact's WhatsApp chat using its phone number after Contacts permission. Supports WhatsApp, Instagram and Facebook app launch commands.
 - Volume up/down/mute, battery percentage, time, flashlight on/off (after camera permission).
-- Phone-number commands open the dialer for review; FRIDAY does **not** place calls automatically.
+- Calling by a saved contact name requires both Contacts permission and spoken confirmation. Calling a raw number opens the dialer for review.
 
 ### Video Studio
 - Pick a video from Gallery/document picker and preview it.
@@ -40,23 +42,22 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 
 - GitHub Actions produces a signed release APK and verifies its package metadata and APK signature when signing secrets are configured.
 - Actions artifacts are ZIP files. Extract the ZIP and install the enclosed `app-release.apk`; do not try to install the ZIP itself. The build workflow also publishes a direct APK asset as a GitHub prerelease.
-- CI success proves compilation and signing, not that every feature works on a physical phone. The current release still requires real-device testing for the selected Vivo/Android firmware.
+- CI success proves compilation and signing, not that every feature works on a physical phone. The current release still requires real-device testing for the selected Vivo/Android firmware, especially contact matching, WhatsApp deep links and call confirmation.
 - The animated cyan HUD is a software dashboard, not a physical hologram. Provider-backed AI chat and video generation require a working HTTPS backend, login and configured provider credentials.
 
 ## Required setup
 
 1. Install FRIDAY and set an owner passphrase in **Voice & Security**.
 2. Grant microphone permission to enable wake-word listening. On Android 13+, grant notification permission so the microphone foreground-service notification and Stop Listening action are available.
-3. Tap **Enable FRIDAY screen & device control**, then enable FRIDAY in Android Accessibility settings. Review the access description before switching it on.
+3. In **Phone Shortcuts**, tap **Enable saved contacts & voice calling**. Grant Contacts permission for name lookup. Grant Phone permission only if you want FRIDAY to place calls after your spoken confirmation; without it, FRIDAY opens the dialer for you.
 4. Grant camera permission only if using the flashlight feature.
 5. Open **Ask FRIDAY AI Brain** and enter the HTTPS Render backend URL plus FRIDAY login. Password is used for login and is not saved by the app. Server URL and username are saved locally for convenience.
 6. For AI chat, configure the backend login variables and an LLM provider key on the backend. For AI video, configure `AGNES_API_KEY`, `ZHIPU_API_KEY`/`BIGMODEL_API_KEY`, or `KIE_API_KEY` on the backend. KIE free trial credits are limited; Grok Imagine 480p is priced per second after trial credits. Provider queues, quota, cost and availability are controlled by providers; no automatic paid-model fallback exists.
 
 ## Safety and limitations
 
-- Accessibility reads visible controls only after explicit user commands. Screen text is not saved by the Accessibility Service or sent to FRIDAY's server by it.
-- Voice tap is blocked for sensitive labels such as send, pay, delete, allow, submit, upload, publish, continue, yes and ok, including supported Hindi/Urdu equivalents. Hidden accessibility nodes are ignored. Review and perform consequential actions manually.
-- Password fields cannot be filled by FRIDAY's voice text-entry command.
+- This release contains no Accessibility Service and cannot inspect other apps' screens or automate taps inside them.
+- Contacts are queried locally only after the owner grants Contacts permission. The app does not request SMS, call-log or notification access. Calls require a separate Phone permission and a spoken confirmation.
 - Android permissions and OEM restrictions apply. FRIDAY cannot bypass the lock screen, Android security, app safeguards or phone power-off.
 - Wake phrase listening depends on Android allowing a foreground microphone service. Battery optimisation, privacy controls, force-stop and firmware may interrupt it.
 - The owner passphrase is not a voiceprint. Someone who knows/hears the phrase may repeat it; this is not biometric identity verification.
