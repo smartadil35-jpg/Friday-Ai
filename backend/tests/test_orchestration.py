@@ -122,6 +122,7 @@ def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(mon
     assert providers["grok_imagine"]["configured"] is True
     assert providers["cogvideox"]["configured"] is False
     assert providers["tavily"]["configured"] is True
+    assert providers["github_cpu_renderer"]["configured"] is False
     assert "private-llm-key" not in response.text
     assert "private-agnes-key" not in response.text
     assert "private-kie-key" not in response.text
