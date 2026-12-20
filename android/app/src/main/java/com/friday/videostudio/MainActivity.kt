@@ -269,8 +269,24 @@ class MainActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
+
+    private fun showPreviousCrashIfAvailable() {
+        val report = FridayCrashReporter.readAndClear(this) ?: return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("FRIDAY crash report")
+            .setMessage("Pichhli baar FRIDAY band ho gayi thi. Ye diagnostic report developer ko exact problem pakadne mein madad karegi.\n\n$report")
+            .setPositiveButton("Copy report") { _, _ ->
+                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FRIDAY crash report", report))
+                Toast.makeText(this, "Crash report copied", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showPreviousCrashIfAvailable()
         FridaySessionStore.restore(this)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
