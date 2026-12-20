@@ -115,6 +115,16 @@ class MainActivity : AppCompatActivity() {
         else status.text = "Video access allow nahi hua. Choose video from Gallery se manually select kar sakte ho."
     }
 
+    private val contactCallPermissionsRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val contactsGranted = grants[Manifest.permission.READ_CONTACTS] == true
+        val callGranted = grants[Manifest.permission.CALL_PHONE] == true
+        status.text = when {
+            contactsGranted && callGranted -> "Saved-contact lookup and confirmed direct calling are enabled."
+            contactsGranted -> "Contacts enabled. FRIDAY will open the dialer; you must tap Call because phone permission was not granted."
+            else -> "Contacts permission denied. Saved-contact voice commands will stay unavailable until you allow it."
+        }
+    }
+
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@registerForActivityResult
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -412,9 +422,24 @@ class MainActivity : AppCompatActivity() {
         phoneCard.addView(actionButton("Open YouTube") { openApp("com.google.android.youtube") })
         phoneCard.addView(actionButton("Open Camera") { openCamera() })
         phoneCard.addView(actionButton("Open Phone Settings") { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
-        phoneCard.addView(actionButton("Enable FRIDAY app close & phone controls") {
-            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "Installed services mein FRIDAY select karke permission ON karo.", Toast.LENGTH_LONG).show()
+        phoneCard.addView(actionButton("Enable saved contacts & voice calling") {
+            contactCallPermissionsRequest.launch(arrayOf(
+                Manifest.permission.READ_CONTACTS,
+                Manifest.permission.CALL_PHONE
+            ))
+        })
+        phoneCard.addView(TextView(this).apply {
+            text = "Contacts permission lets FRIDAY match saved names to numbers. Phone permission is used only after you verbally confirm a call."
+            textSize = 11f
+            setTextColor(Color.rgb(151, 178, 201))
+        })
+        phoneCard.addView(actionButton("Open WhatsApp") { openApp("com.whatsapp") })
+        phoneCard.addView(actionButton("Open Instagram") { openApp("com.instagram.android") })
+        phoneCard.addView(actionButton("Open Facebook") {
+            val facebook = packageManager.getLaunchIntentForPackage("com.facebook.katana")
+                ?: packageManager.getLaunchIntentForPackage("com.facebook.lite")
+            if (facebook != null) startActivity(facebook)
+            else Toast.makeText(this, "Facebook app installed nahi hai.", Toast.LENGTH_SHORT).show()
         })
         phoneCard.addView(actionButton("Grant camera permission for flashlight") {
             if (Build.VERSION.SDK_INT >= 23 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
