@@ -51,6 +51,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        FridayCrashReporter.trace(this, "WakeWordService.onCreate")
         languageTag = selectedLocale()
         tts = TextToSpeech(this, this)
         if (Build.VERSION.SDK_INT >= 26) {
@@ -106,12 +107,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        FridayCrashReporter.trace(this, "onStartCommand entered")
         if (intent?.action == ACTION_STOP_LISTENING) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            FridayCrashReporter.trace(this, "Microphone permission missing in service")
             FridaySystemMonitor.recordError("Voice service", "Microphone permission was revoked before listening started.")
             stopSelf(startId)
             return START_NOT_STICKY
@@ -142,11 +145,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 startForeground(42, note)
             }
         } catch (error: SecurityException) {
+            FridayCrashReporter.trace(this, "startForeground denied", error)
             FridaySystemMonitor.recordError("Voice service foreground start", error.message ?: "Android denied microphone foreground service.")
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        FridayCrashReporter.trace(this, "Foreground service active; requesting Vosk model")
         FridayVoskEngine.load(this) { model, error ->
+            FridayCrashReporter.trace(this, "Vosk model callback; loaded=${model != null}; error=${error ?: "none"}")
             if (model == null) {
                 FridaySystemMonitor.recordError("Vosk model", error ?: "Offline Hindi model failed to load.")
                 say("Boss, offline voice model load nahi hua. FRIDAY diagnostics check karo.")
@@ -154,10 +160,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 return@load
             }
             runCatching {
-                voskRecognizer = FridayVoskEngine.createRecognizer(model)
-                speech = SpeechService(voskRecognizer, 16000.0f)
+                val recognizer = FridayVoskEngine.createRecognizer(model)
+                voskRecognizer = recognizer
+                FridayCrashReporter.trace(this, "Vosk recognizer created")
+                val speechService = SpeechService(recognizer, 16000.0f)
+                speech = speechService
+                FridayCrashReporter.trace(this, "SpeechService created; starting listener")
                 listen()
             }.onFailure { failure ->
+                FridayCrashReporter.trace(this, "Vosk initialization failed", failure)
                 FridaySystemMonitor.recordError("Vosk microphone", failure.message ?: "Could not start offline microphone.")
                 stopSelf()
             }
@@ -166,6 +177,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun listen() {
+        FridayCrashReporter.trace(this, "listen() called; speechReady=${speech != null}; listening=$listening; restarting=$restarting")
         if (restarting || listening || speech == null) return
         listening = true
         setAvatarActivityState("listening")
@@ -190,8 +202,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             })
         }.getOrDefault(false)
         if (started != true) {
+            FridayCrashReporter.trace(this, "SpeechService.startListening returned false")
             listening = false
             restart()
+        } else {
+            FridayCrashReporter.trace(this, "SpeechService.startListening returned true")
         }
     }
 
@@ -671,6 +686,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         voskRecognizer?.close()
         voskRecognizer = null
         tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    override fun onDestroy() {
+        FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
+        runCatching { speech?.stop() }
+        speech = null
+        runCatching { voskRecognizer?.close() }
+        voskRecognizer = null
+        runCatching { tts?.stop() }
+        runCatching { tts?.shutdown() }
         tts = null
         super.onDestroy()
     }
