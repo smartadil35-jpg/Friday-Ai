@@ -38,6 +38,10 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
         overlay.setState(state, speechOpen)
     }
 
+    fun setAnimationActive(active: Boolean) {
+        if (active) overlay.start() else overlay.stop()
+    }
+
     override fun onAttachedToWindow() { super.onAttachedToWindow(); overlay.start() }
     override fun onDetachedFromWindow() { overlay.stop(); super.onDetachedFromWindow() }
 
