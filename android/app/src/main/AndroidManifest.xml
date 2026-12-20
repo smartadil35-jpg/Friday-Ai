@@ -25,6 +25,7 @@
     </queries>
 
     <application
+        android:name=".FridayApplication"
         android:allowBackup="false"
         android:label="FRIDAY"
         android:icon="@mipmap/ic_launcher"
