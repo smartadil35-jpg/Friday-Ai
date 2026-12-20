@@ -98,7 +98,9 @@ AGENTS = {
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
         "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
     "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
-        "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions.")
+        "You are FRIDAY's security reviewer. Prefer least privilege, protect secrets, and require explicit approval for consequential actions."),
+    "quality": Agent("Quality & Verification", "Check completed work against the user's request and correct gaps",
+        "You are FRIDAY's independent quality reviewer. Compare the draft with the original user request. Check completeness, internal consistency, unsupported claims, safety, and whether requested deliverables are present. Do not invent tests, sources, tool results, or completed actions. Fix straightforward omissions directly; clearly flag anything that cannot be verified. Return the corrected final answer, not merely a critique.")
 }
 
 
