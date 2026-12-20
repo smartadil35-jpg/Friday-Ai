@@ -107,6 +107,7 @@ def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(mon
     monkeypatch.setenv("AGNES_API_KEY", "private-agnes-key")
     monkeypatch.setenv("KIE_API_KEY", "private-kie-key")
     monkeypatch.setattr(main, "TAVILY_API_KEY", "private-tavily-key")
+    monkeypatch.delenv("FRIDAY_GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("ZHIPU_API_KEY", raising=False)
     monkeypatch.delenv("BIGMODEL_API_KEY", raising=False)
 
