@@ -12,29 +12,34 @@ def auth_headers(monkeypatch):
     return {"Authorization": "Bearer " + create_session("test-user")}
 
 
+def test_planner_registers_quality_reviewer():
+    assert main.AGENTS["quality"].name == "Quality & Verification"
+
+
 def test_planner_routes_instagram_reels_to_instagram_specialist():
     assert main.AGENTS["social"].name == "Instagram Studio"
     assert main.choose_agent("Create Instagram Reels captions and hooks") == "social"
 
 
-def test_planner_builds_research_then_instagram_workflow():
+def test_planner_builds_research_then_instagram_then_quality():
     assert build_task_plan(
         "Research latest sources and create an Instagram Reels script"
-    ) == ["research", "social"]
-
-def test_planner_builds_research_then_youtube_workflow():
-    assert build_task_plan("Research latest sources and create a YouTube Shorts script") == ["research", "youtube"]
+    ) == ["research", "social", "quality"]
 
 
-def test_planner_builds_code_then_security_review():
-    assert build_task_plan("Debug this Python API and review security") == ["coding", "security"]
+def test_planner_builds_research_then_youtube_then_quality():
+    assert build_task_plan("Research latest sources and create a YouTube Shorts script") == ["research", "youtube", "quality"]
+
+
+def test_planner_builds_code_then_security_then_quality():
+    assert build_task_plan("Debug this Python API and review security") == ["coding", "security", "quality"]
 
 
 def test_planner_limits_simple_requests_to_one_specialist():
     assert build_task_plan("Hello Friday") == ["general"]
 
 
-def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
+def test_orchestrator_hands_outputs_through_quality_review(monkeypatch):
     headers = auth_headers(monkeypatch)
     calls = []
 
@@ -56,11 +61,13 @@ def test_orchestrator_hands_first_output_to_second_specialist(monkeypatch):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "completed"
-    assert body["plan"] == ["research", "youtube"]
-    assert body["completed_stages"] == 2
-    assert len(calls) == 2
+    assert body["plan"] == ["research", "youtube", "quality"]
+    assert body["completed_stages"] == 3
+    assert len(calls) == 3
     assert "Output from research" in calls[1].message
-    assert body["final_output"] == "Output from youtube"
+    assert "Output from youtube" in calls[2].message
+    assert "quality" in calls[2].message.lower()
+    assert body["final_output"] == "Output from quality"
 
 
 def test_orchestrator_stops_after_failed_stage(monkeypatch):
