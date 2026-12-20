@@ -2,10 +2,12 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.31
+## Implemented in version 0.9.32
+
+- Tap-to-talk and background wake-word recognition run locally using the bundled Vosk small Hindi model. Audio recognition does not require Google Speech Services or send microphone audio to a cloud speech provider. The model is bundled into the APK, so the APK is larger (roughly 42 MB model archive before compression).
 
 ### Voice and AI
-- Wake phrase listener using Android SpeechRecognizer in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening.
+- Offline Hindi/Hinglish wake phrase listener using Vosk in a microphone foreground service, with a notification shortcut to open FRIDAY or stop listening. No Google Speech Services recognition popup is used.
 - Tap-to-talk questions also reach the authenticated AI Brain session and can be spoken back using an installed Android TTS voice; the app prefers an installed female voice where the voice pack exposes one. Backend replies and native Hinglish acknowledgements use feminine first-person grammar (for example, “main karti hoon”).
 - Hindi, Hinglish (Hindi speech locale), Urdu and English recognition choices.
 - Locally stored owner passphrase hash (PBKDF2 with random salt). Wake-to-authentication window expires after 15 seconds; successful authentication opens one 20-second command window. This is a passphrase check, **not speaker biometric recognition**.

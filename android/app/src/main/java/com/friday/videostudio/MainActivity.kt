@@ -10,8 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Button
@@ -40,6 +38,9 @@ import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.FileInputStream
 import java.util.Locale
+import org.vosk.Recognizer
+import org.vosk.android.SpeechService
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
@@ -83,8 +84,11 @@ class MainActivity : AppCompatActivity() {
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
-    private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
+    private var manualVoskService: SpeechService? = null
+    private var manualVoskRecognizer: Recognizer? = null
+
+    private fun handleManualVoicePhrase(rawPhrase: String) {
+        val phrase = rawPhrase.lowercase(Locale.ROOT).trim()
         when {
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
@@ -94,6 +98,7 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 if (phrase.isBlank()) {
                     status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                    setAvatarMode("idle")
                 } else if (FridayAiSession.isReady()) {
                     setAvatarMode("thinking")
                     status.text = "FRIDAY AI soch rahi hai…"
@@ -625,15 +630,79 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listen() {
-        setAvatarMode("listening")
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
-        val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4104)
+            status.text = "Microphone permission allow karo, phir Speak to FRIDAY dabao."
+            return
         }
-        speechRequest.launch(intent)
+        if (manualVoskService != null) {
+            status.text = "FRIDAY pehle se sun rahi hai."
+            return
+        }
+        status.text = "FRIDAY offline model load kar rahi hai…"
+        setAvatarMode("thinking")
+        FridayVoskEngine.load(this) { model, error ->
+            if (isFinishing || isDestroyed) return@load
+            if (model == null) {
+                status.text = "Offline voice model load nahi hua: ${error ?: "unknown error"}"
+                setAvatarMode("idle")
+                return@load
+            }
+            runCatching {
+                val recognizer = FridayVoskEngine.createRecognizer(model)
+                manualVoskRecognizer = recognizer
+                val service = SpeechService(recognizer, 16000.0f)
+                manualVoskService = service
+                status.text = "FRIDAY offline sun rahi hai…"
+                setAvatarMode("listening")
+                service.startListening(object : VoskRecognitionListener {
+                    private var completed = false
+                    private fun finish(hypothesis: String?) {
+                        if (completed) return
+                        completed = true
+                        val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+                        stopManualVosk()
+                        if (phrase.isBlank()) {
+                            status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                            setAvatarMode("idle")
+                        } else {
+                            handleManualVoicePhrase(phrase)
+                        }
+                    }
+                    override fun onPartialResult(hypothesis: String?) {}
+                    override fun onResult(hypothesis: String?) { finish(hypothesis) }
+                    override fun onFinalResult(hypothesis: String?) { finish(hypothesis) }
+                    override fun onError(exception: Exception?) {
+                        if (!completed) {
+                            completed = true
+                            stopManualVosk()
+                            status.text = "Offline voice error: ${exception?.message ?: "try again"}"
+                            setAvatarMode("idle")
+                        }
+                    }
+                    override fun onTimeout() {
+                        if (!completed) {
+                            completed = true
+                            stopManualVosk()
+                            status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                            setAvatarMode("idle")
+                        }
+                    }
+                }, 12000)
+            }.onFailure { failure ->
+                stopManualVosk()
+                status.text = "Vosk microphone start nahi hua: ${failure.message}"
+                setAvatarMode("idle")
+            }
+        }
+    }
+
+    private fun stopManualVosk() {
+        manualVoskService?.stop()
+        manualVoskService?.shutdown()
+        manualVoskService = null
+        manualVoskRecognizer?.close()
+        manualVoskRecognizer = null
     }
 
     private fun chooseVideo() {
@@ -824,6 +893,7 @@ class MainActivity : AppCompatActivity() {
         responseTts = null
         responseTtsReady = false
         pendingSpeech = null
+        stopManualVosk()
         super.onDestroy()
     }
 }
