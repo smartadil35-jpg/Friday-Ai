@@ -15,13 +15,13 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Interactive FRIDAY chat. Credentials are used only for login; the password is never saved.
- * The active bearer session and recent conversation context remain in memory only.
+ * Interactive FRIDAY chat. Password is never saved; the bearer token is encrypted with Android Keystore.
+ * Recent conversation context remains in memory only.
  */
 object FridayBrain {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context) {
+    fun show(context: Context, onSessionChanged: ((Boolean) -> Unit)? = null) {
         val activity = context as? android.app.Activity ?: return
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
         val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
@@ -121,11 +121,15 @@ object FridayBrain {
                             null
                         ).getString("access_token")
                         FridayAiSession.setSession(base, user, token)
+                        FridaySessionStore.save(context, base, user, token)
                         prefs.edit().putString("server_url", base).putString("username", user).apply()
                         videoPrefs.edit().putString("server_url", base).putString("username", user).apply()
                         activity.runOnUiThread {
                             password.text?.clear()
-                            if (dialog.isShowing) renderChat?.invoke(base, user)
+                            if (dialog.isShowing) {
+                                onSessionChanged?.invoke(true)
+                                renderChat?.invoke(base, user)
+                            }
                         }
                     } catch (error: Exception) {
                         FridaySystemMonitor.recordError("AI Brain login", error.message ?: "Login failed")
@@ -142,7 +146,8 @@ object FridayBrain {
 
         renderChat = { base, user ->
             root.removeAllViews()
-            root.addView(label("● AI SESSION ACTIVE", 11f, Color.rgb(85, 227, 182)))
+            root.addView(label("● CONNECTED • AI SESSION ACTIVE", 11f, Color.rgb(85, 227, 182)))
+            root.addView(label("Signed in as $user\nBackend: $base\nLogin stays active on this phone until you choose Sign out. Your password is not stored; the session token is encrypted with Android Keystore.", 10f, Color.rgb(143, 173, 195)))
             root.addView(label(
                 "Recent conversation context is held temporarily in app memory and sent to the configured AI backend with your next question. It is not saved as long-term local memory.",
                 10f, Color.rgb(143, 173, 195)
@@ -262,6 +267,7 @@ object FridayBrain {
             }
             signOut.setOnClickListener {
                 FridayAiSession.clear()
+                onSessionChanged?.invoke(false)
                 speaker?.stop()
                 speaker?.shutdown()
                 speaker = null
@@ -275,8 +281,14 @@ object FridayBrain {
             speaker?.shutdown()
             speaker = null
         }
-        showLogin()
         dialog.show()
+        if (FridayAiSession.isReady() || FridaySessionStore.restore(context)) {
+            renderChat?.invoke(FridayAiSession.currentServerUrl().orEmpty(), FridayAiSession.currentUsername().orEmpty())
+            onSessionChanged?.invoke(true)
+        } else {
+            showLogin()
+            onSessionChanged?.invoke(false)
+        }
         dialog.window?.setLayout((context.resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
     }
 
