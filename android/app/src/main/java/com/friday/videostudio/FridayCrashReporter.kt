@@ -19,6 +19,37 @@ class FridayApplication : Application() {
 
 object FridayCrashReporter {
     private const val REPORT_FILE = "friday_last_crash.txt"
+    private const val TRACE_FILE = "friday_voice_trace.txt"
+
+    @Synchronized
+    fun trace(context: Context, stage: String, error: Throwable? = null) {
+        runCatching {
+            val file = File(context.filesDir, TRACE_FILE)
+            val line = buildString {
+                append(java.text.SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()))
+                append(" | ")
+                append(stage)
+                if (error != null) {
+                    append(" | ")
+                    append(error.javaClass.name)
+                    append(": ")
+                    append(error.message ?: "no message")
+                    append("\\n")
+                    val writer = StringWriter()
+                    error.printStackTrace(PrintWriter(writer))
+                    append(writer.toString().take(7000))
+                }
+                append("\\n")
+            }
+            if (file.length() > 24000L) file.writeText("")
+            file.appendText(line)
+        }
+    }
+
+    fun readTrace(context: Context): String? {
+        val file = File(context.filesDir, TRACE_FILE)
+        return runCatching { if (file.isFile) file.readText().takeIf { it.isNotBlank() } else null }.getOrNull()
+    }
 
     fun install(context: Context) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
