@@ -6,9 +6,6 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
@@ -24,16 +21,19 @@ import android.provider.ContactsContract
 import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.core.content.ContextCompat
+import org.vosk.Recognizer
+import org.vosk.android.SpeechService
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
 
 class WakeWordService : Service(), TextToSpeech.OnInitListener {
-    private var speech: SpeechRecognizer? = null
+    private var speech: SpeechService? = null
+    private var voskRecognizer: Recognizer? = null
     private var tts: TextToSpeech? = null
     private var ready = false
     private var commandMode = false
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
-    private var consecutiveSpeechErrors = 0
     private var commandExpiresAt = 0L
     private var activeSpeechText: String = ""
     private data class VoiceContact(val name: String, val number: String)
@@ -146,69 +146,53 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            FridaySystemMonitor.recordError("Voice service", "Android speech recognition is unavailable on this device.")
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-        return try {
-            if (speech == null) createRecognizer()
-            listen()
-            START_STICKY
-        } catch (error: Exception) {
-            FridaySystemMonitor.recordError("Voice service startup", error.message ?: "Speech recognizer could not start.")
-            stopSelf(startId)
-            START_NOT_STICKY
-        }
-    }
-
-    private fun createRecognizer() {
-        speech = SpeechRecognizer.createSpeechRecognizer(this)
-        speech?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) { setAvatarActivityState("listening") }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-            override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
-            override fun onPartialResults(partialResults: android.os.Bundle?) {}
-            override fun onError(error: Int) {
-                listening = false
-                setAvatarActivityState("idle")
-                if (restarting) return
-                if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
-                    error == SpeechRecognizer.ERROR_NO_MATCH) {
-                    // Silence and an unmatched phrase are normal during wake-word listening.
-                    consecutiveSpeechErrors = 0
-                } else {
-                    consecutiveSpeechErrors = (consecutiveSpeechErrors + 1).coerceAtMost(4)
-                    FridaySystemMonitor.recordError("Speech recognition", "Recognition error code $error")
-                }
-                restart()
+        FridayVoskEngine.load(this) { model, error ->
+            if (model == null) {
+                FridaySystemMonitor.recordError("Vosk model", error ?: "Offline Hindi model failed to load.")
+                say("Boss, offline voice model load nahi hua. FRIDAY diagnostics check karo.")
+                stopSelf()
+                return@load
             }
-            override fun onResults(results: android.os.Bundle?) {
-                listening = false
-                setAvatarActivityState("idle")
-                consecutiveSpeechErrors = 0
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()?.lowercase(Locale.ROOT)?.trim().orEmpty()
-                handle(phrase)
-                restart()
+            runCatching {
+                voskRecognizer = FridayVoskEngine.createRecognizer(model)
+                speech = SpeechService(voskRecognizer, 16000.0f)
+                listen()
+            }.onFailure { failure ->
+                FridaySystemMonitor.recordError("Vosk microphone", failure.message ?: "Could not start offline microphone.")
+                stopSelf()
             }
-        })
+        }
+        return START_STICKY
     }
 
     private fun listen() {
         if (restarting || listening || speech == null) return
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        }
         listening = true
         setAvatarActivityState("listening")
-        runCatching { speech?.startListening(intent) }.onFailure { listening = false; restart() }
+        val started = runCatching {
+            speech?.startListening(object : VoskRecognitionListener {
+                override fun onPartialResult(hypothesis: String?) {}
+                override fun onResult(hypothesis: String?) {
+                    val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+                    if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
+                }
+                override fun onFinalResult(hypothesis: String?) {
+                    val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+                    if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
+                }
+                override fun onError(exception: Exception?) {
+                    listening = false
+                    setAvatarActivityState("idle")
+                    FridaySystemMonitor.recordError("Vosk recognition", exception?.message ?: "Offline recognition error.")
+                    restart()
+                }
+                override fun onTimeout() {}
+            })
+        }.getOrDefault(false)
+        if (started != true) {
+            listening = false
+            restart()
+        }
     }
 
     private fun handle(phrase: String) {
@@ -646,7 +630,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (listening) {
             listening = false
             restarting = true
-            speech?.cancel()
+            speech?.setPause(true)
         } else if (!restarting) {
             restarting = true
         }
@@ -665,14 +649,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
         restarting = false
-        if (speech != null && !listening) listen()
+        speech?.setPause(false)
+        if (speech != null) listening = true
     }
 
     private fun restart() {
         if (restarting) return
         restarting = true
-        val exponent = consecutiveSpeechErrors.coerceIn(0, 4)
-        val delayMs = (900L shl exponent).coerceAtMost(15_000L)
+        val delayMs = 900L
         android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, delayMs)
     }
 
@@ -680,8 +664,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         setAvatarSpeechState(false, 0f)
         setAvatarActivityState("idle")
         listening = false
-        speech?.destroy()
+        speech?.stop()
+        speech?.shutdown()
         speech = null
+        voskRecognizer?.close()
+        voskRecognizer = null
         tts?.shutdown()
         tts = null
         super.onDestroy()

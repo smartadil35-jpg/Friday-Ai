@@ -43,6 +43,7 @@ object FridayAiSession {
             bearerToken = null
             history.clear()
         }
+        FridaySessionStore.clearStored()
     }
 
     /** Clear only the short in-memory conversation while keeping the login active. */

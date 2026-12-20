@@ -1,3 +1,7 @@
+import java.io.File
+import java.net.URL
+import java.util.zip.ZipFile
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
 android {
@@ -8,8 +12,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "0.9.31"
+        versionCode = 41
+        versionName = "0.9.32"
     }
 
     val releaseStorePath = System.getenv("FRIDAY_KEYSTORE_PATH")
@@ -49,10 +53,57 @@ android {
     }
 }
 
+
+val voskAssetsDir = layout.buildDirectory.dir("generated/voskAssets/main")
+val prepareVoskHindiModel by tasks.registering {
+    val outputDir = voskAssetsDir
+    outputs.dir(outputDir)
+    doLast {
+        val root = outputDir.get().asFile
+        val modelDir = File(root, "model-hi")
+        val uuidFile = File(modelDir, "uuid")
+        if (!uuidFile.exists()) {
+            root.deleteRecursively()
+            modelDir.mkdirs()
+            val archive = File(layout.buildDirectory.get().asFile, "vosk-model-small-hi-0.22.zip")
+            archive.parentFile.mkdirs()
+            if (!archive.exists() || archive.length() < 10_000_000L) {
+                URL("https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip").openConnection().apply {
+                    connectTimeout = 30000
+                    readTimeout = 120000
+                }.getInputStream().use { input ->
+                    archive.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            ZipFile(archive).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val parts = entry.name.split("/")
+                    if (parts.size < 2) continue
+                    val relative = parts.drop(1).joinToString("/")
+                    if (relative.isBlank()) continue
+                    val target = File(modelDir, relative)
+                    if (entry.isDirectory) target.mkdirs()
+                    else {
+                        target.parentFile?.mkdirs()
+                        zip.getInputStream(entry).use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                    }
+                }
+            }
+            uuidFile.writeText("friday-vosk-hi-0.22")
+        }
+    }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(voskAssetsDir)
+tasks.named("preBuild").configure { dependsOn(prepareVoskHindiModel) }
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.10.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("com.alphacephei:vosk-android:0.3.45")
 }
