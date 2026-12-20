@@ -677,6 +677,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
         setAvatarSpeechState(false, 0f)
         setAvatarActivityState("idle")
         listening = false
@@ -686,18 +687,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         voskRecognizer?.close()
         voskRecognizer = null
         tts?.shutdown()
-        tts = null
-        super.onDestroy()
-    }
-
-    override fun onDestroy() {
-        FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
-        runCatching { speech?.stop() }
-        speech = null
-        runCatching { voskRecognizer?.close() }
-        voskRecognizer = null
-        runCatching { tts?.stop() }
-        runCatching { tts?.shutdown() }
         tts = null
         super.onDestroy()
     }
