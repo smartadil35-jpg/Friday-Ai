@@ -274,13 +274,7 @@ class MainActivity : AppCompatActivity() {
         FridaySessionStore.restore(this)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        applyFridayImmersiveMode()
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(2, 8, 19))
@@ -570,6 +564,30 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
         avatarStateHandler.post(avatarStatePoller)
         handleVoiceDestination(intent)
+    }
+
+    private fun applyFridayImmersiveMode() {
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.decorView.post { applyFridayImmersiveMode() }
+        if (::fridayAvatar.isInitialized && avatarHome?.visibility == View.VISIBLE) {
+            avatarStateHandler.removeCallbacks(avatarStatePoller)
+            avatarStateHandler.post(avatarStatePoller)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.decorView.post { applyFridayImmersiveMode() }
     }
 
     private fun showMenu() {
