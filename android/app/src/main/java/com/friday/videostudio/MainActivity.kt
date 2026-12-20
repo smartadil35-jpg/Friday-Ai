@@ -10,8 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Button
@@ -40,6 +38,9 @@ import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.FileInputStream
 import java.util.Locale
+import org.vosk.Recognizer
+import org.vosk.android.SpeechService
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
@@ -83,7 +84,8 @@ class MainActivity : AppCompatActivity() {
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
-    private var manualSpeechRecognizer: SpeechRecognizer? = null
+    private var manualVoskService: SpeechService? = null
+    private var manualVoskRecognizer: Recognizer? = null
 
     private fun handleManualVoicePhrase(rawPhrase: String) {
         val phrase = rawPhrase.lowercase(Locale.ROOT).trim()
@@ -633,53 +635,74 @@ class MainActivity : AppCompatActivity() {
             status.text = "Microphone permission allow karo, phir Speak to FRIDAY dabao."
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            status.text = "Speech recognition unavailable."
+        if (manualVoskService != null) {
+            status.text = "FRIDAY pehle se sun rahi hai."
             return
         }
-        val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
-        val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrElse {
-            status.text = "FRIDAY voice start nahi ho payi."
-            return
-        }
-        manualSpeechRecognizer?.destroy()
-        manualSpeechRecognizer = recognizer
-        recognizer.setRecognitionListener(object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { status.text = "FRIDAY sun rahi hai…"; setAvatarMode("listening") }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { status.text = "FRIDAY samajh rahi hai…" }
-            override fun onError(error: Int) {
-                status.text = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
-                    "Awaaz clear nahi mili. Dobara bolkar dekho." else "Voice recognition error ($error). Dobara try karo."
+        status.text = "FRIDAY offline model load kar rahi hai…"
+        setAvatarMode("thinking")
+        FridayVoskEngine.load(this) { model, error ->
+            if (isFinishing || isDestroyed) return@load
+            if (model == null) {
+                status.text = "Offline voice model load nahi hua: ${error ?: "unknown error"}"
                 setAvatarMode("idle")
-                manualSpeechRecognizer?.destroy()
-                manualSpeechRecognizer = null
+                return@load
             }
-            override fun onResults(results: Bundle?) {
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                manualSpeechRecognizer?.destroy()
-                manualSpeechRecognizer = null
-                handleManualVoicePhrase(phrase)
+            runCatching {
+                val recognizer = FridayVoskEngine.createRecognizer(model)
+                manualVoskRecognizer = recognizer
+                val service = SpeechService(recognizer, 16000.0f)
+                manualVoskService = service
+                status.text = "FRIDAY offline sun rahi hai…"
+                setAvatarMode("listening")
+                service.startListening(object : VoskRecognitionListener {
+                    private var completed = false
+                    private fun finish(hypothesis: String?) {
+                        if (completed) return
+                        completed = true
+                        val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+                        stopManualVosk()
+                        if (phrase.isBlank()) {
+                            status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                            setAvatarMode("idle")
+                        } else {
+                            handleManualVoicePhrase(phrase)
+                        }
+                    }
+                    override fun onPartialResult(hypothesis: String?) {}
+                    override fun onResult(hypothesis: String?) { finish(hypothesis) }
+                    override fun onFinalResult(hypothesis: String?) { finish(hypothesis) }
+                    override fun onError(exception: Exception?) {
+                        if (!completed) {
+                            completed = true
+                            stopManualVosk()
+                            status.text = "Offline voice error: ${exception?.message ?: "try again"}"
+                            setAvatarMode("idle")
+                        }
+                    }
+                    override fun onTimeout() {
+                        if (!completed) {
+                            completed = true
+                            stopManualVosk()
+                            status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                            setAvatarMode("idle")
+                        }
+                    }
+                }, 12000)
+            }.onFailure { failure ->
+                stopManualVosk()
+                status.text = "Vosk microphone start nahi hua: ${failure.message}"
+                setAvatarMode("idle")
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        setAvatarMode("listening")
-        status.text = "FRIDAY sun rahi hai…"
-        runCatching { recognizer.startListening(intent) }.onFailure {
-            manualSpeechRecognizer?.destroy()
-            manualSpeechRecognizer = null
-            setAvatarMode("idle")
-            status.text = "FRIDAY mic start nahi kar payi."
-        }
+    }
+
+    private fun stopManualVosk() {
+        manualVoskService?.stop()
+        manualVoskService?.shutdown()
+        manualVoskService = null
+        manualVoskRecognizer?.close()
+        manualVoskRecognizer = null
     }
 
     private fun chooseVideo() {
@@ -870,8 +893,7 @@ class MainActivity : AppCompatActivity() {
         responseTts = null
         responseTtsReady = false
         pendingSpeech = null
-        manualSpeechRecognizer?.destroy()
-        manualSpeechRecognizer = null
+        stopManualVosk()
         super.onDestroy()
     }
 }
