@@ -120,15 +120,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="friday-android-v0.9.29-build-${GITHUB_RUN_NUMBER}"
-          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.29.apk"
-          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.29.aab"
+          tag="friday-android-v0.9.31-build-${GITHUB_RUN_NUMBER}"
+          direct_apk="$RUNNER_TEMP/FRIDAY-Android-v0.9.31.apk"
+          direct_aab="$RUNNER_TEMP/FRIDAY-Android-v0.9.31.aab"
           cp "android/app/build/outputs/apk/release/app-release.apk" "$direct_apk"
           cp "android/app/build/outputs/bundle/release/app-release.aab" "$direct_aab"
-          notes="FRIDAY Android v0.9.29 FRIDAY avatar: build generates a 12-frame mesh-motion GIF from the approved original artwork. Hair sway, head tilt, arm sway and breathing are animated without camera zoom; TTS range callbacks drive the mouth overlay. FRIDAY uses feminine first-person grammar in Hindi/Hinglish replies (for example, main karti hoon, never main karta hoon). Voice and chat replies use a warm, lightly smiley, natural Hinglish conversational style. This is a 2.5D image animation, not a full skeletal 3D rig. The approved artwork is preserved.  Wake-word listening is available after the user starts the foreground service. Accessibility is optional and owner-enabled for spoken Home, Back, Recents and dismissing named app cards from Recents. It does not force-stop apps or collect screen contents. Google Play Protect may warn or block sideload installation; no security bypass is included. First launch requires microphone and notification permissions. Optional Accessibility, camera and brightness permissions must be enabled by the owner in Android Settings. Wake word: say Friday, then your command. AI chat and video generation also require a configured HTTPS backend and provider credentials."
+          notes="FRIDAY Android v0.9.31 FRIDAY avatar: build generates a 12-frame mesh-motion GIF from the approved original artwork. Hair sway, head tilt, arm sway and breathing are animated without camera zoom; TTS range callbacks drive the mouth overlay. FRIDAY uses feminine first-person grammar in Hindi/Hinglish replies (for example, main karti hoon, never main karta hoon). Voice and chat replies use a warm, lightly smiley, natural Hinglish conversational style. This is a 2.5D image animation, not a full skeletal 3D rig. The approved artwork is preserved.  Wake-word listening is available after the user starts the foreground service. This release does not include an Accessibility Service. Home uses the standard Android Home intent; Back, Recents and force-closing other apps are not supported. Google Play Protect may warn or block sideload installation; no security bypass is included. First launch requires microphone and notification permissions. Contacts and phone permissions are requested only when the owner enables saved-contact calling. Camera and modify-system-settings permissions are optional. Wake word: say Friday, then your command. AI chat and video generation also require a configured HTTPS backend and provider credentials."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$direct_apk" "$direct_aab" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.29 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.31 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.29.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.31.apk" >> "$GITHUB_STEP_SUMMARY"
