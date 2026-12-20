@@ -8,12 +8,10 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "0.9.29"
+        versionCode = 39
+        versionName = "0.9.30"
     }
 
-    // Release signing is enabled only in CI when the private signing secrets
-    // are supplied. Debug builds continue to work without signing secrets.
     val releaseStorePath = System.getenv("FRIDAY_KEYSTORE_PATH")
     val releaseStorePassword = System.getenv("FRIDAY_KEYSTORE_PASSWORD")
     val releaseKeyAlias = System.getenv("FRIDAY_KEY_ALIAS")
@@ -35,7 +33,6 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
-            // Enable legacy v1 alongside v2 for broader installer compatibility.
             signingConfig = signingConfigs.findByName("release")
             signingConfig?.enableV1Signing = true
             signingConfig?.enableV2Signing = true
