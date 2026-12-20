@@ -189,7 +189,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 override fun onTimeout() {}
             })
         }.getOrDefault(false)
-        if (!started) {
+        if (started != true) {
             listening = false
             restart()
         }
