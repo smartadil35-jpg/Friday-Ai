@@ -648,9 +648,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
             return
         }
-        restarting = false
         speech?.setPause(false)
-        if (speech != null) listening = true
+        listening = false
+        restarting = false
+        if (speech != null) listen()
     }
 
     private fun restart() {
