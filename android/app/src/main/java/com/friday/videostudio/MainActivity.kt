@@ -83,8 +83,10 @@ class MainActivity : AppCompatActivity() {
     private val languageLocales = listOf("hi-IN", "hi-IN", "ur-PK", "en-IN")
     private val voicePrefs by lazy { getSharedPreferences("friday_voice", MODE_PRIVATE) }
 
-    private val speechRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val phrase = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty().lowercase(Locale.ROOT)
+    private var manualSpeechRecognizer: SpeechRecognizer? = null
+
+    private fun handleManualVoicePhrase(rawPhrase: String) {
+        val phrase = rawPhrase.lowercase(Locale.ROOT).trim()
         when {
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
@@ -94,6 +96,7 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 if (phrase.isBlank()) {
                     status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
+                    setAvatarMode("idle")
                 } else if (FridayAiSession.isReady()) {
                     setAvatarMode("thinking")
                     status.text = "FRIDAY AI soch rahi hai…"
@@ -625,15 +628,58 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listen() {
-        setAvatarMode("listening")
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) { status.text = "Speech recognition unavailable."; return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4104)
+            status.text = "Microphone permission allow karo, phir Speak to FRIDAY dabao."
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "Speech recognition unavailable."
+            return
+        }
         val selectedIndex = languageSpinner.selectedItemPosition.coerceIn(languageLocales.indices)
+        val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(this) }.getOrElse {
+            status.text = "FRIDAY voice start nahi ho payi."
+            return
+        }
+        manualSpeechRecognizer?.destroy()
+        manualSpeechRecognizer = recognizer
+        recognizer.setRecognitionListener(object : android.speech.RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { status.text = "FRIDAY sun rahi hai…"; setAvatarMode("listening") }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { status.text = "FRIDAY samajh rahi hai…" }
+            override fun onError(error: Int) {
+                status.text = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+                    "Awaaz clear nahi mili. Dobara bolkar dekho." else "Voice recognition error ($error). Dobara try karo."
+                setAvatarMode("idle")
+                manualSpeechRecognizer?.destroy()
+                manualSpeechRecognizer = null
+            }
+            override fun onResults(results: Bundle?) {
+                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                manualSpeechRecognizer?.destroy()
+                manualSpeechRecognizer = null
+                handleManualVoicePhrase(phrase)
+            }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageLocales[selectedIndex])
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak in " + languageLabels[selectedIndex] + ": open YouTube, find latest video, or export")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        speechRequest.launch(intent)
+        setAvatarMode("listening")
+        status.text = "FRIDAY sun rahi hai…"
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            manualSpeechRecognizer?.destroy()
+            manualSpeechRecognizer = null
+            setAvatarMode("idle")
+            status.text = "FRIDAY mic start nahi kar payi."
+        }
     }
 
     private fun chooseVideo() {
@@ -824,6 +870,8 @@ class MainActivity : AppCompatActivity() {
         responseTts = null
         responseTtsReady = false
         pendingSpeech = null
+        manualSpeechRecognizer?.destroy()
+        manualSpeechRecognizer = null
         super.onDestroy()
     }
 }
