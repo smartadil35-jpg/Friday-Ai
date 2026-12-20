@@ -107,6 +107,7 @@ def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(mon
     monkeypatch.setenv("AGNES_API_KEY", "private-agnes-key")
     monkeypatch.setenv("KIE_API_KEY", "private-kie-key")
     monkeypatch.setattr(main, "TAVILY_API_KEY", "private-tavily-key")
+    monkeypatch.delenv("FRIDAY_GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("ZHIPU_API_KEY", raising=False)
     monkeypatch.delenv("BIGMODEL_API_KEY", raising=False)
 
@@ -122,6 +123,7 @@ def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(mon
     assert providers["grok_imagine"]["configured"] is True
     assert providers["cogvideox"]["configured"] is False
     assert providers["tavily"]["configured"] is True
+    assert providers["github_cpu_renderer"]["configured"] is False
     assert "private-llm-key" not in response.text
     assert "private-agnes-key" not in response.text
     assert "private-kie-key" not in response.text

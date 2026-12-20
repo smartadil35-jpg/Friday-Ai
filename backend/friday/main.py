@@ -213,6 +213,12 @@ async def system_diagnostics():
             "capability": "research",
             "configured": bool(TAVILY_API_KEY),
         },
+        {
+            "id": "github_cpu_renderer",
+            "name": "GitHub Actions CPU Video Renderer",
+            "capability": "video",
+            "configured": bool(os.getenv("FRIDAY_GITHUB_TOKEN")),
+        },
     ]
     return {
         "status": "ok",
