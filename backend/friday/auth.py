@@ -6,7 +6,7 @@ import json
 import os
 import time
 
-TOKEN_TTL_SECONDS = 8 * 60 * 60
+TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60  # One-year remembered login; user can revoke by signing out on device.
 
 
 def auth_configured() -> bool:
