@@ -105,5 +105,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
-    implementation("com.alphacephei:vosk-android:0.3.45")
+    // Vosk 0.3.45 declares legacy JNA 4.4.0 as a transitive JAR. Use the Android AAR
+    // explicitly so JNA packages android-aarch64/libjnidispatch.so in the APK.
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.45") {
+        exclude(group = "net.java.dev.jna", module = "jna")
+    }
 }
