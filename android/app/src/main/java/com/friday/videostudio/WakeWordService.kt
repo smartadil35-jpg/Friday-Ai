@@ -289,7 +289,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
             listOf("facebook", "फेसबुक", "فیس بک").any { phrase.contains(it) } ->
-                openApp("com.facebook.katana", "Opening Facebook.")
+                openFacebook()
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } ->
                 openApp("com.google.android.youtube", "Opening YouTube.")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } ->
@@ -359,9 +359,12 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
     private fun extractCallContactName(phrase: String): String? {
+        val text = phrase.trim()
         val match = Regex("""^(?:please\s+)?(?:call|phone|dial|ring|कॉल|फोन)\s+(?:to\s+)?(.+)$""", RegexOption.IGNORE_CASE)
-            .find(phrase.trim()) ?: return null
-        var name = match.groupValues[1].trim()
+            .find(text)
+        val nameFirst = Regex("""^(.+?)\s+(?:ko\s+)?(?:call|phone|dial|ring)(?:\s+(?:karo|kar do|lagao))?$""", RegexOption.IGNORE_CASE)
+            .find(text)
+        var name = (match?.groupValues?.get(1) ?: nameFirst?.groupValues?.get(1) ?: return null).trim()
         listOf(" kar do", " karo", " lagao", " please", " now", " ko").forEach { suffix ->
             if (name.endsWith(suffix, ignoreCase = true)) name = name.dropLast(suffix.length).trim()
         }
@@ -375,10 +378,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             text.startsWith("whatsapp message to ") -> text.removePrefix("whatsapp message to ")
             text.startsWith("message on whatsapp to ") -> text.removePrefix("message on whatsapp to ")
             text.startsWith("whatsapp chat with ") -> text.removePrefix("whatsapp chat with ")
+            text.startsWith("whatsapp to ") -> text.removePrefix("whatsapp to ")
             text.startsWith("whatsapp ") -> text.removePrefix("whatsapp ")
             else -> return null
         }.trim()
-        listOf(" message", " msg", " chat", " ko").forEach { suffix ->
+        listOf(" kar do", " karo", " bhejo", " message", " msg", " chat", " ko").forEach { suffix ->
             if (name.endsWith(suffix, ignoreCase = true)) name = name.dropLast(suffix.length).trim()
         }
         if (name.isBlank() || name in setOf("open", "kholo", "khol do", "app")) return null
@@ -585,6 +589,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             camera.setTorchMode(id, enabled)
             say(if (enabled) "Flashlight on." else "Flashlight off.")
         }.onFailure { say("Flashlight control failed.") }
+    }
+
+    private fun openFacebook() {
+        val facebookIntent = packageManager.getLaunchIntentForPackage("com.facebook.katana")
+            ?: packageManager.getLaunchIntentForPackage("com.facebook.lite")
+        if (facebookIntent == null) say("Facebook app installed nahi hai.")
+        else openIntent(facebookIntent, "Opening Facebook.")
     }
 
     private fun openApp(pkg: String, reply: String) {
