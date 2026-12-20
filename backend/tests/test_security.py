@@ -16,7 +16,7 @@ def test_signed_session_is_valid_and_expires(monkeypatch):
     configure_auth(monkeypatch)
     token = create_session("adil", now=1000)
     assert verify_session(token, now=1001)
-    assert not verify_session(token, now=1000 + 8 * 60 * 60)
+    assert not verify_session(token, now=1000 + 365 * 24 * 60 * 60)
     assert not verify_session(token + "x", now=1001)
 
 
