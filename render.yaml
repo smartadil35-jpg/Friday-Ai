@@ -17,6 +17,8 @@ services:
         value: openrouter/free
       - key: FRIDAY_ALLOWED_ORIGINS
         value: https://smartadil35-jpg.github.io
+      - key: FRIDAY_GITHUB_TOKEN
+        sync: false
       - key: TAVILY_API_KEY
         sync: false
       - key: FRIDAY_LOGIN_USERNAME
