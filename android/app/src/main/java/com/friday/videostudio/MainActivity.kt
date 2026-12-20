@@ -576,13 +576,26 @@ class MainActivity : AppCompatActivity() {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
     }
 
-    override fun onResume() {
-        super.onResume()
-        window.decorView.post { applyFridayImmersiveMode() }
-        if (::fridayAvatar.isInitialized && avatarHome?.visibility == View.VISIBLE) {
+    override fun onStart() {
+        super.onStart()
+        if (::fridayAvatar.isInitialized) {
+            fridayAvatar.setAnimationActive(true)
             avatarStateHandler.removeCallbacks(avatarStatePoller)
             avatarStateHandler.post(avatarStatePoller)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.decorView.post { applyFridayImmersiveMode() }
+    }
+
+    override fun onStop() {
+        // Stop frame/poll loops while FRIDAY is not visible. This prevents background
+        // CPU churn that can make Android/OEM task managers kill the activity.
+        avatarStateHandler.removeCallbacks(avatarStatePoller)
+        if (::fridayAvatar.isInitialized) fridayAvatar.setAnimationActive(false)
+        super.onStop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
