@@ -428,7 +428,7 @@ class MainActivity : AppCompatActivity() {
                 brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
             }
         }
-        voiceCard.addView(brainButton)
+        brainButton?.let { voiceCard.addView(it) }
         content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
