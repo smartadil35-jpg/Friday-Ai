@@ -18,6 +18,7 @@
         <package android:name="com.whatsapp"/>
         <package android:name="com.instagram.android"/>
         <package android:name="com.facebook.katana"/>
+        <package android:name="com.facebook.lite"/>
         <package android:name="org.telegram.messenger"/>
         <package android:name="com.google.android.gm"/>
         <package android:name="com.android.vending"/>
