@@ -4,7 +4,7 @@ FRIDAY is a native Android personal-assistant prototype with a FastAPI AI backen
 
 ## Android app
 
-Current source version: **0.9.31** (version code 40).
+Current source version: **0.9.32** (version code 41).
 
 Implemented native features:
 - Animated cyan HUD and FRIDAY avatar screen.
