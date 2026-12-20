@@ -44,6 +44,7 @@ import org.vosk.android.RecognitionListener as VoskRecognitionListener
 
 class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
+    private var brainButton: Button? = null
     private var selectedUri: android.net.Uri? = null
     private var transformer: Transformer? = null
     private var responseTts: TextToSpeech? = null
@@ -270,6 +271,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FridaySessionStore.restore(this)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
         window.decorView.systemUiVisibility =
@@ -419,7 +421,14 @@ class MainActivity : AppCompatActivity() {
             status.text = "FRIDAY listening stopped."
         })
         voiceCard.addView(actionButton("◉  Speak to FRIDAY") { listen() })
-        voiceCard.addView(actionButton("🤖  Ask FRIDAY AI Brain") { FridayBrain.show(this) })
+        brainButton = actionButton(
+            if (FridayAiSession.isReady()) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
+        ) {
+            FridayBrain.show(this) { connected ->
+                brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
+            }
+        }
+        voiceCard.addView(brainButton)
         content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val phoneCard = panel()
