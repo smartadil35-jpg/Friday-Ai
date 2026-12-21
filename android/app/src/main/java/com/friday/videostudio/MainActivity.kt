@@ -275,10 +275,17 @@ class MainActivity : AppCompatActivity() {
         val trace = FridayCrashReporter.readAndClearTrace(this)
         val voicePrefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
         val heard = voicePrefs.getString("last_voice_final", null)?.takeIf { it.isNotBlank() }
+        val partial = voicePrefs.getString("last_voice_partial", null)?.takeIf { it.isNotBlank() }
+        voicePrefs.edit()
+            .remove("last_voice_final")
+            .remove("last_voice_partial")
+            .remove("last_voice_result_at")
+            .apply()
         val report = listOfNotNull(
             crash?.let { "FATAL CRASH REPORT\n$it" },
             trace?.let { "VOICE SERVICE TRACE\n$it" },
-            heard?.let { "LAST RECOGNIZED SPEECH\n$it" }
+            heard?.let { "LAST RECOGNIZED SPEECH\n$it" },
+            partial?.let { "LATEST PARTIAL SPEECH\n$it" }
         ).joinToString("\n\n")
         if (report.isBlank()) return
         android.app.AlertDialog.Builder(this)
