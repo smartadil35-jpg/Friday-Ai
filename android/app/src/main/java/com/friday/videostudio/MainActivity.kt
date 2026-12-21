@@ -276,14 +276,14 @@ class MainActivity : AppCompatActivity() {
         val voicePrefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
         val heard = voicePrefs.getString("last_voice_final", null)?.takeIf { it.isNotBlank() }
         val report = listOfNotNull(
-            crash?.let { "FATAL CRASH REPORT\\n$it" },
-            trace?.let { "VOICE SERVICE TRACE\\n$it" },
-            heard?.let { "LAST RECOGNIZED SPEECH\\n$it" }
-        ).joinToString("\\n\\n")
+            crash?.let { "FATAL CRASH REPORT\n$it" },
+            trace?.let { "VOICE SERVICE TRACE\n$it" },
+            heard?.let { "LAST RECOGNIZED SPEECH\n$it" }
+        ).joinToString("\n\n")
         if (report.isBlank()) return
         android.app.AlertDialog.Builder(this)
             .setTitle("FRIDAY diagnostics")
-            .setMessage("FRIDAY ke pichhle session ki diagnostic details:\\n\\n$report")
+            .setMessage("FRIDAY ke pichhle session ki diagnostic details:\n\n$report")
             .setPositiveButton("Copy diagnostics") { _, _ ->
                 val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FRIDAY diagnostics", report))
