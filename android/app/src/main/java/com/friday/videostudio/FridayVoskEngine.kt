@@ -68,7 +68,12 @@ object FridayVoskEngine {
 
     fun createRecognizer(model: Model): Recognizer = Recognizer(model, 16000.0f)
 
+    /**
+     * Vosk uses "text" for endpoint/final hypotheses and "partial" for live
+     * hypotheses. Read both so live diagnostics show what the model is hearing.
+     */
     fun transcript(hypothesis: String): String = runCatching {
-        JSONObject(hypothesis).optString("text").trim()
+        val result = JSONObject(hypothesis)
+        result.optString("text").ifBlank { result.optString("partial") }.trim()
     }.getOrDefault("")
 }
