@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleManualVoicePhrase(rawPhrase: String) {
         val phrase = rawPhrase.lowercase(Locale.ROOT).trim()
         when {
+            listOf("chatgpt", "chat gpt", "chat gee pee tee", "चैटजीपीटी", "चैट जीपीटी").any { phrase.contains(it) } -> openApp("com.openai.chatgpt")
             listOf("youtube", "यूट्यूब", "یوٹیوب").any { phrase.contains(it) } -> openApp("com.google.android.youtube")
             listOf("camera", "कैमरा", "کیمرا").any { phrase.contains(it) } -> openCamera()
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
@@ -475,6 +476,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 11f
             setTextColor(Color.rgb(151, 178, 201))
         })
+        phoneCard.addView(actionButton("Open ChatGPT") { openApp("com.openai.chatgpt") })
         phoneCard.addView(actionButton("Open WhatsApp") { openApp("com.whatsapp") })
         phoneCard.addView(actionButton("Open Instagram") { openApp("com.instagram.android") })
         phoneCard.addView(actionButton("Open Facebook") {
