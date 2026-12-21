@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 object FridayBrain {
     private val worker = Executors.newSingleThreadExecutor()
 
-    fun show(context: Context, onSessionChanged: ((Boolean) -> Unit)? = null) {
+    fun show(context: Context, onSessionChanged: ((Boolean) -> Unit)? = null, requireLogin: Boolean = false) {
         val activity = context as? android.app.Activity ?: return
         val prefs = context.getSharedPreferences("friday_brain", Context.MODE_PRIVATE)
         val videoPrefs = context.getSharedPreferences("friday_video", Context.MODE_PRIVATE)
@@ -32,11 +32,15 @@ object FridayBrain {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(8))
         }
-        val dialog = AlertDialog.Builder(context)
+        val dialogBuilder = AlertDialog.Builder(context)
             .setTitle("FRIDAY • AI Brain")
             .setView(ScrollView(context).apply { addView(root) })
-            .setNegativeButton("Close", null)
-            .create()
+        if (!requireLogin) dialogBuilder.setNegativeButton("Close", null)
+        val dialog = dialogBuilder.create()
+        if (requireLogin) {
+            dialog.setCancelable(false)
+            dialog.setCanceledOnTouchOutside(false)
+        }
 
         var speaker: TextToSpeech? = null
         var lastReply = ""
