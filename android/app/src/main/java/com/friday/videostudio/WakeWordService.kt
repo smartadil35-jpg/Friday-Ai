@@ -401,6 +401,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("Back aur Recents ko doosri apps ke upar control karna Android normal apps ko allow nahi karta. Phone ke system buttons use karo.")
             extractWhatsAppContactName(phrase) != null ->
                 openWhatsAppChatForContact(extractWhatsAppContactName(phrase)!!)
+            listOf("chatgpt", "chat gpt", "chat gee pee tee", "चैटजीपीटी", "चैट जीपीटी").any { phrase.contains(it) } ->
+                openApp("com.openai.chatgpt", "Opening ChatGPT.")
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
                 openApp("com.whatsapp", "Opening WhatsApp.")
             listOf("chrome", "browser", "ब्राउज़र", "کروم").any { phrase.contains(it) } ->
