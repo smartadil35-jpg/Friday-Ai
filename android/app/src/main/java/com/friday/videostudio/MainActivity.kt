@@ -272,10 +272,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPreviousCrashIfAvailable() {
         val crash = FridayCrashReporter.readAndClear(this)
-        val trace = FridayCrashReporter.readTrace(this)
+        val trace = FridayCrashReporter.readAndClearTrace(this)
+        val voicePrefs = getSharedPreferences("friday_voice", MODE_PRIVATE)
+        val heard = voicePrefs.getString("last_voice_final", null)?.takeIf { it.isNotBlank() }
         val report = listOfNotNull(
             crash?.let { "FATAL CRASH REPORT\\n$it" },
-            trace?.let { "VOICE SERVICE TRACE\\n$it" }
+            trace?.let { "VOICE SERVICE TRACE\\n$it" },
+            heard?.let { "LAST RECOGNIZED SPEECH\\n$it" }
         ).joinToString("\\n\\n")
         if (report.isBlank()) return
         android.app.AlertDialog.Builder(this)
