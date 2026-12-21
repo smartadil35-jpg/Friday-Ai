@@ -238,6 +238,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val started = try {
             activeSpeech.startListening(object : VoskRecognitionListener {
                 override fun onPartialResult(hypothesis: String?) {
+                    retryAttempt = 0
                     lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
                     val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
                     if (phrase.isNotBlank() && phrase != lastPartialTranscript) {
@@ -253,11 +254,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 }
 
                 override fun onResult(hypothesis: String?) {
+                    retryAttempt = 0
                     lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
                     handleRecognitionResult(hypothesis, "endpoint")
                 }
 
                 override fun onFinalResult(hypothesis: String?) {
+                    retryAttempt = 0
                     lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
                     handleRecognitionResult(hypothesis, "final")
                 }
@@ -302,7 +305,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 restart(IllegalStateException("Vosk thread exists but audio callback heartbeat is stale (${heartbeatAge}ms)."))
             }
         } else {
-            retryAttempt = 0
             val now = android.os.SystemClock.elapsedRealtime()
             recognitionStartedAt = now
             lastRecognitionCallbackAt = now
