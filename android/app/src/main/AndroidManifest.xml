@@ -10,10 +10,14 @@
     <!-- Contact lookup and direct calls are used only after the owner grants runtime permission. -->
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.CALL_PHONE"/>
+    <!-- Optional camera access is used only for the flashlight; no camera feature is required. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
 
     <queries>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+        <package android:name="com.openai.chatgpt"/>
         <package android:name="com.google.android.youtube"/>
         <package android:name="com.google.android.apps.maps"/>
         <package android:name="com.google.android.chrome"/>
