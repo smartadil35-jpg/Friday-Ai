@@ -585,6 +585,17 @@ class MainActivity : AppCompatActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         avatarStateHandler.post(avatarStatePoller)
+        // First-run secure sign-in gate. Saved Keystore session restores silently;
+        // the login dialog is shown only when no valid local session exists.
+        if (!FridayAiSession.isReady()) {
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed && !FridayAiSession.isReady()) {
+                    FridayBrain.show(this, { connected ->
+                        brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
+                    }, requireLogin = true)
+                }
+            }
+        }
         handleVoiceDestination(intent)
     }
 
