@@ -302,7 +302,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showPreviousCrashIfAvailable()
         FridaySessionStore.restore(this)
         window.statusBarColor = Color.rgb(5, 11, 22)
         window.navigationBarColor = Color.rgb(5, 11, 22)
@@ -598,6 +597,15 @@ class MainActivity : AppCompatActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         avatarStateHandler.post(avatarStatePoller)
+        // Do not stack a diagnostics dialog over the mandatory first-run login.
+        // Existing reports are shown once after a saved session is restored.
+        if (FridayAiSession.isReady()) {
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed && FridayAiSession.isReady()) {
+                    showPreviousCrashIfAvailable()
+                }
+            }
+        }
         // First-run secure sign-in gate. Saved Keystore session restores silently;
         // the login dialog is shown only when no valid local session exists.
         if (!FridayAiSession.isReady()) {
