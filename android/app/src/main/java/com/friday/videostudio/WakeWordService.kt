@@ -28,7 +28,13 @@ import org.vosk.android.RecognitionListener as VoskRecognitionListener
 class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var speech: SpeechService? = null
     private var voskRecognizer: Recognizer? = null
+    private var voskModel: org.vosk.Model? = null
     private var tts: TextToSpeech? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val recoveryExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var destroyed = false
+    private var modelLoading = false
+    private var retryAttempt = 0
     private var ready = false
     private var commandMode = false
     private var restarting = false
@@ -150,8 +156,20 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        if (modelLoading) {
+            FridayCrashReporter.trace(this, "Vosk model load already in progress; ignoring duplicate start")
+            return START_STICKY
+        }
+        if (speech != null) {
+            FridayCrashReporter.trace(this, "SpeechService already initialized; keeping the existing microphone session")
+            if (!listening && !restarting) listen()
+            return START_STICKY
+        }
+        modelLoading = true
         FridayCrashReporter.trace(this, "Foreground service active; requesting Vosk model")
         FridayVoskEngine.load(this) { model, error ->
+            modelLoading = false
+            if (destroyed) return@load
             FridayCrashReporter.trace(this, "Vosk model callback; loaded=${model != null}; error=${error ?: "none"}")
             if (model == null) {
                 FridaySystemMonitor.recordError("Vosk model", error ?: "Offline Hindi model failed to load.")
@@ -160,11 +178,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 return@load
             }
             runCatching {
-                val recognizer = FridayVoskEngine.createRecognizer(model)
-                voskRecognizer = recognizer
-                FridayCrashReporter.trace(this, "Vosk recognizer created")
-                val speechService = SpeechService(recognizer, 16000.0f)
-                speech = speechService
+                voskModel = model
+                createSpeechService()
                 FridayCrashReporter.trace(this, "SpeechService created; starting listener")
                 listen()
             }.onFailure { failure ->
@@ -176,36 +191,71 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         return START_STICKY
     }
 
+    private fun createSpeechService() {
+        val model = voskModel ?: throw IllegalStateException("Vosk model is not loaded.")
+        val recognizer = FridayVoskEngine.createRecognizer(model)
+        try {
+            val service = SpeechService(recognizer, 16000.0f)
+            voskRecognizer = recognizer
+            speech = service
+            FridayCrashReporter.trace(this, "SpeechService and AudioRecord initialized")
+        } catch (error: Exception) {
+            runCatching { recognizer.close() }
+            throw error
+        }
+    }
+
     private fun listen() {
         FridayCrashReporter.trace(this, "listen() called; speechReady=${speech != null}; listening=$listening; restarting=$restarting")
-        if (restarting || listening || speech == null) return
+        if (destroyed || restarting || listening) return
+        val activeSpeech = speech ?: return
         listening = true
         setAvatarActivityState("listening")
-        val started = runCatching {
-            speech?.startListening(object : VoskRecognitionListener {
+        val started = try {
+            activeSpeech.startListening(object : VoskRecognitionListener {
                 override fun onPartialResult(hypothesis: String?) {}
+
                 override fun onResult(hypothesis: String?) {
                     val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
                     if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
                 }
+
                 override fun onFinalResult(hypothesis: String?) {
                     val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
                     if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
                 }
+
                 override fun onError(exception: Exception?) {
+                    if (destroyed) return
                     listening = false
                     setAvatarActivityState("idle")
-                    FridaySystemMonitor.recordError("Vosk recognition", exception?.message ?: "Offline recognition error.")
-                    restart()
+                    FridayCrashReporter.trace(this@WakeWordService, "Vosk recognition callback onError", exception)
+                    FridaySystemMonitor.recordError(
+                        "Vosk recognition",
+                        exception?.let { "${it.javaClass.simpleName}: ${it.message ?: "no message"}" }
+                            ?: "Offline recognition error (no exception detail)."
+                    )
+                    restart(exception)
                 }
+
                 override fun onTimeout() {}
             })
-        }.getOrDefault(false)
-        if (started != true) {
-            FridayCrashReporter.trace(this, "SpeechService.startListening returned false")
+        } catch (error: Exception) {
             listening = false
-            restart()
+            FridayCrashReporter.trace(this, "SpeechService.startListening threw", error)
+            FridaySystemMonitor.recordError("Vosk startListening", "${error.javaClass.simpleName}: ${error.message}")
+            restart(error)
+            return
+        }
+
+        if (!started) {
+            // Vosk returns false only when its recognizer thread already exists.
+            // That means the current recorder is still active; do not spin retries.
+            listening = true
+            activeSpeech.setPause(false)
+            FridayCrashReporter.trace(this, "SpeechService.startListening returned false; existing recognizer thread is already active")
         } else {
+            retryAttempt = 0
             FridayCrashReporter.trace(this, "SpeechService.startListening returned true")
         }
     }
@@ -644,8 +694,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun say(value: String) {
         if (!ready || value.isBlank()) return
         if (listening) {
-            listening = false
-            restarting = true
+            // Pause the existing Vosk worker while TTS speaks. Do not start a
+            // second worker after speech; SpeechService keeps its thread alive.
             speech?.setPause(true)
         } else if (!restarting) {
             restarting = true
@@ -656,37 +706,85 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         tts?.setPitch(1.12f)
         tts?.setSpeechRate(0.92f)
         tts?.speak(value, TextToSpeech.QUEUE_FLUSH, null, "friday_reply")
-        android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
+        mainHandler.postDelayed({ resumeAfterSpeech() }, 250L)
     }
 
     private fun resumeAfterSpeech() {
+        if (destroyed) return
         if (tts?.isSpeaking == true) {
-            android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, 250L)
+            mainHandler.postDelayed({ resumeAfterSpeech() }, 250L)
+            return
+        }
+        if (listening) {
+            speech?.setPause(false)
+            restarting = false
+            setAvatarActivityState("listening")
             return
         }
         speech?.setPause(false)
-        listening = false
         restarting = false
         if (speech != null) listen()
     }
 
-    private fun restart() {
-        if (restarting) return
+    private fun restart(cause: Throwable? = null) {
+        if (restarting || destroyed) return
         restarting = true
-        val delayMs = 900L
-        android.os.Handler(mainLooper).postDelayed({ resumeAfterSpeech() }, delayMs)
+        listening = false
+        setAvatarActivityState("idle")
+        val oldSpeech = speech
+        val oldRecognizer = voskRecognizer
+        val retryDelayMs = longArrayOf(1200L, 2500L, 5000L, 10000L)[retryAttempt.coerceAtMost(3)]
+        retryAttempt = (retryAttempt + 1).coerceAtMost(3)
+        FridayCrashReporter.trace(this, "Scheduling Vosk recorder recovery in ${retryDelayMs}ms", cause)
+
+        recoveryExecutor.execute {
+            // cancel() interrupts and joins the old recorder thread. shutdown()
+            // releases its AudioRecord; a fresh recognizer/recorder is then built.
+            runCatching { oldSpeech?.cancel() }
+                .onFailure { FridayCrashReporter.trace(this, "Vosk cancel failed", it) }
+            runCatching { oldSpeech?.shutdown() }
+                .onFailure { FridayCrashReporter.trace(this, "Vosk AudioRecord release failed", it) }
+            runCatching { oldRecognizer?.close() }
+                .onFailure { FridayCrashReporter.trace(this, "Vosk recognizer release failed", it) }
+
+            mainHandler.postDelayed({
+                if (destroyed) return@postDelayed
+                speech = null
+                voskRecognizer = null
+                val rebuilt = runCatching { createSpeechService() }
+                if (rebuilt.isFailure) {
+                    val error = rebuilt.exceptionOrNull()
+                    FridayCrashReporter.trace(this, "Vosk recorder reinitialization failed", error)
+                    FridaySystemMonitor.recordError(
+                        "Vosk microphone initialization",
+                        error?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "Unknown AudioRecord initialization failure."
+                    )
+                    restarting = false
+                    return@postDelayed
+                }
+                restarting = false
+                listen()
+            }, retryDelayMs)
+        }
     }
 
     override fun onDestroy() {
+        destroyed = true
+        mainHandler.removeCallbacksAndMessages(null)
+        recoveryExecutor.shutdownNow()
         FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
         setAvatarSpeechState(false, 0f)
         setAvatarActivityState("idle")
         listening = false
-        speech?.stop()
-        speech?.shutdown()
+        runCatching { speech?.cancel() }
+            .onFailure { FridayCrashReporter.trace(this, "Vosk cancel during destroy failed", it) }
+        runCatching { speech?.shutdown() }
+            .onFailure { FridayCrashReporter.trace(this, "Vosk AudioRecord release during destroy failed", it) }
         speech = null
-        voskRecognizer?.close()
+        runCatching { voskRecognizer?.close() }
+            .onFailure { FridayCrashReporter.trace(this, "Vosk recognizer close during destroy failed", it) }
         voskRecognizer = null
+        voskModel = null
         tts?.shutdown()
         tts = null
         super.onDestroy()
