@@ -440,9 +440,12 @@ class MainActivity : AppCompatActivity() {
         brainButton = actionButton(
             if (FridayAiSession.isReady()) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
         ) {
-            FridayBrain.show(this) { connected ->
-                brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
-            }
+            FridayBrain.show(
+                this,
+                onSessionChanged = { connected: Boolean ->
+                    brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
+                }
+            )
         }
         brainButton?.let { voiceCard.addView(it) }
         content.addView(voiceCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
