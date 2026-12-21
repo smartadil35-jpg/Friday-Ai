@@ -223,6 +223,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
         val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
         val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
+        FridayFloatingWindow.show(this, "FRIDAY • Ji boss, boliye")
         val command = phrase.substringAfter(wakeWord).trim().trimStart(',', '.', ' ')
         if (command.isNotBlank()) {
             dispatchRecognizedCommand(command)
