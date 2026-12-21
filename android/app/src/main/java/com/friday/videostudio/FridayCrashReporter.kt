@@ -34,21 +34,29 @@ object FridayCrashReporter {
                     append(error.javaClass.name)
                     append(": ")
                     append(error.message ?: "no message")
-                    append("\\n")
+                    appendLine()
                     val writer = StringWriter()
                     error.printStackTrace(PrintWriter(writer))
-                    append(writer.toString().take(7000))
+                    append(writer.toString().take(7000).trimEnd())
+                    appendLine()
+                } else {
+                    appendLine()
                 }
-                append("\\n")
             }
             if (file.length() > 24000L) file.writeText("")
             file.appendText(line)
         }
     }
 
-    fun readTrace(context: Context): String? {
+    /** Returns the previous voice trace once, then clears it so old events never reappear on every launch. */
+    fun readAndClearTrace(context: Context): String? {
         val file = File(context.filesDir, TRACE_FILE)
-        return runCatching { if (file.isFile) file.readText().takeIf { it.isNotBlank() } else null }.getOrNull()
+        if (!file.isFile) return null
+        return runCatching {
+            val raw = file.readText()
+            file.delete()
+            raw.replace("\\\\n", "\\n").replace("\\\\t", "\\t").trim().takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     fun install(context: Context) {
