@@ -597,15 +597,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         avatarStateHandler.post(avatarStatePoller)
-        // Do not stack a diagnostics dialog over the mandatory first-run login.
-        // Existing reports are shown once after a saved session is restored.
-        if (FridayAiSession.isReady()) {
-            window.decorView.post {
-                if (!isFinishing && !isDestroyed && FridayAiSession.isReady()) {
-                    showPreviousCrashIfAvailable()
-                }
-            }
-        }
+        // Diagnostics are never shown automatically. Clear stale traces from
+        // previous builds so an old failure cannot keep reappearing at startup.
+        FridayCrashReporter.readAndClearTrace(this)
+        getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
+            .remove("last_voice_final")
+            .remove("last_voice_partial")
+            .remove("last_voice_result_at")
+            .apply()
         // First-run secure sign-in gate. Saved Keystore session restores silently;
         // the login dialog is shown only when no valid local session exists.
         if (!FridayAiSession.isReady()) {
