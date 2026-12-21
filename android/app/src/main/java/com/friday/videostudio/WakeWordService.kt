@@ -390,7 +390,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
             // Standard Android apps cannot dismiss other apps or synthesize system Back/Recents.
-            listOf("close whatsapp", "close youtube", "close chrome", "close instagram", "close facebook",
+            listOf("close chatgpt", "close chat gpt", "close whatsapp", "close youtube", "close chrome", "close instagram", "close facebook",
                 "close maps", "close gmail", "close telegram", "close camera", "whatsapp band", "youtube band",
                 "instagram band", "facebook band", "camera band", "व्हाट्सएप बंद", "इंस्टाग्राम बंद").any { phrase.contains(it) } ->
                 say("Android security doosri apps ko force-close karne nahi deti. App switcher se manually close karo.")
