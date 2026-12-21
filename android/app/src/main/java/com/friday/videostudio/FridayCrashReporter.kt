@@ -55,7 +55,7 @@ object FridayCrashReporter {
         return runCatching {
             val raw = file.readText()
             file.delete()
-            raw.replace("\\\\n", "\\n").replace("\\\\t", "\\t").trim().takeIf { it.isNotBlank() }
+            raw.replace("\\n", "\n").replace("\\t", "\t").trim().takeIf { it.isNotBlank() }
         }.getOrNull()
     }
 
