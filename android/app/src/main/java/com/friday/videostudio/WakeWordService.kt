@@ -35,6 +35,30 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var destroyed = false
     private var modelLoading = false
     private var retryAttempt = 0
+    private var recognitionStartedAt = 0L
+    private var lastRecognitionCallbackAt = 0L
+    private var lastPartialPersistAt = 0L
+    private var pausedForTts = false
+    private var lastPartialTranscript = ""
+    private var lastHandledPhrase = ""
+    private var lastHandledAt = 0L
+    private val audioWatchdog = object : Runnable {
+        override fun run() {
+            if (destroyed) return
+            if (listening && !pausedForTts) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val reference = if (lastRecognitionCallbackAt > 0L) lastRecognitionCallbackAt else recognitionStartedAt
+                val silentFor = if (reference > 0L) now - reference else Long.MAX_VALUE
+                if (silentFor > 8_000L) {
+                    val failure = IllegalStateException("No Vosk audio callbacks for ${silentFor}ms; rebuilding microphone session.")
+                    FridayCrashReporter.trace(this@WakeWordService, "Vosk audio watchdog detected a stale recognizer", failure)
+                    restart(failure)
+                    return
+                }
+            }
+            mainHandler.postDelayed(this, 4_000L)
+        }
+    }
     private var ready = false
     private var commandMode = false
     private var restarting = false
@@ -213,16 +237,29 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         setAvatarActivityState("listening")
         val started = try {
             activeSpeech.startListening(object : VoskRecognitionListener {
-                override fun onPartialResult(hypothesis: String?) {}
+                override fun onPartialResult(hypothesis: String?) {
+                    lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
+                    val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+                    if (phrase.isNotBlank() && phrase != lastPartialTranscript) {
+                        lastPartialTranscript = phrase
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastPartialPersistAt >= 1_000L) {
+                            lastPartialPersistAt = now
+                            getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
+                                .putString("last_voice_partial", phrase.take(160))
+                                .apply()
+                        }
+                    }
+                }
 
                 override fun onResult(hypothesis: String?) {
-                    val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
-                    if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
+                    lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
+                    handleRecognitionResult(hypothesis, "endpoint")
                 }
 
                 override fun onFinalResult(hypothesis: String?) {
-                    val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
-                    if (phrase.isNotBlank()) handle(phrase.lowercase(Locale.ROOT).trim())
+                    lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
+                    handleRecognitionResult(hypothesis, "final")
                 }
 
                 override fun onError(exception: Exception?) {
@@ -249,19 +286,53 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
 
         if (!started) {
-            // Vosk returns false only when its recognizer thread already exists.
-            // That means the current recorder is still active; do not spin retries.
-            listening = true
-            activeSpeech.setPause(false)
-            FridayCrashReporter.trace(this, "SpeechService.startListening returned false; existing recognizer thread is already active")
+            // Vosk returns false while its thread reference exists. The thread may
+            // nevertheless have died; accept it only when its callback heartbeat is fresh.
+            val now = android.os.SystemClock.elapsedRealtime()
+            val reference = if (lastRecognitionCallbackAt > 0L) lastRecognitionCallbackAt else recognitionStartedAt
+            val heartbeatAge = if (reference > 0L) now - reference else Long.MAX_VALUE
+            if (heartbeatAge <= 8_000L) {
+                listening = true
+                activeSpeech.setPause(pausedForTts)
+                mainHandler.removeCallbacks(audioWatchdog)
+                mainHandler.postDelayed(audioWatchdog, 4_000L)
+                FridayCrashReporter.trace(this, "Vosk recognizer thread already exists; audio heartbeat is fresh (${heartbeatAge}ms)")
+            } else {
+                listening = false
+                restart(IllegalStateException("Vosk thread exists but audio callback heartbeat is stale (${heartbeatAge}ms)."))
+            }
         } else {
             retryAttempt = 0
-            FridayCrashReporter.trace(this, "SpeechService.startListening returned true")
+            val now = android.os.SystemClock.elapsedRealtime()
+            recognitionStartedAt = now
+            lastRecognitionCallbackAt = now
+            listening = true
+            pausedForTts = false
+            mainHandler.removeCallbacks(audioWatchdog)
+            mainHandler.postDelayed(audioWatchdog, 4_000L)
+            FridayCrashReporter.trace(this, "SpeechService.startListening returned true; audio watchdog armed")
         }
+    }
+
+    private fun handleRecognitionResult(hypothesis: String?, source: String) {
+        val phrase = FridayVoskEngine.transcript(hypothesis.orEmpty())
+            .lowercase(Locale.ROOT).trim()
+        if (phrase.isBlank()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        getSharedPreferences("friday_voice", MODE_PRIVATE).edit()
+            .putString("last_voice_final", phrase.take(160))
+            .putLong("last_voice_result_at", System.currentTimeMillis())
+            .apply()
+        FridayCrashReporter.trace(this, "Vosk $source transcript: ${phrase.take(160)}")
+        handle(phrase)
     }
 
     private fun handle(phrase: String) {
         if (phrase.isBlank()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (phrase == lastHandledPhrase && now - lastHandledAt < 1_800L) return
+        lastHandledPhrase = phrase
+        lastHandledAt = now
         if (commandMode) {
             commandMode = false
             if (android.os.SystemClock.elapsedRealtime() > commandExpiresAt) {
@@ -271,7 +342,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             dispatchRecognizedCommand(phrase)
             return
         }
-        val wakeWords = listOf("friday", "फ्राइडे", "فرائیڈے", "فریڈے")
+        // Hindi ASR may return the English name phonetically, with or without a space.
+        val wakeWords = listOf(
+            "friday", "fri day", "फ्राइडे", "फ्रायडे", "फ्राईडे",
+            "फ्राइ डे", "फ्राय डे", "फ्राई डे", "فرائیڈے", "فریڈے", "فرائی دے"
+        )
         val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
         FridayFloatingWindow.show(this, "FRIDAY • Ji boss, boliye")
         val command = phrase.substringAfter(wakeWord).trim().trimStart(',', '.', ' ')
@@ -694,8 +769,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun say(value: String) {
         if (!ready || value.isBlank()) return
         if (listening) {
-            // Pause the existing Vosk worker while TTS speaks. Do not start a
-            // second worker after speech; SpeechService keeps its thread alive.
+            // Pause audio processing while FRIDAY speaks; the microphone thread
+            // remains allocated, so the watchdog is suspended until resume.
+            pausedForTts = true
             speech?.setPause(true)
         } else if (!restarting) {
             restarting = true
@@ -716,11 +792,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (listening) {
+            pausedForTts = false
+            lastRecognitionCallbackAt = android.os.SystemClock.elapsedRealtime()
             speech?.setPause(false)
             restarting = false
+            mainHandler.removeCallbacks(audioWatchdog)
+            mainHandler.postDelayed(audioWatchdog, 4_000L)
             setAvatarActivityState("listening")
             return
         }
+        pausedForTts = false
         speech?.setPause(false)
         restarting = false
         if (speech != null) listen()
@@ -730,6 +811,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (restarting || destroyed) return
         restarting = true
         listening = false
+        pausedForTts = false
+        recognitionStartedAt = 0L
+        lastRecognitionCallbackAt = 0L
+        mainHandler.removeCallbacks(audioWatchdog)
         setAvatarActivityState("idle")
         val oldSpeech = speech
         val oldRecognizer = voskRecognizer
@@ -772,6 +857,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         destroyed = true
         mainHandler.removeCallbacksAndMessages(null)
         recoveryExecutor.shutdownNow()
+        pausedForTts = false
         FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
         setAvatarSpeechState(false, 0f)
         setAvatarActivityState("idle")
