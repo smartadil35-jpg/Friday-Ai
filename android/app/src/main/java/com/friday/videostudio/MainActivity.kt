@@ -658,6 +658,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startFridayListening() {
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Allow FRIDAY floating window")
+                .setMessage("Wake word sunne par FRIDAY ka chhota floating panel dikhane ke liye Display over other apps permission chahiye. Aap ise kabhi bhi Settings se band kar sakte hain.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Allow") { _, _ ->
+                    runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
+                    }
+                }
+                .show()
+            status.text = "Floating window permission allow karke Start background listening dobara tap karo."
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4101)
             return
