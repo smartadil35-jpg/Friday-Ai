@@ -410,6 +410,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("Back aur Recents ko doosri apps ke upar control karna Android normal apps ko allow nahi karta. Phone ke system buttons use karo.")
             extractWhatsAppContactName(phrase) != null ->
                 openWhatsAppChatForContact(extractWhatsAppContactName(phrase)!!)
+            listOf("play store", "google play", "open play store", "प्ले स्टोर").any { phrase.contains(it) } -> openApp("com.android.vending", "Opening Play Store.")
+            listOf("calculator", "calculate app", "कैलकुलेटर").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR), "Opening calculator.")
+            listOf("clock", "alarm app", "घड़ी", "अलार्म").any { phrase.contains(it) } -> openIntent(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), "Opening clock and alarms.")
+            listOf("calendar", "कैलेंडर").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "Opening calendar.")
             listOf("chatgpt", "chat gpt", "chat gee pee tee", "चैटजीपीटी", "चैट जीपीटी").any { phrase.contains(it) } ->
                 openApp("com.openai.chatgpt", "Opening ChatGPT.")
             listOf("whatsapp", "واٹس ایپ", "व्हाट्सएप").any { phrase.contains(it) } ->
@@ -437,10 +441,6 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             listOf("wifi settings", "wi-fi settings", "internet settings", "वाईफाई सेटिंग", "وائی فائی سیٹنگ").any { phrase.contains(it) } || phrase.contains("wifi on") || phrase.contains("wifi off") || phrase.contains("wi-fi on") || phrase.contains("wi-fi off") -> openWifiPanel()
             listOf("bluetooth settings", "bluetooth on", "bluetooth off", "ब्लूटूथ", "بلوٹوتھ").any { phrase.contains(it) } -> openBluetoothPanel()
             listOf("open downloads", "downloads", "download folder", "डाउनलोड", "ڈاؤن لوڈ").any { phrase.contains(it) } -> openDownloads()
-            listOf("open files", "file manager", "files app", "फाइल मैनेजर", "فائل مینیجر").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), "Opening file picker. Choose a file yourself.")
-            listOf("open gallery", "gallery", "photos", "गैलरी", "گیلری").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI), "Opening gallery.")
-            listOf("open phone", "dialer", "फोन ऐप", "فون").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_DIAL), "Opening phone dialer.")
-            listOf("open messages", "sms app", "messages", "मैसेज", "پیغامات").any { phrase.contains(it) } -> openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Opening messages.")
             Regex("""(?:set )?(?:screen )?brightness\s+(?:to\s+)?(\d{1,3})(?:\s*percent)?""").containsMatchIn(phrase) -> {
                 val level = Regex("""(?:set )?(?:screen )?brightness\s+(?:to\s+)?(\d{1,3})""").find(phrase)!!.groupValues[1].toInt().coerceIn(1, 100)
                 setScreenBrightness(level)
