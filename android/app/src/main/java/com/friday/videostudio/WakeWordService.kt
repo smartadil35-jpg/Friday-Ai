@@ -390,10 +390,19 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
             // Standard Android apps cannot dismiss other apps or synthesize system Back/Recents.
-            listOf("close chatgpt", "close chat gpt", "close whatsapp", "close youtube", "close chrome", "close instagram", "close facebook",
-                "close maps", "close gmail", "close telegram", "close camera", "whatsapp band", "youtube band",
-                "instagram band", "facebook band", "camera band", "व्हाट्सएप बंद", "इंस्टाग्राम बंद").any { phrase.contains(it) } ->
-                say("Android security doosri apps ko force-close karne nahi deti. App switcher se manually close karo.")
+            listOf(
+                "close chatgpt", "close chat gpt", "close whatsapp", "close youtube", "close chrome",
+                "close instagram", "close facebook", "close maps", "close gmail", "close telegram",
+                "close camera", "close contacts", "close phone", "close settings", "close play store",
+                "close all apps", "close every app", "close all applications",
+                "whatsapp band karo", "youtube band karo", "chrome band karo", "instagram band karo",
+                "facebook band karo", "maps band karo", "gmail band karo", "telegram band karo",
+                "camera band karo", "chatgpt band karo", "सभी ऐप बंद", "सब ऐप बंद करो",
+                "व्हाट्सएप बंद", "यूट्यूब बंद", "क्रोम बंद", "इंस्टाग्राम बंद",
+                "फेसबुक बंद", "मैप्स बंद", "जीमेल बंद", "टेलीग्राम बंद", "कैमरा बंद",
+                "चैट जीपीटी बंद"
+            ).any { phrase.contains(it) } ->
+                say("Android security normal apps ko force-stop ya sab apps ko ek saath close karne nahi deti. Recent Apps screen kholo aur wahan se apps close karo.")
             listOf("home screen", "go home", "press home", "होम स्क्रीन", "ہوم اسکرین").any { phrase.contains(it) } ->
                 openHomeScreen()
             listOf("go back", "press back", "back button", "वापस जाओ", "پیچھے جاؤ",
