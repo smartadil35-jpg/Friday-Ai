@@ -590,9 +590,13 @@ class MainActivity : AppCompatActivity() {
         if (!FridayAiSession.isReady()) {
             window.decorView.post {
                 if (!isFinishing && !isDestroyed && !FridayAiSession.isReady()) {
-                    FridayBrain.show(this, { connected ->
-                        brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
-                    }, requireLogin = true)
+                    FridayBrain.show(
+                        this,
+                        onSessionChanged = { connected: Boolean ->
+                            brainButton?.text = if (connected) "🤖  AI Brain • CONNECTED" else "🤖  Sign in to AI Brain"
+                        },
+                        requireLogin = true
+                    )
                 }
             }
         }
