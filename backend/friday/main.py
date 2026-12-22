@@ -321,7 +321,7 @@ async def chat(request: ChatRequest):
     used_model = LLM_MODEL
     last_error = None
     try:
-        async with httpx.AsyncClient(timeout=45.0) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=8.0)) as client:
             for candidate in model_candidates:
                 payload = {**payload_base, "model": candidate}
                 try:
