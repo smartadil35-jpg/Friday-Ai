@@ -18,7 +18,8 @@ object FridayAiSession {
     @Volatile private var username: String? = null
     @Volatile private var bearerToken: String? = null
     private val history = mutableListOf<Turn>()
-    private val worker = Executors.newSingleThreadExecutor()
+    // Do not let one slow network request queue every later voice command.
+    private val worker = Executors.newCachedThreadPool()
 
     fun setSession(baseUrl: String, user: String, token: String) {
         val normalized = baseUrl.trimEnd('/')
@@ -108,8 +109,8 @@ object FridayAiSession {
             val answer = try {
                 val connection = (URL("$base/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 5000
-                    readTimeout = 5000
+                    connectTimeout = 8000
+                    readTimeout = 20000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Authorization", "Bearer $token")
@@ -139,7 +140,7 @@ object FridayAiSession {
             } catch (error: Exception) {
                 FridaySystemMonitor.recordError("Voice AI connection", error.message ?: "network error")
                 if (error is java.net.SocketTimeoutException) {
-                    "Boss, AI response mein 5 second se zyada lag rahe hain. Thodi der baad try karo."
+                    "Boss, AI server abhi slow hai. Request timeout ho gayi; dobara try karo."
                 } else {
                     "FRIDAY AI connection failed: ${error.message ?: "network error"}"
                 }
