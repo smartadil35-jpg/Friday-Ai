@@ -59,7 +59,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             mainHandler.postDelayed(this, 4_000L)
         }
     }
-    private var ready = false
+    @Volatile private var ready = false
+    @Volatile private var pendingSpeechText: String? = null
     private var commandMode = false
     private var restarting = false
     private var listening = false
@@ -133,6 +134,15 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     setAvatarSpeechState(false, 0f)
                 }
             })
+            // TTS initialization is asynchronous. Speak the most recent queued reply
+            // instead of silently dropping commands received during startup.
+            pendingSpeechText?.also { queued ->
+                pendingSpeechText = null
+                mainHandler.post { say(queued) }
+            }
+        } else {
+            FridayCrashReporter.trace(this, "Android TextToSpeech initialization failed: status=$status")
+            FridaySystemMonitor.recordError("Text-to-speech", "Android TTS initialization failed (status=$status).")
         }
     }
 
@@ -780,7 +790,13 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun say(value: String) {
-        if (!ready || value.isBlank()) return
+        if (value.isBlank() || destroyed) return
+        if (!ready || tts == null) {
+            // Keep only the newest short response while Android initializes TTS.
+            pendingSpeechText = value.take(500)
+            FridayCrashReporter.trace(this, "Queued speech until Android TTS is ready")
+            return
+        }
         if (listening) {
             // Pause audio processing while FRIDAY speaks; the microphone thread
             // remains allocated, so the watchdog is suspended until resume.
