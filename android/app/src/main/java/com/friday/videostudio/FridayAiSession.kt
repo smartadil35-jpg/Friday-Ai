@@ -105,7 +105,7 @@ object FridayAiSession {
                 val connection = (URL("$base/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
-                    readTimeout = 45000
+                    readTimeout = 65000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Authorization", "Bearer $token")
