@@ -69,6 +69,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var activeSpeechText: String = ""
     private data class VoiceContact(val name: String, val number: String)
     private var pendingCallContact: VoiceContact? = null
+    private var pendingCallChoices: List<VoiceContact> = emptyList()
     private var pendingCallExpiresAt = 0L
 
     private val languageIndex: Int
@@ -500,11 +501,42 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun dispatchRecognizedCommand(command: String) {
+        if (pendingCallChoices.isNotEmpty()) {
+            handlePendingCallChoice(command)
+            return
+        }
         if (pendingCallContact != null) {
             handlePendingCallConfirmation(command)
             return
         }
         runCommand(command)
+    }
+
+    private fun handlePendingCallChoice(phrase: String) {
+        if (android.os.SystemClock.elapsedRealtime() > pendingCallExpiresAt) {
+            pendingCallChoices = emptyList()
+            say("Contact selection expire ho gaya. Naam dobara bolo.")
+            return
+        }
+        val command = phrase.lowercase(Locale.ROOT).trim()
+        val firstChoice = listOf("first", "1st", "one", "number one", "pehla", "pehli", "पहला", "पहली", "एक", "پہلا").any { command.contains(it) }
+        val secondChoice = listOf("second", "2nd", "two", "number two", "doosra", "दूसरा", "दूसरी", "دو").any { command.contains(it) }
+        val index = when {
+            firstChoice -> 0
+            secondChoice -> 1
+            command.matches(Regex("[1-6]")) -> command.toInt() - 1
+            else -> -1
+        }
+        if (index !in pendingCallChoices.indices) {
+            say("Boss, first ya second bolo, ya contact ka poora naam bolo.")
+            return
+        }
+        val selected = pendingCallChoices[index]
+        pendingCallChoices = emptyList()
+        pendingCallContact = selected
+        pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
+        val lastFour = selected.number.filter(Char::isDigit).takeLast(4)
+        say("Boss, ${selected.name}, number ke aakhri chaar ank $lastFour hain. Kya call karun? Friday confirm call ya Friday cancel call bolo.")
     }
 
     private fun normalizeContactName(value: String): String =
@@ -588,7 +620,14 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         val matches = findVoiceContacts(name)
         when {
             matches.isEmpty() -> say("Boss, $name naam ka contact nahi mila. Saved full name ke saath dobara bolo.")
-            matches.size > 1 -> say("Boss, $name ke multiple matches mile. Contact ka poora saved name bolo.")
+            matches.size > 1 -> {
+                pendingCallChoices = matches
+                pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
+                val options = matches.take(3).mapIndexed { index, contact ->
+                    "${index + 1}, ${contact.name}, last four ${contact.number.filter(Char::isDigit).takeLast(4)}"
+                }.joinToString(". ")
+                say("Boss, multiple contacts mile. $options. Jis se call karna hai uska number bolo, jaise first wala.")
+            }
             else -> {
                 pendingCallContact = matches.first()
                 pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
