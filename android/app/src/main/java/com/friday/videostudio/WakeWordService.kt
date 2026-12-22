@@ -535,8 +535,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         pendingCallChoices = emptyList()
         pendingCallContact = selected
         pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
-        val lastFour = selected.number.filter(Char::isDigit).takeLast(4)
-        say("Boss, ${selected.name}, number ke aakhri chaar ank $lastFour hain. Kya call karun? Friday confirm call ya Friday cancel call bolo.")
+        say("Boss, ${selected.name} ko call karna hai? Friday confirm call ya Friday cancel call bolo.")
     }
 
     private fun normalizeContactName(value: String): String =
@@ -624,7 +623,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 pendingCallChoices = matches
                 pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
                 val options = matches.take(3).mapIndexed { index, contact ->
-                    "${index + 1}, ${contact.name}, last four ${contact.number.filter(Char::isDigit).takeLast(4)}"
+                    "${index + 1}, ${contact.name}"
                 }.joinToString(". ")
                 say("Boss, multiple contacts mile. $options. Jis se call karna hai uska number bolo, jaise first wala.")
             }
@@ -632,8 +631,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 pendingCallContact = matches.first()
                 pendingCallExpiresAt = android.os.SystemClock.elapsedRealtime() + 25_000L
                 val contact = matches.first()
-                val lastFour = contact.number.filter(Char::isDigit).takeLast(4)
-                say("Boss, ${contact.name}, number ke aakhri chaar ank $lastFour hain. Kya call karun? Friday confirm call ya Friday cancel call bolo.")
+                say("Boss, ${contact.name} ko call karna hai? Friday confirm call ya Friday cancel call bolo.")
             }
         }
     }
@@ -701,8 +699,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun capabilitiesReply(): String = when (languageIndex) {
         1 -> "मैं FRIDAY हूँ, Boss। मैं WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail और Telegram खोल सकती हूँ। Contacts permission मिलने पर saved contact के नाम से WhatsApp chat खोल सकती हूँ और call के लिए contact खोज सकती हूँ। Call करने से पहले नाम और नंबर के आखिरी चार अंक बताकर confirmation लूँगी। Home screen, brightness, volume और flashlight भी control कर सकती हूँ। Android security के कारण दूसरी apps को force-close या उनके ऊपर system Back/Recents control नहीं कर सकती। AI Brain और Video Studio के लिए configured backend/provider चाहिए।"
         2 -> "میں FRIDAY ہوں، Boss۔ میں WhatsApp، Instagram، Facebook، YouTube، Maps، Gmail اور Telegram کھول سکتی ہوں۔ Contacts permission کے بعد saved contact کے نام سے WhatsApp chat کھول سکتی ہوں اور call کے لیے contact تلاش کر سکتی ہوں۔ Call سے پہلے نام اور نمبر کے آخری چار ہندسے بتا کر confirmation لوں گی۔ Home screen، brightness، volume اور flashlight بھی control کر سکتی ہوں۔ Android security کی وجہ سے دوسری apps کو force-close یا ان کے اوپر system Back/Recents control نہیں کر سکتی۔ AI Brain اور Video Studio کے لیے configured backend/provider چاہیے۔"
-        3 -> "I can open WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail and Telegram. With Contacts permission, I can find a saved contact by name, open their WhatsApp chat, and place a call after speaking the contact name and last four digits and getting your confirmation. I can open the Home screen and control brightness, volume and flashlight where Android permissions allow. Android does not let a normal app force-close other apps or control system Back/Recents. AI Brain and video generation require a configured backend and providers."
-        else -> "Main WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail aur Telegram khol sakti hoon. Contacts permission dene par saved contact ke naam se WhatsApp chat khol sakti hoon aur call se pehle naam aur number ke aakhri chaar ank batakar tumhari confirmation leti hoon. Home screen, brightness, volume aur flashlight control kar sakti hoon. Android security ke karan doosri apps force-close ya system Back/Recents control nahi kar sakti. AI Brain aur video generation ke liye configured backend aur providers chahiye."
+        3 -> "I can open WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail and Telegram. With Contacts permission, I can find a saved contact by name, open their WhatsApp chat, and place a call after speaking the contact name and getting your confirmation. I can open the Home screen and control brightness, volume and flashlight where Android permissions allow. Android does not let a normal app force-close other apps or control system Back/Recents. AI Brain and video generation require a configured backend and providers."
+        else -> "Main WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail aur Telegram khol sakti hoon. Contacts permission dene par saved contact ke naam se WhatsApp chat khol sakti hoon aur call se pehle sirf contact ka naam batakar tumhari confirmation leti hoon. Home screen, brightness, volume aur flashlight control kar sakti hoon. Android security ke karan doosri apps force-close ya system Back/Recents control nahi kar sakti. AI Brain aur video generation ke liye configured backend aur providers chahiye."
     }
 
     private fun openWifiPanel() {
