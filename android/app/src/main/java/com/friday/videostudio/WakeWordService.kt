@@ -436,8 +436,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 openApp("com.google.android.gm", "Opening Gmail.")
             listOf("telegram", "टेलीग्राम", "ٹیلیگرام").any { phrase.contains(it) } ->
                 openApp("org.telegram.messenger", "Opening Telegram.")
-            listOf("contacts", "contact", "कॉन्टैक्ट", "رابطے").any { phrase.contains(it) } ->
-                openIntent(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI), "Opening contacts.")
+            listOf(
+                "open contacts", "open contact", "contacts app", "contact app", "phonebook",
+                "address book", "contacts kholo", "contact kholo", "contact khol do",
+                "कॉन्टैक्ट", "संपर्क", "फोनबुक", "رابطے"
+            ).any { phrase.contains(it) } -> openContacts()
             listOf("instagram", "reel", "रील", "انسٹاگرام").any { phrase.contains(it) } ->
                 openApp("com.instagram.android", "Opening Instagram.")
             listOf("facebook", "फेसबुक", "فیس بک").any { phrase.contains(it) } ->
@@ -737,6 +740,18 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             camera.setTorchMode(id, enabled)
             say(if (enabled) "Flashlight on." else "Flashlight off.")
         }.onFailure { say("Flashlight control failed.") }
+    }
+
+    private fun openContacts() {
+        val contactsIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val fallbackIntent = Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val resolved = runCatching { packageManager.resolveActivity(contactsIntent, 0) }.getOrNull()
+        openIntent(
+            if (resolved != null) contactsIntent else fallbackIntent,
+            "Opening your phone contacts."
+        )
     }
 
     private fun openFacebook() {
