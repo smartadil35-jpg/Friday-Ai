@@ -296,8 +296,11 @@ async def chat(request: ChatRequest):
         ],
     }
     use_free_router = "openrouter.ai" in LLM_BASE_URL
+    # Avoid serially trying several free models: each failed provider can add
+    # another full timeout before voice receives a reply. Use one selected route
+    # per request so FRIDAY starts responding as soon as the first provider answers.
     model_candidates = (
-        free_model_routes.get(agent_id, free_model_routes["general"]) + ["openrouter/free"]
+        [free_model_routes.get(agent_id, free_model_routes["general"])[0]]
         if use_free_router else [LLM_MODEL]
     )
     headers = {"Authorization": f"Bearer {LLM_API_KEY}"}
