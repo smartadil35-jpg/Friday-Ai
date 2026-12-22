@@ -483,8 +483,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             }
             else -> {
                 if (FridayAiSession.isReady()) {
+                    // Do not announce a generic "checking" phrase for every request.
+                    // Let the AI answer directly; spoken progress is reserved for real diagnostics.
                     setAvatarActivityState("thinking")
-                    say("Ek second, main check karti hoon.")
                     FridayAiSession.ask(phrase) { answer ->
                         android.os.Handler(mainLooper).post { setAvatarActivityState("speaking"); say(answer) }
                     }
