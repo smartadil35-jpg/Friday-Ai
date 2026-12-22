@@ -104,8 +104,8 @@ object FridayAiSession {
             val answer = try {
                 val connection = (URL("$base/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 15000
-                    readTimeout = 65000
+                    connectTimeout = 5000
+                    readTimeout = 5000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Authorization", "Bearer $token")
@@ -134,7 +134,11 @@ object FridayAiSession {
                 }
             } catch (error: Exception) {
                 FridaySystemMonitor.recordError("Voice AI connection", error.message ?: "network error")
-                "FRIDAY AI connection failed: ${error.message ?: "network error"}"
+                if (error is java.net.SocketTimeoutException) {
+                    "Boss, AI response mein 5 second se zyada lag rahe hain. Thodi der baad try karo."
+                } else {
+                    "FRIDAY AI connection failed: ${error.message ?: "network error"}"
+                }
             }
 
             successfulReply?.let { reply ->
