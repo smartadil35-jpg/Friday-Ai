@@ -466,10 +466,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     .find(phrase)!!.groupValues[1].replace(" ", "").replace("-", "")
                 openIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")), "Dialer opened. Review the number and tap call yourself.")
             }
-            listOf("hang up", "end call", "cut call", "disconnect call", "call cut", "call kaat do", "call kat do", "call kaat", "call kat", "phone kaat do", "phone kat do", "कॉल काट दो", "कॉल काट", "फोन काट दो", "کال کاٹ دو").any { phrase.contains(it) } -> {
-                val ended = FridayCallAccessibilityService.endActiveCall()
-                say(if (ended) "OK boss, call disconnect kar di." else "Boss, call disconnect nahi ho paayi. FRIDAY ki Accessibility permission enable karo aur call screen par dobara bolo.")
-            }
+            listOf("hang up", "end call", "cut call", "disconnect call", "call cut", "call kaat do", "call kat do", "call kaat", "call kat", "phone kaat do", "phone kat do", "कॉल काट दो", "कॉल काट", "फोन काट दो", "کال کاٹ دو").any { phrase.contains(it) } ->
+                say("Boss, Android security normal apps ko active phone call disconnect karne nahi deti. Call screen par red End Call button tap karo.")
             extractCallContactName(phrase) != null ->
                 requestCallByContactName(extractCallContactName(phrase)!!)
             listOf("flashlight on", "torch on", "टॉर्च चालू", "لائٹ آن").any { phrase.contains(it) } ->
@@ -501,6 +499,30 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                     else -> "Ye command local list mein nahi hai. AI Brain ke liye FRIDAY app mein login karo."
                 })
             }
+        }
+    }
+
+    private fun handlePendingCallConfirmation(command: String) {
+        val contact = pendingCallContact ?: return
+        if (android.os.SystemClock.elapsedRealtime() > pendingCallExpiresAt) {
+            pendingCallContact = null
+            say("Call confirmation expire ho gaya. Naam dobara bolo.")
+            return
+        }
+        val phrase = command.lowercase(Locale.ROOT)
+        val confirm = listOf("confirm call", "yes", "haan", "ha", "call karo", "करो", "ہاں").any { phrase.contains(it) }
+        val decline = listOf("cancel call", "no", "nahi", "mat karo", "रद्द", "نہیں").any { phrase.contains(it) }
+        pendingCallContact = null
+        if (confirm) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                say("Boss, direct calling permission enable karo.")
+                return
+            }
+            openIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + contact.number)), "OK boss, calling " + contact.name + ".")
+        } else if (decline) {
+            say("Theek hai boss, call cancel kar di.")
+        } else {
+            runCommand(command)
         }
     }
 
@@ -672,7 +694,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         1 -> "मैं FRIDAY हूँ, Boss। मैं WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail और Telegram खोल सकती हूँ। Contacts permission मिलने पर saved contact के नाम से WhatsApp chat खोल सकती हूँ और call के लिए contact खोज सकती हूँ। Call करने से पहले नाम और नंबर के आखिरी चार अंक बताकर confirmation लूँगी। Home screen, brightness, volume और flashlight भी control कर सकती हूँ। Android security के कारण दूसरी apps को force-close या उनके ऊपर system Back/Recents control नहीं कर सकती। AI Brain और Video Studio के लिए configured backend/provider चाहिए।"
         2 -> "میں FRIDAY ہوں، Boss۔ میں WhatsApp، Instagram، Facebook، YouTube، Maps، Gmail اور Telegram کھول سکتی ہوں۔ Contacts permission کے بعد saved contact کے نام سے WhatsApp chat کھول سکتی ہوں اور call کے لیے contact تلاش کر سکتی ہوں۔ Call سے پہلے نام اور نمبر کے آخری چار ہندسے بتا کر confirmation لوں گی۔ Home screen، brightness، volume اور flashlight بھی control کر سکتی ہوں۔ Android security کی وجہ سے دوسری apps کو force-close یا ان کے اوپر system Back/Recents control نہیں کر سکتی۔ AI Brain اور Video Studio کے لیے configured backend/provider چاہیے۔"
         3 -> "I can open WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail and Telegram. With Contacts permission, I can find a saved contact by name, open their WhatsApp chat, and place a call after speaking the contact name and getting your confirmation. I can open the Home screen and control brightness, volume and flashlight where Android permissions allow. Android does not let a normal app force-close other apps or control system Back/Recents. AI Brain and video generation require a configured backend and providers."
-        else -> "Main WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail aur Telegram khol sakti hoon. Contacts aur calling permission ke baad saved contact ke naam se direct call kar sakti hoon. Accessibility permission enable hone par call disconnect command bhi chala sakti hoon. Home screen, brightness, volume aur flashlight control kar sakti hoon. Android security ke karan doosri apps force-close ya system Back/Recents control nahi kar sakti. AI Brain aur video generation ke liye configured backend aur providers chahiye."
+        else -> "Main WhatsApp, Instagram, Facebook, YouTube, Maps, Gmail aur Telegram khol sakti hoon. Contacts aur calling permission ke baad saved contact ke naam se direct call kar sakti hoon. Active phone call end karne ke liye call screen ka red End Call button tap karna hoga. Home screen, brightness, volume aur flashlight control kar sakti hoon. Android security ke karan doosri apps force-close ya system Back/Recents control nahi kar sakti. AI Brain aur video generation ke liye configured backend aur providers chahiye."
     }
 
     private fun openWifiPanel() {
