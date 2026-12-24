@@ -81,7 +81,7 @@ def test_openrouter_free_payload_keeps_compatible_max_tokens(monkeypatch):
         "openrouter/free",
     )
 
-    assert payload["model"] == "google/gemma-4-31b-it:free"
+    assert payload["model"] == "openrouter/free"
     assert payload["max_tokens"] == 1200
     assert "max_completion_tokens" not in payload
     assert "temperature" not in payload
