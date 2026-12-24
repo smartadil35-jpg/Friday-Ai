@@ -109,8 +109,10 @@ object FridayAiSession {
             val answer = try {
                 val connection = (URL("$base/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 8000
-                    readTimeout = 20000
+                    connectTimeout = 20000
+                    // Render free instances can cold-start; allow a normal model
+                    // response to finish without prematurely reporting a timeout.
+                    readTimeout = 90000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Authorization", "Bearer $token")
