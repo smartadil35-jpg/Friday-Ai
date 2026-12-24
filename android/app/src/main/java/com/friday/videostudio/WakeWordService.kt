@@ -397,6 +397,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 "ai video generator", "वीडियो स्टूडियो", "वीडियो एडिटर", "ویڈیو اسٹوڈیو", "ویڈیو جنریٹر"
             ).any { phrase.contains(it) } -> openFridaySection("video", "Boss, FRIDAY Video Studio khol rahi hoon.")
             listOf(
+                "creator autopilot", "open creator", "start automation", "video automation",
+                "create video automatically", "make a video automatically", "video banao",
+                "video bana do", "ऑटोमेशन शुरू", "वीडियो बनाओ", "creator automation"
+            ).any { phrase.contains(it) } -> openFridaySection("creator", "Boss, Creator Autopilot khol rahi hoon.")
+            listOf(
                 "open agent network", "agent network", "error monitor", "system diagnostics",
                 "agents", "एजेंट नेटवर्क", "एरर मॉनिटर", "سسٹم ڈائگناسٹکس"
             ).any { phrase.contains(it) } -> openFridaySection("agents", "Boss, FRIDAY Agent Network aur Error Monitor khol rahi hoon.")
