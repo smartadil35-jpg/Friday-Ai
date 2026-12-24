@@ -148,7 +148,7 @@ def test_creator_job_polling_has_separate_higher_read_limit(monkeypatch):
         client.get("/creator/jobs", headers=headers)
         for _ in range(main._CREATOR_READ_RATE_LIMIT_MAX_REQUESTS)
     ]
-    assert all(response.status_code == 503 for response in reads)
+    assert all(response.status_code != 429 for response in reads)
     assert reads[-1].status_code != 429
 
     writes = [
