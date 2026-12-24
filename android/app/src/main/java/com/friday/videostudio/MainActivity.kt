@@ -548,6 +548,7 @@ class MainActivity : AppCompatActivity() {
         studioCard.addView(actionButton("Preview selected video") { previewSelectedVideo() })
         studioCard.addView(actionButton("✦  AI VIDEO GENERATOR • MULTI-MODEL") { FridayVideoGenerator.show(this) })
         studioCard.addView(actionButton("☁  GITHUB FREE CPU VIDEO RENDER") { FridayGitHubVideoRenderer.show(this) })
+studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { FridayCreatorAutopilot.show(this) })
         studioCard.addView(actionButton("Export selected video to Gallery") { exportSelectedVideo() })
         content.addView(studioCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
