@@ -126,7 +126,7 @@ object FridayCreatorAutopilot {
         val approve = action("Yes • Upload to YouTube")
         val draft = action("No • Keep draft / Stop upload")
         val cancel = action("Cancel generation job")
-        listOf(start, refresh, preview, connect, approve, draft, cancel).forEach(root::addView)
+        listOf(start, refresh, preview, connect, approve, draft, cancel).forEach { root.addView(it) }
 
         val dialog = AlertDialog.Builder(context)
             .setTitle("FRIDAY • Creator Autopilot")
