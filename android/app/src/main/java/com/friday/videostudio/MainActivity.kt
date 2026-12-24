@@ -690,6 +690,7 @@ studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { F
         if (requestedSection != null) showMenu()
         when (requestedSection) {
             "video" -> window.decorView.post { FridayVideoGenerator.show(this) }
+            "creator" -> window.decorView.post { FridayCreatorAutopilot.show(this) }
             "agents" -> window.decorView.post { FridaySystemMonitor.show(this) }
             "latest_video" -> window.decorView.post { loadLatestVideo() }
         }
