@@ -50,6 +50,7 @@ _AUTH_PATHS = {
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
 _RATE_LIMIT_MAX_REQUESTS = 12
+_CREATOR_READ_RATE_LIMIT_MAX_REQUESTS = 45
 _request_times = defaultdict(deque)
 
 
@@ -74,8 +75,16 @@ async def limit_expensive_requests(request, call_next):
         return await call_next(request)
     client_ip = request.client.host if request.client else "unknown"
     path = request.url.path
+    limit = _RATE_LIMIT_MAX_REQUESTS
     if path.startswith("/creator/jobs"):
-        rate_scope = "creator"
+        # Polling is read-only and happens throughout long renders. Keep it
+        # separate from mutations so status refreshes cannot block creation,
+        # cancellation, or upload approval.
+        if request.method == "GET":
+            rate_scope = "creator_read"
+            limit = _CREATOR_READ_RATE_LIMIT_MAX_REQUESTS
+        else:
+            rate_scope = "creator_write"
     elif path.startswith("/youtube"):
         rate_scope = "youtube"
     else:
@@ -85,7 +94,7 @@ async def limit_expensive_requests(request, call_next):
     recent = _request_times[rate_key]
     while recent and now - recent[0] >= _RATE_LIMIT_WINDOW_SECONDS:
         recent.popleft()
-    if len(recent) >= _RATE_LIMIT_MAX_REQUESTS:
+    if len(recent) >= limit:
         from fastapi.responses import JSONResponse
         return JSONResponse(
             status_code=429,
@@ -246,63 +255,10 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=503,
             detail="AI provider is not configured on the server.")
     agent = AGENTS[agent_id]
-    # Route each task to suitable free models. The final OpenRouter free
-    # router dynamically selects from currently available free endpoints.
-    free_model_routes = {
-        "coding": [
-            "particle-ai/particle-1:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "google/gemma-4-31b-it:free",
-        ],
-        "research": [
-            "nvidia/nemotron-3.5-lightning:free",
-            "google/gemma-4-31b-it:free",
-            "particle-ai/particle-1:free",
-        ],
-        "trading": [
-            "nvidia/nemotron-3.5-lightning:free",
-            "google/gemma-4-31b-it:free",
-            "particle-ai/particle-1:free",
-        ],
-        "finance": [
-            "nvidia/nemotron-3.5-lightning:free",
-            "google/gemma-4-31b-it:free",
-            "particle-ai/particle-1:free",
-        ],
-        "creative": [
-            "google/gemma-4-31b-it:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "particle-ai/particle-1:free",
-        ],
-        "youtube": [
-            "google/gemma-4-31b-it:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "particle-ai/particle-1:free",
-        ],
-        "social": [
-            "google/gemma-4-31b-it:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "particle-ai/particle-1:free",
-        ],
-        "security": [
-            "nvidia/nemotron-3.5-lightning:free",
-            "google/gemma-4-31b-it:free",
-            "particle-ai/particle-1:free",
-        ],
-        "general": [
-            "google/gemma-4-31b-it:free",
-            "nvidia/nemotron-3.5-lightning:free",
-            "particle-ai/particle-1:free",
-        ],
-    }
-    use_free_router = "openrouter.ai" in LLM_BASE_URL
-    # Avoid serially trying several free models: each failed provider can add
-    # another full timeout before voice receives a reply. Use one selected route
-    # per request so FRIDAY starts responding as soon as the first provider answers.
-    model_candidates = (
-        [free_model_routes.get(agent_id, free_model_routes["general"])[0]]
-        if use_free_router else [LLM_MODEL]
-    )
+    # Use OpenRouter's maintained free router rather than pinning an
+    # individual free model that may be unavailable or rate-limited.
+    use_free_router = "openrouter.ai" in LLM_BASE_URL.lower()
+    model_candidates = [("openrouter/free" if use_free_router else LLM_MODEL)]
     headers = {"Authorization": f"Bearer {LLM_API_KEY}"}
     payload_base = {
         "messages": [
@@ -324,7 +280,7 @@ async def chat(request: ChatRequest):
     used_model = LLM_MODEL
     last_error = None
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=8.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=10.0)) as client:
             for candidate in model_candidates:
                 payload = {**payload_base, "model": candidate}
                 try:
@@ -343,14 +299,12 @@ async def chat(request: ChatRequest):
                 except httpx.HTTPStatusError as exc:
                     last_error = exc
                     status = exc.response.status_code
-                    logger.warning("Free model %s failed with HTTP %s; trying next free model",
-                                   candidate, status)
+                    logger.warning("AI model %s failed with HTTP %s", candidate, status)
                     if status in (401, 403):
                         raise
                 except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
                     last_error = exc
-                    logger.warning("Free model %s returned an unusable response; trying next free model",
-                                   candidate)
+                    logger.warning("AI model %s returned an unusable response", candidate)
         if reply is None:
             if isinstance(last_error, httpx.HTTPStatusError):
                 raise last_error
@@ -367,8 +321,8 @@ async def chat(request: ChatRequest):
         except (ValueError, AttributeError):
             provider_message = exc.response.text
         provider_message = " ".join(str(provider_message).split())[:500]
-        logger.error("AI provider HTTP %s at %s; attempted free models; detail=%s",
-                     status, LLM_BASE_URL, provider_message)
+        logger.error("AI provider HTTP %s at %s; model=%s; detail=%s",
+                     status, LLM_BASE_URL, used_model, provider_message)
         if status == 401:
             detail = "AI provider rejected the API key (401). Check the server-side FRIDAY_LLM_API_KEY."
         elif status == 403:
