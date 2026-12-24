@@ -137,6 +137,29 @@ def test_system_diagnostics_reports_agent_and_provider_flags_without_secrets(mon
     assert "private-tavily-key" not in response.text
 
 
+def test_creator_job_polling_has_separate_higher_read_limit(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    main._request_times.clear()
+    client = TestClient(main.app)
+
+    # A status-polling cadence of one request every few seconds must not
+    # consume the write quota for create/approve/cancel operations.
+    reads = [
+        client.get("/creator/jobs", headers=headers)
+        for _ in range(main._CREATOR_READ_RATE_LIMIT_MAX_REQUESTS)
+    ]
+    assert all(response.status_code == 503 for response in reads) is False
+    assert reads[-1].status_code != 429
+
+    writes = [
+        client.post("/creator/jobs", headers=headers, json={"topic": "A creator job"})
+        for _ in range(main._RATE_LIMIT_MAX_REQUESTS + 1)
+    ]
+    assert all(response.status_code in (202, 503) for response in writes[:-1])
+    assert writes[-1].status_code == 429
+    main._request_times.clear()
+
+
 def test_expensive_api_routes_have_a_per_process_request_limit(monkeypatch):
     headers = auth_headers(monkeypatch)
     monkeypatch.setattr(main, "LLM_API_KEY", "")
