@@ -1,10 +1,10 @@
 # FRIDAY Creator Autopilot & General Capability Plan
 
-Status: design approved by the owner; implementation is staged. This document is a product contract, not a claim that the integrations already exist.
+Status: backend pipeline and PWA flow implemented; native Android client connected in v0.9.33. Live end-to-end generation/upload still depends on configured Render PostgreSQL, worker, S3 storage, research/video provider keys and YouTube OAuth. CI does not prove the owner's cloud account is fully configured.
 
 ## Owner experience
 
-The owner can say: "Friday, aaj ke liye ek Short banao" or give a topic. FRIDAY should then own the workflow end to end:
+The owner can open Creator Autopilot in native Android Video Studio or the PWA, choose a topic and settings, and submit a durable job. A voice shortcut opens the native panel. The backend then owns the configured workflow end to end:
 
 1. Understand the channel, format, language, audience and topic from saved preferences.
 2. Research current facts when the topic needs them; keep source URLs and dates with the job.
@@ -48,6 +48,14 @@ Terminal or paused states include `cancelled`, `blocked_needs_owner`, and `faile
 - **YouTube publisher:** OAuth 2.0 authorization for the owner's channel, resumable upload, explicit visibility, retry handling and upload receipt.
 - **Durable job store and artifact storage:** persistent database, queue/worker and storage that survive server restarts. Do not rely on Render's ephemeral filesystem for pending uploads or completed videos.
 - **Audit log:** job ID, provider/model, source evidence, estimated cost, QA result, selected visibility, owner decision, upload ID and final URL. Never log OAuth tokens or API keys.
+
+## Current native Android integration
+
+- Uses the shared authenticated AI Brain session; no second FRIDAY login is required.
+- Submits `POST /creator/jobs` with a persisted idempotency key, and polls `GET /creator/jobs/{job_id}`.
+- Exposes artifact preview links, YouTube OAuth launch, explicit Yes upload, No keep-draft/stop-upload, and generation cancellation.
+- Remembers the most recent job ID locally so the owner can reopen the app and recover its status.
+- Auto-upload after 120 seconds is unchecked by default. A user must opt in for each job.
 
 ## Required YouTube connection
 
