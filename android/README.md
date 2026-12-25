@@ -2,7 +2,7 @@
 
 FRIDAY is a native Android personal assistant. The Android app provides phone actions and local video editing; the web dashboard does not replace Android permissions or native app capabilities.
 
-## Implemented in version 0.9.32
+## Implemented in version 0.9.33
 
 - Tap-to-talk and background wake-word recognition run locally using the bundled Vosk small Hindi model. Audio recognition does not require Google Speech Services or send microphone audio to a cloud speech provider. The model is bundled into the APK, so the APK is larger (roughly 42 MB model archive before compression).
 
@@ -21,19 +21,21 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Displays the registered specialist prompt profiles, including YouTube Studio and Instagram Studio with their brand marks, plus provider-key presence flags and configuration warnings.
 - The diagnostics response contains only configuration booleans and public agent metadata; it never returns provider key values.
 - Recent errors from supported native AI and diagnostics flows are retained in memory for the current app process only.
-- YouTube direct OAuth upload and Instagram publishing remain unlinked until their official integrations and account permissions are configured. Creator Autopilot's two-minute decision flow is planned; it is not active in this APK.
+- Native Creator Autopilot is now available from Video Studio and can submit durable jobs, restore the latest job after reopening, poll job status, open generated artifact links, launch YouTube OAuth, approve an upload, keep a draft, or cancel generation. It uses the same secure AI Brain bearer session.
 
 ### Supported phone actions
 - Launch YouTube, Instagram, WhatsApp, Chrome, Maps, Gmail, Telegram, Contacts and Camera (where installed).
-- Voice shortcuts: “Friday, open Video Studio” and “Friday, open Agent Network” open their corresponding FRIDAY screens.
+- Voice shortcuts: “Friday, open Video Studio”, “Friday, open Creator Autopilot / start automation”, and “Friday, open Agent Network” open their corresponding FRIDAY screens.
 - Open the Android Home screen through the standard Home intent. System Back, Recents, notification shade control, scrolling and force-closing other apps are not available without Accessibility; this version does not include an Accessibility Service.
 - Search locally saved contacts by spoken name after the owner grants Contacts permission. FRIDAY reads contact names and phone numbers from Android Contacts Provider on-device; it does not upload the contacts list.
-- Place a direct phone call only after FRIDAY speaks the matched contact name and last four digits and the user says “Friday, confirm call”. This requires the optional Phone permission. If Phone permission is denied, FRIDAY opens the dialer so the user can tap Call.
+- Place a direct phone call to a spoken saved-contact match when the user has granted Contacts and Phone permissions. Calling a raw number opens the dialer for review. An ordinary Android app cannot end an active cellular call; use the phone's red End Call button.
 - Open a saved contact's WhatsApp chat using its phone number after Contacts permission. Supports WhatsApp, Instagram and Facebook app launch commands.
 - Volume up/down/mute, battery percentage, time, flashlight on/off (after camera permission).
-- Calling by a saved contact name requires both Contacts permission and spoken confirmation. Calling a raw number opens the dialer for review.
+- Saved-contact calling requires Contacts and Phone permission. Call hang-up remains a manual phone-screen action.
 
 ### Video Studio
+
+- Creator Autopilot submits a durable video job to the authenticated backend, shows progress, restores the latest job after app restart, opens MP4/thumbnail/script/caption/QA links, and supports YouTube connection, Yes upload, No draft and cancel. A saved idempotency key prevents duplicate jobs after uncertain submission timeouts.
 - Pick a video from Gallery/document picker and preview it.
 - Trim start/end, mute original audio, export at original/720p/480p resolution.
 - Keep original ratio or centre-crop to Shorts 9:16, YouTube 16:9 or Square 1:1.
@@ -63,8 +65,8 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - Android permissions and OEM restrictions apply. FRIDAY cannot bypass the lock screen, Android security, app safeguards or phone power-off.
 - Wake phrase listening depends on Android allowing a foreground microphone service. Battery optimisation, privacy controls, force-stop and firmware may interrupt it.
 - The owner passphrase is not a voiceprint. Someone who knows/hears the phrase may repeat it; this is not biometric identity verification.
-- Direct YouTube OAuth upload/publishing is **not implemented**. Videos are saved locally for review and manual upload. The requested no-response-after-120-seconds upload rule is documented in [CREATOR_AUTOPILOT.md](../CREATOR_AUTOPILOT.md) but not yet wired.
-- AI generation currently returns provider clips, not a complete assembled long-form video with automatic narration, captions, soundtrack, thumbnail and YouTube publishing.
+- Creator Autopilot's YouTube OAuth and approval controls are wired to the backend; live publishing requires the owner's Google OAuth and a healthy worker. The 120-second silent auto-upload is OFF by default and only applies when explicitly opted in.
+- AI scene generation and final assembly depend on configured provider credentials, worker resources and quotas. Agnes rate limits generation requests to roughly one per minute, so multi-scene videos can take several minutes.
 - 10 GB input support is not guaranteed; it depends on storage, codec compatibility, decoder support, thermals and device memory.
 - CI produces a debug APK, not a Play Store-signed release package.
 
@@ -76,4 +78,4 @@ Open `android/` in Android Studio with JDK 17 and Android SDK 35, or run:
 gradle --no-daemon :app:assembleDebug
 ```
 
-GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.11.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
+GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.33.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
