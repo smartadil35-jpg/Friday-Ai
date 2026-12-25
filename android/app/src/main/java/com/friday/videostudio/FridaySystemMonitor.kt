@@ -345,8 +345,8 @@ object FridaySystemMonitor {
     private fun getJson(endpoint: String, token: String?): JSONObject {
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 12000
-            readTimeout = 20000
+            connectTimeout = 20000
+            readTimeout = 90000
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
         return readJson(connection)
