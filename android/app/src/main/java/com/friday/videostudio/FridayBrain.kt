@@ -300,7 +300,7 @@ object FridayBrain {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20000
-            readTimeout = 60000
+            readTimeout = 90000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
