@@ -17,6 +17,7 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 
 ### Agent Network & System Diagnostics
 - The main screen includes an **Agent Network & Error Monitor** entry.
+- Creator Autopilot opens from Video Studio or by voice: “Friday, open Creator Autopilot” / “Friday, start automation”.
 - After connecting with the HTTPS backend and FRIDAY login, it checks the public API health and protected diagnostics endpoint.
 - Displays the registered specialist prompt profiles, including YouTube Studio and Instagram Studio with their brand marks, plus provider-key presence flags and configuration warnings.
 - The diagnostics response contains only configuration booleans and public agent metadata; it never returns provider key values.
@@ -43,6 +44,8 @@ FRIDAY is a native Android personal assistant. The Android app provides phone ac
 - AI video generation through configured Agnes Flash 720P, CogVideoX Flash, or KIE Grok Imagine endpoints; poll status and save completed MP4 to Movies/FRIDAY. FRIDAY writes every generation prompt for a 10-second scene and precise natural lip-sync when dialogue is present. Agnes and KIE receive a 10-second duration parameter. CogVideoX Flash does not accept a duration field in this integration, so its actual clip length may be provider-controlled. KIE Grok Imagine uses 480p by default; check provider quotas and credits before generating.
 
 ## Install and validation status
+
+- Source release version is 0.9.33 (version code 43). The accessibility service registration and its supporting files have been removed to reduce sensitive permission surface. FRIDAY can still launch calls when Contacts/Phone permissions are granted, but Android does not let an ordinary app hang up active cellular calls.
 
 - GitHub Actions produces a signed release APK and verifies its package metadata and APK signature when signing secrets are configured.
 - Actions artifacts are ZIP files. Extract the ZIP and install the enclosed `app-release.apk`; do not try to install the ZIP itself. The build workflow also publishes a direct APK asset as a GitHub prerelease.
