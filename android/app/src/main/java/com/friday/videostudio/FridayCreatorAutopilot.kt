@@ -143,7 +143,7 @@ object FridayCreatorAutopilot {
         fun showStatus(value: String) { if (dialog.isShowing) status.text = value }
         fun setBusy(value: Boolean) {
             busy = value
-            start.isEnabled = !busy && (jobId.isNullOrBlank() || jobStatus !in running)
+            start.isEnabled = !busy && (jobId.isNullOrBlank() || (jobStatus.isNotBlank() && jobStatus != "unknown" && jobStatus !in running))
             refresh.isEnabled = !busy && !jobId.isNullOrBlank()
             preview.isEnabled = !busy && (jobStatus in review || jobStatus in setOf("draft_saved", "uploaded", "uploading", "upload_queued"))
             connect.isEnabled = !busy
