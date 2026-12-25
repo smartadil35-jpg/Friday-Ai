@@ -40,9 +40,9 @@ This is a **free GitHub-hosted CPU motion-graphics renderer**, not an AI 3D/cine
 
 ## Free-model routing
 
-When the base URL is OpenRouter, FRIDAY selects task-specific model candidates whose IDs use the `:free` suffix, then tries `openrouter/free` as a final free-router fallback. It does not intentionally fall back to a paid model. Free model availability, rate limits, and provider access can change; a free route is not an unlimited or guaranteed-uptime service.
+When the base URL is OpenRouter, FRIDAY sends the `openrouter/free` router model. OpenRouter dynamically chooses an available free model; FRIDAY does not pin one fixed model or fall back to paid models. Free model availability, rate limits and provider access can change, so a free route is not unlimited or guaranteed uptime.
 
-If OpenRouter rejects a request because of account access, quota, or rate limits, FRIDAY reports the failure rather than switching to a paid model.
+If OpenRouter rejects a request because of account access, quota or rate limits, FRIDAY reports the failure rather than switching to a paid model. The backend HTTP read timeout is 35 seconds for the model response; Android voice chat allows 90 seconds overall so a Render cold start does not cause an early client timeout. Creator status reads have a separate 45/minute limit; write actions retain the 12/minute abuse guard.
 
 ## Agnes video clips
 
@@ -50,9 +50,11 @@ The Video Studio can request Agnes Video 2.5 Flash clips in 9:16 (Shorts) or 16:
 
 ## Current limitations
 
-This is a prototype, not a finished autonomous assistant. The backend includes chat, agent prompt selection, trading research, and the Creator Autopilot pipeline described below. The PWA provides tap-to-talk, speech synthesis, and a Creator Autopilot panel for job creation, progress, preview, YouTube connection and Yes/No approval. The native Android app is not yet wired to Creator Autopilot. Always-on wake-word behavior remains subject to Android/OEM background restrictions.
+This is a prototype, not a finished autonomous assistant. The backend includes chat, agent prompt selection, trading research, and the Creator Autopilot pipeline described below. The PWA and native Android Video Studio both provide Creator Autopilot job creation, progress polling, preview links, YouTube connection, Yes/No approval and cancellation. Native Android uses the same signed-in AI Brain session. Always-on wake-word behavior remains subject to Android/OEM background restrictions.
 
-Do not expose this personal prototype as an unrestricted public API. Before broad access, add authentication, per-user rate limits, request quotas, and monitoring.
+Do not expose this personal prototype as an unrestricted public API. The API requires authenticated sessions and applies per-process rate limits. The Creator status-polling read lane allows 45 requests/minute per client IP; Creator create/decision/cancel writes remain limited to 12/minute. For multiple web instances, replace this per-process limiter with a shared store and configure trusted proxy handling.
+
+If the Render **web service** is on the Free plan, it can spin down after inactivity and may take about a minute to wake. A paid always-on web service avoids that free-instance cold-start behavior but incurs a hosting charge. Check the current Render service plan before changing it; the background worker is separately configured as paid Starter in the Blueprint.
 
 
 ## Creator Autopilot production setup
@@ -105,7 +107,7 @@ Authenticated request example:
 }
 ```
 
-Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creator/jobs/{job_id}` for progress. The PWA dashboard contains the Creator Autopilot panel. The native Android UI is not yet connected to these endpoints.
+Send this to `POST /creator/jobs` with the FRIDAY bearer token. Poll `GET /creator/jobs/{job_id}` for progress. The PWA dashboard and native Android Video Studio now connect to the same Creator Autopilot endpoints. The Android client persists the latest job ID and uses an idempotency key for safe retries.
 
 ### Important limits
 
