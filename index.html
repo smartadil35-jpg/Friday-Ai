@@ -239,7 +239,7 @@ loginForm.addEventListener('submit',async event=>{
  event.preventDefault();const base=localStorage.getItem('friday_backend_url');
  if(!base){loginError.textContent='Pehle server URL save karo.';return}
  loginSubmit.disabled=true;loginSubmit.textContent='Signing in…';loginError.textContent='';
- try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expires in 8 hours.';refreshSystemMonitor();refreshCreatorYoutubeStatus();loadRecentCreatorJob()}
+ try{const response=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#loginUser').value,password:document.querySelector('#loginPass').value})});const data=await response.json();if(!response.ok)throw Error(data.detail||'Login failed');sessionStorage.setItem(authTokenKey,data.access_token);hideLogin();backendStatus.textContent='Secure session active · expiry is controlled by the server security policy.';refreshSystemMonitor();refreshCreatorYoutubeStatus();loadRecentCreatorJob()}
  catch(e){loginError.textContent=e.message||'Login failed'}
  finally{loginSubmit.disabled=false;loginSubmit.textContent='Sign in'}
 });
