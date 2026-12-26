@@ -5,26 +5,21 @@ import android.graphics.*
 import android.os.SystemClock
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.ImageView
 import kotlin.math.*
 
-/** Purple digital-orb FRIDAY display with state-driven hologram reactions. */
+/**
+ * FRIDAY's actual animated character is the foreground.
+ * Holographic rings are kept behind the portrait so they never replace or hide her.
+ */
 class FridayAvatarView(context: Context) : FrameLayout(context) {
-    private val overlay = HoloEffects(context)
+    private val effects = HoloEffects(context)
     private var state = "idle"
     private var speechOpen = 0f
 
     init {
         setBackgroundColor(Color.rgb(3, 5, 15))
-        // Use the existing hologram artwork as the visual base until the full-resolution
-        // uploaded source is packaged as a drawable in the next asset commit.
-        val fallback = ImageView(context).apply {
-            setImageResource(R.drawable.friday_avatar)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            alpha = 0.12f
-        }
-        addView(fallback, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(effects, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(AvatarPortrait(context), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     fun setSpeechState(speaking: Boolean, openness: Float) {
@@ -34,100 +29,170 @@ class FridayAvatarView(context: Context) : FrameLayout(context) {
     }
 
     fun setActivityState(value: String) {
-        state = value.lowercase().let { if (it in setOf("idle","listening","thinking","speaking","success")) it else "idle" }
-        overlay.setState(state, speechOpen)
+        state = value.lowercase().let {
+            if (it in setOf("idle", "listening", "thinking", "speaking", "success")) it else "idle"
+        }
+        effects.setState(state, speechOpen)
     }
 
     fun setAnimationActive(active: Boolean) {
-        if (active) overlay.start() else overlay.stop()
+        if (active) effects.start() else effects.stop()
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); overlay.start() }
-    override fun onDetachedFromWindow() { overlay.stop(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        effects.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        effects.stop()
+        super.onDetachedFromWindow()
+    }
+
+    private class AvatarPortrait(context: Context) : View(context) {
+        private val movie: Movie? = runCatching {
+            context.assets.open("friday_avatar_motion.gif").use { Movie.decodeStream(it) }
+        }.getOrNull()
+        private val fallback = BitmapFactory.decodeResource(resources, R.drawable.friday_avatar)
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val halo = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var startedAt = 0L
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val cx = w / 2f
+            val cy = h * 0.48f
+            val maxPortraitHeight = h * 0.64f
+            val maxPortraitWidth = w * 0.88f
+
+            val movieWidth = movie?.width()?.takeIf { it > 0 }?.toFloat()
+                ?: fallback?.width?.toFloat() ?: 1f
+            val movieHeight = movie?.height()?.takeIf { it > 0 }?.toFloat()
+                ?: fallback?.height?.toFloat() ?: 1f
+            val scale = min(maxPortraitWidth / movieWidth, maxPortraitHeight / movieHeight)
+            val drawWidth = movieWidth * scale
+            val drawHeight = movieHeight * scale
+            val left = cx - drawWidth / 2f
+            val top = cy - drawHeight / 2f
+
+            halo.shader = RadialGradient(
+                cx, cy, drawHeight * 0.62f,
+                intArrayOf(0x553D16A8, 0x222B1680, 0x00101030),
+                floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, drawHeight * 0.62f, halo)
+            halo.shader = null
+
+            if (movie != null && movie.width() > 0 && movie.height() > 0) {
+                if (startedAt == 0L) startedAt = SystemClock.uptimeMillis()
+                val duration = movie.duration().takeIf { it > 0 } ?: 1000
+                movie.setTime(((SystemClock.uptimeMillis() - startedAt) % duration).toInt())
+                canvas.save()
+                canvas.translate(left, top)
+                canvas.scale(scale, scale)
+                movie.draw(canvas, 0f, 0f, paint)
+                canvas.restore()
+                postInvalidateDelayed(45L)
+            } else if (fallback != null) {
+                val dest = RectF(left, top, left + drawWidth, top + drawHeight)
+                canvas.drawBitmap(fallback, null, dest, paint)
+            }
+        }
+    }
 
     private class HoloEffects(context: Context) : View(context) {
-        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
         private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        private val line = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
         private var mode = "idle"
         private var openness = 0f
         private var running = false
         private var phase = 0f
-        private val randomDots = (0 until 90).map { i -> floatArrayOf((i * 73 % 997) / 997f, (i * 191 % 991) / 991f, 1f + (i % 4)) }
+        private val particles = (0 until 34).map { i ->
+            floatArrayOf((i * 73 % 997) / 997f, (i * 191 % 991) / 991f, 1f + (i % 3))
+        }
 
-        fun setState(value: String, mouth: Float) { mode = value; openness = mouth; invalidate() }
-        fun start() { running = true; postInvalidateOnAnimation() }
-        fun stop() { running = false }
+        fun setState(value: String, mouth: Float) {
+            mode = value
+            openness = mouth
+            invalidate()
+        }
 
-        override fun onDraw(c: Canvas) {
-            super.onDraw(c)
-            val w=width.toFloat(); val h=height.toFloat()
-            if (w<=0f || h<=0f) return
-            val now=SystemClock.uptimeMillis()
-            val t=now/1000f
-            val cx=w/2f; val cy=h*.47f
-            val base=min(w,h)*.34f
-            val speed=when(mode) { "listening"->1.8f; "thinking"->2.8f; "speaking"->3.4f; "success"->.8f; else->.42f }
-            val pulse=(.5f+.5f*sin(t*(if(mode=="speaking") 8f else 2.2f))).toFloat()
-            val radius=base*(1f + if(mode=="listening") .025f*pulse else if(mode=="speaking") .055f*pulse else .012f*pulse)
+        fun start() {
+            running = true
+            postInvalidateOnAnimation()
+        }
 
-            // Purple holographic energy sphere and rotating segmented rings.
-            glow.shader=RadialGradient(cx,cy,radius*1.35f,
-                intArrayOf(0x663F12A8,0x553E0BC0,0x223B00A8,0x003B00A8),
-                floatArrayOf(0f,.48f,.78f,1f),Shader.TileMode.CLAMP)
-            c.drawCircle(cx,cy,radius*1.35f,glow); glow.shader=null
-            ring.color=0xCCB45CFF.toInt(); ring.strokeWidth=dp(2f); ring.alpha=210
-            c.drawCircle(cx,cy,radius,ring)
-            ring.color=0xFF8B35FF.toInt(); ring.strokeWidth=dp(3f)
-            c.drawArc(RectF(cx-radius*1.12f,cy-radius*1.12f,cx+radius*1.12f,cy+radius*1.12f),
-                phase*speed,105f,false,ring)
-            ring.color=0xFFDAA6FF.toInt(); ring.strokeWidth=dp(1.4f)
-            c.drawArc(RectF(cx-radius*.82f,cy-radius*.82f,cx+radius*.82f,cy+radius*.82f),
-                -phase*speed*1.35f,74f,false,ring)
-            ring.color=0x887C35FF.toInt(); ring.strokeWidth=dp(1f)
-            c.drawCircle(cx,cy,radius*(.58f+.025f*pulse),ring)
+        fun stop() {
+            running = false
+        }
 
-            // Radial spokes and orbiting particles.
-            for(i in 0 until 36) {
-                val a=i*PI/18.0 + phase*speed*.25
-                val r1=radius*(.72f + .05f*sin(t*2f+i.toFloat()).toFloat())
-                val r2=radius*(.90f + .04f*cos(t*1.7f+i.toFloat()).toFloat())
-                ring.color=0x668F43FF; ring.strokeWidth=dp(1f)
-                c.drawLine(cx+cos(a).toFloat()*r1,cy+sin(a).toFloat()*r1,cx+cos(a).toFloat()*r2,cy+sin(a).toFloat()*r2,ring)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val t = SystemClock.uptimeMillis() / 1000f
+            val cx = w / 2f
+            val cy = h * 0.48f
+            val radius = min(w, h) * 0.285f
+            val speed = when (mode) {
+                "listening" -> 1.7f
+                "thinking" -> 2.4f
+                "speaking" -> 3.1f
+                "success" -> 0.8f
+                else -> 0.38f
             }
-            randomDots.forEachIndexed { i,d ->
-                val a=i*2.399 + phase*speed*(if(i%2==0) .16 else -.12)
-                val rr=radius*(.25f + d[0]*.78f)
-                val x=cx+cos(a).toFloat()*rr
-                val y=cy+sin(a).toFloat()*rr
-                dot.color=if(i%3==0) 0xFFFFC36B.toInt() else 0xFFD4A1FF.toInt()
-                dot.alpha=(90+130*(.5+.5*sin(t*3+i))).toInt().coerceIn(30,220)
-                c.drawCircle(x,y,dp(d[2])*(.55f+.45f*pulse),dot)
+            val pulse = (0.5f + 0.5f * sin(t * 2.2f)).toFloat()
+
+            glow.shader = RadialGradient(
+                cx, cy, radius * 1.45f,
+                intArrayOf(0x332D0C8A, 0x222B1680, 0x00101030),
+                floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, radius * 1.45f, glow)
+            glow.shader = null
+
+            ring.color = 0x778D55E8
+            ring.strokeWidth = dp(1.5f)
+            canvas.drawCircle(cx, cy, radius, ring)
+            ring.color = if (mode == "speaking") 0xCCDAA0FF.toInt() else 0x998B35FF.toInt()
+            ring.strokeWidth = dp(2.2f)
+            canvas.drawArc(
+                RectF(cx - radius * 1.08f, cy - radius * 1.08f, cx + radius * 1.08f, cy + radius * 1.08f),
+                phase * speed, 76f, false, ring
+            )
+
+            particles.forEachIndexed { i, particle ->
+                val angle = i * 2.399 + phase * speed * if (i % 2 == 0) 0.12 else -0.10
+                val orbit = radius * (0.82f + particle[0] * 0.42f)
+                val x = cx + cos(angle).toFloat() * orbit
+                val y = cy + sin(angle).toFloat() * orbit
+                dot.color = if (i % 4 == 0) 0xFFFFC36B.toInt() else 0xFFD4A1FF.toInt()
+                dot.alpha = (55 + 85 * (0.5 + 0.5 * sin(t * 2.4 + i))).toInt().coerceIn(25, 145)
+                canvas.drawCircle(x, y, dp(particle[2]) * (0.6f + 0.4f * pulse), dot)
             }
 
-            // Horizontal scanner sweeps while listening/thinking; voice bars react to speech.
-            if(mode=="listening" || mode=="thinking") {
-                val y=cy-radius + ((t*(if(mode=="thinking") .8f else .42f))%2f)*radius*2f
-                line.color=if(mode=="listening") 0xCCB85CFF.toInt() else 0xCCF0A4FF.toInt()
-                line.strokeWidth=dp(2f); line.alpha=170
-                c.drawLine(cx-radius*.82f,y,cx+radius*.82f,y,line)
-            }
-            if(mode=="speaking") {
-                for(i in 0..24) {
-                    val x=cx-radius*.75f+i*(radius*1.5f/24f)
-                    val bar=dp(4f)+(radius*.14f)*(0.2f+openness)*abs(sin(t*10+i*.7)).toFloat()
-                    ring.color=0xFFDA9AFF.toInt(); ring.strokeWidth=dp(2f)
-                    c.drawLine(x,cy+radius*1.28f,x,cy+radius*1.28f-bar,ring)
+            if (mode == "speaking") {
+                ring.color = 0xBBDDA0FF.toInt()
+                ring.strokeWidth = dp(2f)
+                for (i in 0..18) {
+                    val x = cx - radius * 0.72f + i * (radius * 1.44f / 18f)
+                    val bar = dp(2f) + radius * 0.055f * (0.2f + openness) *
+                        abs(sin(t * 10 + i * 0.7)).toFloat()
+                    canvas.drawLine(x, cy + radius * 1.22f, x, cy + radius * 1.22f - bar, ring)
                 }
             }
-            if(mode=="success") {
-                ring.color=0xFFFFC36B.toInt(); ring.strokeWidth=dp(3f)
-                c.drawCircle(cx,cy,radius*(1.12f+.12f*pulse),ring)
-            }
-            phase=(phase+0.022f)%360f
-            if(running) postInvalidateDelayed(32L)
+            phase = (phase + 0.022f) % 360f
+            if (running) postInvalidateDelayed(40L)
         }
-        private fun dp(v:Float)=v*resources.displayMetrics.density
+
+        private fun dp(value: Float) = value * resources.displayMetrics.density
     }
 }
