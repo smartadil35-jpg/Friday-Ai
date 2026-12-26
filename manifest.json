@@ -1,10 +1,17 @@
 {
-  "name": "Friday AI",
-  "short_name": "Friday",
+  "name": "FRIDAY AI — Personal Agent",
+  "short_name": "FRIDAY",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#080d1a",
-  "theme_color": "#080d1a",
-  "description": "Personal voice assistant prototype",
-  "icons": []
+  "background_color": "#071629",
+  "theme_color": "#071629",
+  "description": "A private AI command center for voice, agents, research and creator workflows.",
+  "icons": [
+    {
+      "src": "friday-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
