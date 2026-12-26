@@ -418,7 +418,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.rgb(151, 178, 201))
         })
         monitorCard.addView(actionButton("🧠  Open Agent Network & Error Monitor") {
-            FridaySystemMonitor.show(this)
+            FridayCommandCentre.show(this)
         })
         content.addView(monitorCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
@@ -691,7 +691,7 @@ studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { F
         when (requestedSection) {
             "video" -> window.decorView.post { FridayVideoGenerator.show(this) }
             "creator" -> window.decorView.post { FridayCreatorAutopilot.show(this) }
-            "agents" -> window.decorView.post { FridaySystemMonitor.show(this) }
+            "agents" -> window.decorView.post { FridayCommandCentre.show(this) }
             "latest_video" -> window.decorView.post { loadLatestVideo() }
         }
     }
