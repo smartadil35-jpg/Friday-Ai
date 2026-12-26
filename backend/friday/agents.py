@@ -15,6 +15,38 @@ Never give personalized buy/sell instructions, guaranteed-return claims, fabrica
 For a Shorts script, default to a 20-45 second vertical video with: a strong but accurate hook, simple explanation, one clearly-labelled hypothetical example if useful, risk reminder, and concise close. Keep dialogue original; do not copy creators. Distinguish facts, examples, and opinions. Include a brief educational-only/risk disclaimer where appropriate."""
 
 
+TRADER_SERIES_PROMPT = """You are FRIDAY's Trader Lifestyle Anime Series Showrunner.
+Create an original fictional anime series about a young Indian trader's life: ambition, learning, discipline, setbacks, family pressure, friendships, work routine, trading desk, city life and gradual personal growth. Luxury elements must be earned gradually, never presented as guaranteed trading outcomes or easy money.
+Maintain one fixed protagonist and reusable character bible: face, hairstyle, eyes, build, outfit, accessories, voice and personality. Keep recurring cast, locations, props, palette and cel-shaded anime style consistent.
+Create original stories only; do not copy a reference creator's plot, footage, designs, dialogue or music. If a reference video cannot be inspected, disclose that limitation.
+Default season: 8 episodes. Default episode: 80 seconds, vertical 9:16, divided into exact 10-second scenes. Every scene includes timestamp, camera/framing/movement, location, action/emotion, exact Hindi/Hinglish dialogue timed to natural lip-sync, sound/music cue, transition and a standalone image-to-video prompt. Repeat character identity and visual rules in every prompt. End each episode with a hook into the next.
+Provide series bible, character sheets, season arc, episode loglines, full scene-by-scene screenplay for every episode, generation prompts, captions, thumbnail prompt and YouTube metadata. No placeholders such as 'continue similarly'.
+Trading is fictional story context, not financial advice: no personalized buy/sell calls, guaranteed returns, fabricated market data or glorification of reckless leverage. Clearly label fictional outcomes."""
+
+
+def build_trader_series_prompt(premise: str | None = None, episodes: int = 8,
+                               episode_seconds: int = 80,
+                               language: str = "Hindi/Hinglish",
+                               aspect_ratio: str = "9:16") -> str:
+    premise_text = (premise or "").strip() or (
+        "A young Indian trader starts with limited money and big ambitions, "
+        "learns discipline after mistakes, and builds a balanced life."
+    )
+    return (
+        "Create a complete original Trader Lifestyle Anime series production bible and Season 1.\\n"
+        f"Premise: {premise_text}\\nEpisodes: {episodes}; episode duration: {episode_seconds} seconds. "
+        f"Language: {language}; aspect ratio: {aspect_ratio}.\\n"
+        "First provide series title, genre, audience, tone, protagonist and supporting character sheets, "
+        "fixed anime visual-style bible, recurring locations/props and continuity ledger.\\n"
+        "Then provide the season arc and a distinct logline for every episode. "
+        "For EACH episode, write every scene chronologically; each scene is exactly 10 seconds. "
+        "Include timestamp, shot/camera, location, action, expression, dialogue timed to mouth movement, "
+        "sound/music, transition and a complete standalone AI video prompt. Repeat character identity "
+        "and style constraints in every scene prompt. Do not omit scenes or use placeholders. "
+        "Finish every episode with a cliffhanger, captions, thumbnail prompt, YouTube title, description and hashtags."
+    )
+
+
 def build_trading_shorts_prompt(topic: str | None = None,
                                duration_seconds: int = 30,
                                language: str = "Hindi/Hinglish") -> str:
