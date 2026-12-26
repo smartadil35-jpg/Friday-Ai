@@ -36,7 +36,7 @@ app.add_middleware(
 # shared store (for example Redis) and configure trusted proxy handling.
 _RATE_LIMIT_PATHS = {
     "/chat", "/orchestrate", "/trading/shorts",
-    "/trading/research-script", "/trading/research-sources",
+    "/trading/research-script", "/trading/research-sources", "/trading/series-script",
     "/trading/video/create", "/trading/video/status",
     "/trading/video/leonardo/create", "/trading/video/leonardo/status",
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
@@ -129,6 +129,14 @@ async def auth_login(request: LoginRequest):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     agent: str | None = None
+
+
+class TraderSeriesRequest(BaseModel):
+    premise: str | None = Field(default=None, max_length=1200)
+    episodes: int = Field(default=8, ge=1, le=12)
+    episode_seconds: int = Field(default=80, ge=20, le=180)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+    aspect_ratio: str = Field(default="9:16", pattern="^(9:16|16:9)$")
 
 
 class TradingShortRequest(BaseModel):
@@ -381,6 +389,17 @@ async def orchestrate(request: OrchestrationRequest):
         "completed_stages": len(results), "stages": results,
         "final_output": context
     }
+
+
+@app.post("/trading/series-script", response_model=ChatResponse)
+async def trader_anime_series_script(request: TraderSeriesRequest):
+    """Write a connected trader-lifestyle anime season scene by scene."""
+    prompt = build_trader_series_prompt(
+        premise=request.premise, episodes=request.episodes,
+        episode_seconds=request.episode_seconds, language=request.language,
+        aspect_ratio=request.aspect_ratio,
+    )
+    return await chat(ChatRequest(message=prompt, agent="trader_series"))
 
 
 @app.post("/trading/shorts", response_model=ChatResponse)
