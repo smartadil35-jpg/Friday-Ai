@@ -22,10 +22,10 @@ def test_trader_series_prompt_contains_school_origin_and_safe_age_progression():
         episodes=8,
         episode_seconds=80,
     )
-    assert "school life" in prompt.lower()
+    assert "school-life" in prompt.lower()
     assert "classmates" in prompt.lower()
     assert "school" in prompt.lower()
-    assert "every scene is exactly 10 seconds" in prompt.lower()
+    assert "each scene is exactly 10 seconds" in prompt.lower()
 
 
 def test_router_selects_youtube():
