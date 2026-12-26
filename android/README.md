@@ -82,3 +82,7 @@ gradle --no-daemon :app:assembleDebug
 ```
 
 GitHub Actions builds a debug APK and a signed release APK when the private signing secrets are configured. It verifies the release APK signature and package metadata, uploads ZIP artifacts for 14 days, and publishes a direct `.apk` asset in a GitHub prerelease. Install the raw `FRIDAY-Android-v0.9.33.apk` release asset; do not try to install the Actions artifact ZIP. CI success proves compilation and signature verification only, not real-device behavior or external provider health.
+
+
+## FRIDAY Android 0.9.35 splash correction
+The launch screen is generated from the original animated F-core artwork in `scripts/generate_avatar_motion.py`. It no longer reads the previous embedded human/cyborg portrait asset. The launcher and splash use the same clear F monogram identity.
