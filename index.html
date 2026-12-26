@@ -212,6 +212,19 @@ input:focus,textarea:focus,select:focus{outline:2px solid #56dff5!important;outl
  <div id="creatorArtifactLinks"></div>
  <div class="creator-actions"><button id="creatorApprove" type="button" disabled>✅ Yes, upload</button><button id="creatorKeepDraft" type="button" class="secondary" disabled>✋ No, keep draft</button><button id="creatorCancel" type="button" class="secondary" disabled>Cancel job</button></div>
 </section>
+<section class="panel" id="traderSeriesPanel">
+ <div class="panelhead"><strong>🎞 TRADER ANIME SERIES STUDIO</strong><span class="eyebrow">SCHOOL → SUCCESS</span></div>
+ <p class="muted">Original anime story: school friendships, exams and rivalries se lekar adult trader journey tak. FRIDAY pehle complete script aur scene prompts degi; actual AI video rendering alag provider workflow hai.</p>
+ <div class="creator-form">
+  <div class="full"><label for="seriesPremise">STORY PREMISE</label><textarea id="seriesPremise" maxlength="1200" rows="3" placeholder="Ek ordinary school student ka dream hai disciplined trader aur successful entrepreneur banna…"></textarea></div>
+  <div><label for="seriesEpisodes">EPISODES</label><select id="seriesEpisodes"><option value="1">1 episode · pilot</option><option value="2" selected>2 episodes</option><option value="4">4 episodes</option><option value="8">8 episodes</option></select></div>
+  <div><label for="seriesSeconds">EPISODE LENGTH</label><select id="seriesSeconds"><option value="40">40 seconds</option><option value="60">1 minute</option><option value="80" selected>80 seconds</option><option value="120">2 minutes</option></select></div>
+  <div><label for="seriesLanguage">LANGUAGE</label><select id="seriesLanguage"><option>Hindi/Hinglish</option><option>Hindi</option><option>English</option><option>Urdu</option></select></div>
+  <div><label for="seriesAspect">FORMAT</label><select id="seriesAspect"><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option></select></div>
+ </div>
+ <button id="seriesGenerate" type="button" class="wide">✦ Generate anime series script</button>
+ <div class="researchresults" id="seriesResults" aria-live="polite">School-life origin, fixed characters, emotional story arc, scene-by-scene prompts and episode cliffhangers.</div>
+</section>
 <section class="panel" id="cogVideoPanel"><div class="panelhead"><strong>🎥 COGVIDEOX FLASH</strong><span class="eyebrow">VIDEO GENERATION</span></div><p class="muted">CogVideoX Flash ke liye prompt 10–512 characters ka hona chahiye. Provider duration control karta hai; output ko task status se check karo.</p><label for="cogPrompt">VIDEO PROMPT</label><textarea id="cogPrompt" maxlength="512" rows="3" placeholder="Describe the scene, camera movement, lighting and subject…"></textarea><label for="cogRatio">ASPECT RATIO</label><select id="cogRatio"><option value="9:16">Shorts / Reels · 9:16</option><option value="16:9">YouTube landscape · 16:9</option><option value="1:1">Square · 1:1</option></select><button id="cogGenerate" type="button" class="wide">✨ Generate with CogVideoX Flash</button><div class="researchresults" id="cogResults" aria-live="polite">Login ke baad provider key aur API status check hoga.</div></section><section class="panel" id="agentsPanel"><div class="panelhead"><strong>🤖 MULTI-AGENT WORKSPACE</strong><span class="eyebrow">PLAN · EXECUTE</span></div><label for="agentTask">WHAT SHOULD FRIDAY DO?</label><textarea id="agentTask" maxlength="12000" rows="3" placeholder="Research latest market news and create a YouTube Shorts package…"></textarea><button id="agentRun" type="button" class="wide">Run multi-agent task</button><div class="researchresults" id="agentResults" aria-live="polite">Research → script → specialist agents.</div></section>
 <section class="panel settings-card" id="settingsPanel"><div class="panelhead"><strong>⚙ FRIDAY SETTINGS</strong></div><label for="voiceSelect">FRIDAY VOICE</label><select id="voiceSelect"><option value="">Female voice · best available Hindi</option></select><label for="backendUrl">SERVER URL</label><input id="backendUrl" type="url" placeholder="https://your-friday-server.example"><button class="secondary wide" id="saveBackend">Save server</button><small id="backendStatus" class="muted">Local demo mode · Add your deployed backend URL.</small><label for="loginUsername">USERNAME</label><input id="loginUsername" autocomplete="username" maxlength="120" placeholder="Your login username"><label for="loginPassword">PASSWORD</label><input id="loginPassword" type="password" autocomplete="current-password" maxlength="256" placeholder="Your private password"><button id="loginBtn" type="button" class="wide">Login securely</button><button id="logoutBtn" class="secondary wide" type="button">Logout</button><small id="loginStatus" class="muted">Login required for AI and research features.</small></section>
 <footer class="hint">FRIDAY AI · THINK · PLAN · CREATE</footer></main>
@@ -391,6 +404,28 @@ if(cogGenerate&&cogResults){cogGenerate.addEventListener('click',async()=>{
  }catch(e){logFridayError("CogVideoX generation",e);cogResults.textContent="CogVideoX error: "+(e.message||"Try again later.")}
  finally{cogGenerate.disabled=false;cogGenerate.textContent='✨ Generate free video · CogVideoX'}
 });}
+const seriesGenerate=document.querySelector('#seriesGenerate');
+const seriesResults=document.querySelector('#seriesResults');
+seriesGenerate.addEventListener('click',async()=>{
+ const base=localStorage.getItem('friday_backend_url');
+ if(!base){seriesResults.textContent='Pehle Settings mein FRIDAY API server URL save karo.';return}
+ if(!sessionStorage.getItem(authTokenKey)){showLogin();seriesResults.textContent='Pehle FRIDAY mein securely login karo.';return}
+ const premise=document.querySelector('#seriesPremise').value.trim();
+ const episodes=Number(document.querySelector('#seriesEpisodes').value);
+ const episode_seconds=Number(document.querySelector('#seriesSeconds').value);
+ const language=document.querySelector('#seriesLanguage').value;
+ const aspect_ratio=document.querySelector('#seriesAspect').value;
+ seriesGenerate.disabled=true;seriesGenerate.textContent='⏳ Showrunner writing scenes…';
+ seriesResults.textContent='FRIDAY character bible, school-life arc, episode outline aur scene prompts bana rahi hai. Free model response time/length provider par depend karega.';
+ try{
+  const response=await secureFetch(base+'/trading/series-script',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({premise:premise||null,episodes,episode_seconds,language,aspect_ratio})});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Series script request failed');
+  const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.font='inherit';pre.textContent=data.reply||'Empty series response';
+  seriesResults.replaceChildren(pre);
+  updateAgentStatuses([{agent:'trader_series',agent_name:'Trader Anime Series Showrunner',status:'completed'}]);
+ }catch(e){logFridayError('Trader Anime Series',e);seriesResults.textContent='Series generation error: '+(e.message||'Please try again.')}
+ finally{seriesGenerate.disabled=false;seriesGenerate.textContent='✦ Generate anime series script'}
+});
 const agentRun=document.querySelector('#agentRun');
 const agentResults=document.querySelector('#agentResults');
 agentRun.addEventListener('click',async()=>{
