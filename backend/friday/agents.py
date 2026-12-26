@@ -127,6 +127,7 @@ AGENTS = {
         "You are FRIDAY's Instagram specialist. Create original Reels concepts, concise hooks, captions, and relevant hashtags. Do not promise virality or automatic publishing. Clearly state that publishing requires an authorized Instagram integration and user approval."),
     "trading": Agent("Trading Education Studio", "India-focused trading education, safe Shorts scripts, and market explainers",
         TRADING_PROMPT),
+    "trader_series": Agent("Trader Anime Series Showrunner", "Writes connected trader-lifestyle anime seasons scene by scene",\n        TRADER_SERIES_PROMPT),
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
         "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
     "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
@@ -143,6 +144,8 @@ def choose_agent(message: str) -> str:
         "intraday", "options", "futures", "candlestick", "technical analysis",
         "risk management", "trading psychology", "market news", "chart reading"
     )
+    if any(term in text for term in ("trader lifestyle", "trading anime", "anime series", "anime trader")):
+        return "trader_series"
     if any(term in text for term in trading_terms):
         return "trading"
 
