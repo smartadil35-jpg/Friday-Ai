@@ -279,7 +279,7 @@ async def chat(request: ChatRequest):
     # OpenRouter free-model endpoints, which use the OpenAI-compatible form.
     # The Creator pipeline needs structured scene JSON; give only that
     # specialist a larger response budget for 20–180 second jobs.
-    completion_budget = 4000 if agent_id == "youtube" else 1200
+    completion_budget = 12000 if agent_id == "trader_series" else (4000 if agent_id == "youtube" else 1200)
     if use_free_router:
         payload_base["max_tokens"] = completion_budget
     else:
@@ -288,7 +288,7 @@ async def chat(request: ChatRequest):
     used_model = LLM_MODEL
     last_error = None
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=10.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
             for candidate in model_candidates:
                 payload = {**payload_base, "model": candidate}
                 try:
