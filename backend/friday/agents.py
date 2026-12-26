@@ -33,11 +33,11 @@ def build_trader_series_prompt(premise: str | None = None, episodes: int = 8,
         "learns discipline after mistakes, and builds a balanced life."
     )
     return (
-        "Create a complete original Trader Lifestyle Anime series production bible and Season 1.\\n"
-        f"Premise: {premise_text}\\nEpisodes: {episodes}; episode duration: {episode_seconds} seconds. "
-        f"Language: {language}; aspect ratio: {aspect_ratio}.\\n"
+        "Create a complete original Trader Lifestyle Anime series production bible and Season 1.\n"
+        f"Premise: {premise_text}\nEpisodes: {episodes}; episode duration: {episode_seconds} seconds. "
+        f"Language: {language}; aspect ratio: {aspect_ratio}.\n"
         "First provide series title, genre, audience, tone, protagonist and supporting character sheets (including classmates, best friend, rival, teacher and family), a school-life setting and school-year timeline, "
-        "fixed anime visual-style bible, recurring locations/props and continuity ledger.\\n"
+        "fixed anime visual-style bible, recurring locations/props and continuity ledger.\n"
         "Then provide a multi-stage season arc that starts in school, develops through the transition to adulthood, and later reaches the trader lifestyle; give a distinct logline for every episode. Ensure school-life scenes appear throughout the early episodes and their friendships/rivalries have consequences in later adult episodes. "
         "For EACH episode, write every scene chronologically; each scene is exactly 10 seconds. "
         "Include timestamp, shot/camera, location, action, expression, dialogue timed to mouth movement, "
@@ -127,7 +127,8 @@ AGENTS = {
         "You are FRIDAY's Instagram specialist. Create original Reels concepts, concise hooks, captions, and relevant hashtags. Do not promise virality or automatic publishing. Clearly state that publishing requires an authorized Instagram integration and user approval."),
     "trading": Agent("Trading Education Studio", "India-focused trading education, safe Shorts scripts, and market explainers",
         TRADING_PROMPT),
-    "trader_series": Agent("Trader Anime Series Showrunner", "Writes connected trader-lifestyle anime seasons scene by scene",\n        TRADER_SERIES_PROMPT),
+    "trader_series": Agent("Trader Anime Series Showrunner", "Writes connected trader-lifestyle anime seasons scene by scene",
+        TRADER_SERIES_PROMPT),
     "finance": Agent("Finance Guide", "Budgeting and general financial education",
         "You are FRIDAY's financial education assistant. Explain uncertainty, avoid guaranteed returns, and do not execute transactions or present yourself as a licensed adviser."),
     "security": Agent("Security Reviewer", "Privacy, account safety, and secure software practices",
