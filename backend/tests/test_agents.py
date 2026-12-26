@@ -7,7 +7,25 @@ from friday.agents import (
 
 
 def test_agent_registry_has_expected_specialists():
-    assert {"general", "research", "coding", "creative", "youtube", "social", "trading", "finance", "security"} <= set(AGENTS)
+    assert {"general", "research", "coding", "creative", "youtube", "social", "trading", "trader_series", "finance", "security", "quality"} <= set(AGENTS)
+
+
+def test_trader_series_agent_is_selected_for_anime_life_story():
+    assert choose_agent("Create a school life to trader lifestyle anime series") == "trader_series"
+
+
+def test_trader_series_prompt_contains_school_origin_and_safe_age_progression():
+    from friday.agents import build_trader_series_prompt
+
+    prompt = build_trader_series_prompt(
+        premise="A student dreams of becoming a disciplined trader.",
+        episodes=8,
+        episode_seconds=80,
+    )
+    assert "school life" in prompt.lower()
+    assert "classmates" in prompt.lower()
+    assert "school" in prompt.lower()
+    assert "every scene is exactly 10 seconds" in prompt.lower()
 
 
 def test_router_selects_youtube():
