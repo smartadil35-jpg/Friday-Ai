@@ -12,6 +12,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -21,4 +22,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
-      - run: pytest -q
+      - name: Compile backend modules
+        run: python -m compileall -q friday
+      - name: Run backend regression suite
+        run: pytest -q
