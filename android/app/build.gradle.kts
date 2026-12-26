@@ -12,8 +12,8 @@ android {
         applicationId = "com.friday.videostudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 43
-        versionName = "0.9.33"
+        versionCode = 44
+        versionName = "0.9.34"
     }
 
     val releaseStorePath = System.getenv("FRIDAY_KEYSTORE_PATH")
