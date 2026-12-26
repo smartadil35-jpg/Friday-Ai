@@ -59,6 +59,21 @@ def test_wrong_password_is_rejected_without_session(monkeypatch):
     assert "access_token" not in response.json()
 
 
+def test_trader_series_route_requires_authentication_and_is_rate_limited(monkeypatch):
+    configure_auth(monkeypatch)
+    monkeypatch.setattr(main, "LLM_API_KEY", "")
+    client = TestClient(main.app)
+
+    unauthenticated = client.post("/trading/series-script", json={})
+    assert unauthenticated.status_code == 401
+
+    headers = {"Authorization": "Bearer " + create_session("adil")}
+    configured_request = client.post("/trading/series-script", json={}, headers=headers)
+    assert configured_request.status_code == 503
+    assert "/trading/series-script" in main._AUTH_PATHS
+    assert "/trading/series-script" in main._RATE_LIMIT_PATHS
+
+
 def test_video_submission_and_polling_routes_are_rate_limited():
     protected_video_routes = {
         "/trading/video/create", "/trading/video/status",
