@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from datetime import date, datetime, timedelta, timezone
 from .agents import (
     AGENTS,
+    build_trader_series_prompt,
     build_trading_research_script_prompt,
     build_trading_shorts_prompt,
     choose_agent,
