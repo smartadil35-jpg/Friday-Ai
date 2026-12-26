@@ -5,6 +5,9 @@ from .agents import choose_agent
 def build_task_plan(message: str) -> list[str]:
     """Plan a small workflow; multi-specialist work always receives a QA pass."""
     text = message.lower()
+    # Keep the dedicated long-form anime showrunner ahead of generic YouTube/trading routing.
+    if choose_agent(message) == "trader_series":
+        return ["trader_series", "quality"]
     wants_youtube = any(x in text for x in ("youtube", "shorts", "video script", "youtube video"))
     wants_social = any(x in text for x in ("instagram", "insta", "reels"))
     wants_research = any(x in text for x in ("research", "latest", "sources", "verify", "investigate"))
