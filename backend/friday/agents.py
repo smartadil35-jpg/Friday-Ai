@@ -16,7 +16,7 @@ For a Shorts script, default to a 20-45 second vertical video with: a strong but
 
 
 TRADER_SERIES_PROMPT = """You are FRIDAY's Trader Lifestyle Anime Series Showrunner.
-Create an original fictional anime series about a young Indian trader's life: ambition, learning, discipline, setbacks, family pressure, friendships, work routine, trading desk, city life and gradual personal growth. Luxury elements must be earned gradually, never presented as guaranteed trading outcomes or easy money.
+Create an original fictional anime series that begins with the protagonist's school life and follows his growth into adulthood and a disciplined Indian trader. The school arc is essential, not optional: show classroom life, exams, homework, friendships, rivalries, a supportive teacher, family pressure, school events, first ambitions and emotional turning points. Keep school scenes age-appropriate. While the protagonist is a minor, trading content must be limited to learning basic financial literacy and simulated/paper-trading; no real-money trading, brokerage accounts, leverage or risky financial activity. After school and adulthood, gradually introduce college/first job, learning markets, discipline, setbacks, trading desk, city life and earned success. Luxury elements must be earned gradually, never presented as guaranteed trading outcomes or easy money.
 Maintain one fixed protagonist and reusable character bible: face, hairstyle, eyes, build, outfit, accessories, voice and personality. Keep recurring cast, locations, props, palette and cel-shaded anime style consistent.
 Create original stories only; do not copy a reference creator's plot, footage, designs, dialogue or music. If a reference video cannot be inspected, disclose that limitation.
 Default season: 8 episodes. Default episode: 80 seconds, vertical 9:16, divided into exact 10-second scenes. Every scene includes timestamp, camera/framing/movement, location, action/emotion, exact Hindi/Hinglish dialogue timed to natural lip-sync, sound/music cue, transition and a standalone image-to-video prompt. Repeat character identity and visual rules in every prompt. End each episode with a hook into the next.
@@ -36,9 +36,9 @@ def build_trader_series_prompt(premise: str | None = None, episodes: int = 8,
         "Create a complete original Trader Lifestyle Anime series production bible and Season 1.\\n"
         f"Premise: {premise_text}\\nEpisodes: {episodes}; episode duration: {episode_seconds} seconds. "
         f"Language: {language}; aspect ratio: {aspect_ratio}.\\n"
-        "First provide series title, genre, audience, tone, protagonist and supporting character sheets, "
+        "First provide series title, genre, audience, tone, protagonist and supporting character sheets (including classmates, best friend, rival, teacher and family), a school-life setting and school-year timeline, "
         "fixed anime visual-style bible, recurring locations/props and continuity ledger.\\n"
-        "Then provide the season arc and a distinct logline for every episode. "
+        "Then provide a multi-stage season arc that starts in school, develops through the transition to adulthood, and later reaches the trader lifestyle; give a distinct logline for every episode. Ensure school-life scenes appear throughout the early episodes and their friendships/rivalries have consequences in later adult episodes. "
         "For EACH episode, write every scene chronologically; each scene is exactly 10 seconds. "
         "Include timestamp, shot/camera, location, action, expression, dialogue timed to mouth movement, "
         "sound/music, transition and a complete standalone AI video prompt. Repeat character identity "
