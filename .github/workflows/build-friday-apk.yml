@@ -133,3 +133,4 @@ jobs:
           fi
           echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.36.apk" >> "$GITHUB_STEP_SUMMARY"
 # Rebuild after command-centre Kotlin compile fix
+# Trigger build for default holographic home v0.9.37
