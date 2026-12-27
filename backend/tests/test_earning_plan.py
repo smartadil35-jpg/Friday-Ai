@@ -65,3 +65,49 @@ def test_earning_plan_rejects_unknown_channel(monkeypatch):
         json={"channels": ["crypto_signals"]},
     )
     assert response.status_code == 400
+
+
+def test_earning_workspace_requires_authentication():
+    response = TestClient(main.app).post(
+        "/earning/workspace",
+        json={"channel": "freelancing", "task": "Prepare a beginner service offer"},
+    )
+    assert response.status_code == 401
+
+
+def test_earning_workspace_prepares_freelance_draft_without_external_action(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    calls = []
+
+    async def fake_chat(request):
+        calls.append(request)
+        return main.ChatResponse(
+            reply="Service offer aur proposal draft tayyar.",
+            agent="research", agent_name="Research Analyst", model="test-model",
+        )
+
+    monkeypatch.setattr(main, "chat", fake_chat)
+    main._request_times.clear()
+    response = TestClient(main.app).post(
+        "/earning/workspace",
+        headers=headers,
+        json={"channel": "freelancing", "task": "Prepare a data-entry service offer"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "work_product_prepared"
+    assert body["execution"] == "draft_only"
+    assert body["external_actions_performed"] is False
+    assert body["budget"] == "INR 0"
+    assert "Never invent a client" in calls[0].message
+    main._request_times.clear()
+
+
+def test_earning_workspace_rejects_unknown_channel(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    response = TestClient(main.app).post(
+        "/earning/workspace",
+        headers=headers,
+        json={"channel": "crypto", "task": "Make money"},
+    )
+    assert response.status_code == 422
