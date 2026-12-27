@@ -43,10 +43,10 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
     "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
-    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan",
+    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan", "/earning/workspace",
 }
 _AUTH_PATHS = {
-    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/trading/shorts",
+    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/earning/workspace", "/earning/capabilities", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources", "/trading/series-script", "/github/video-jobs", "/github/video-jobs/latest", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
