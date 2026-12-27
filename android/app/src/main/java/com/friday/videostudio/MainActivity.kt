@@ -624,6 +624,12 @@ studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { F
             }
         }
         handleVoiceDestination(intent)
+        // The holographic agent network is the primary FRIDAY home experience.
+        // Preserve explicit deep links (Creator, Video, Agents, etc.) and show
+        // the command centre automatically only on a normal app launch.
+        if (intent?.getStringExtra("friday_open_section") == null && FridayAiSession.isReady()) {
+            window.decorView.post { if (!isFinishing && !isDestroyed) FridayCommandCentre.show(this) }
+        }
     }
 
     private fun applyFridayImmersiveMode() {
