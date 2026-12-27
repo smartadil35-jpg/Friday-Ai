@@ -120,7 +120,7 @@ object FridayCommandCentre {
         val command = EditText(activity).apply {
             hint = "Give FRIDAY a command…"
             textSize = 13f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.rgb(100, 135, 160))
             setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 8), dp(activity, 8))
