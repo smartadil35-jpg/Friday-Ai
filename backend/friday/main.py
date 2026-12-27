@@ -43,10 +43,10 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
     "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
-    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan", "/earning/workspace",
+    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan", "/earning/workspace", "/earning/ecommerce/research",
 }
 _AUTH_PATHS = {
-    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/earning/workspace", "/earning/capabilities", "/trading/shorts",
+    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/earning/workspace", "/earning/ecommerce/research", "/earning/capabilities", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources", "/trading/series-script", "/github/video-jobs", "/github/video-jobs/latest", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -1133,6 +1133,66 @@ Write concise, actionable Hinglish."""
         "execution": "draft_only",
         "external_actions_performed": False,
         "budget": "INR 0",
+        "approval_required_for_external_actions": True,
+        "deliverable": result.reply,
+        "agent": result.agent,
+        "model": result.model,
+    }
+
+
+class EcommerceResearchRequest(BaseModel):
+    niche: str = Field(min_length=2, max_length=160)
+    product_idea: str = Field(default="", max_length=400)
+    target_customer: str = Field(default="Indian online shoppers", max_length=240)
+    selling_channel: str = Field(default="marketplace_or_social", pattern="^(marketplace_or_social|own_store|not_decided)$")
+    budget_inr: int = Field(default=0, ge=0, le=10000000)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+
+
+@app.post("/earning/ecommerce/research")
+async def ecommerce_research(request: EcommerceResearchRequest):
+    """Prepare a zero-spend e-commerce validation pack; no store or supplier actions."""
+    prompt = f"""Build a cautious India-focused e-commerce opportunity validation pack.
+Niche: {request.niche}
+Product idea (may be blank): {request.product_idea or 'Suggest 3 testable product hypotheses'}
+Target customer: {request.target_customer}
+Preferred selling channel: {request.selling_channel}
+User-stated available budget (INR): {request.budget_inr}
+Language: {request.language}
+
+First stage must be ZERO-SPEND validation. Do not tell the user to buy inventory, run ads,
+subscribe to tools, register a paid store, or pay a supplier. If budget is zero, propose
+organic demand validation and sample/mock listing only. Do not imply dropshipping is free:
+explain supplier, shipping, returns, payment and cash-flow obligations before any sale.
+Do not invent current product demand, sales volume, margins, supplier availability, platform
+fees, shipping rates, legal requirements or competitor results. If no live sources are
+provided, label all product ideas as hypotheses requiring validation.
+
+Deliver:
+1) Three product hypotheses with customer problem, differentiation and competition risks.
+2) A free validation checklist using public search, marketplace listings and customer
+   conversations; give exact search phrases and a simple evidence log format.
+3) A unit-economics worksheet with formulas for selling price, product cost, shipping,
+   marketplace/payment fees, packaging, returns allowance, tax/compliance costs and
+   contribution margin. Use variables or clearly marked hypothetical examples, never fake
+   actual rates.
+4) A sample honest product listing (title, benefits, specs to verify, FAQs and return caveats).
+5) A 7-day zero-budget validation schedule with pass/fail criteria before spending.
+6) Scam, counterfeit, product safety, consumer protection and cash-flow warnings.
+7) A clear next-step decision: continue, change product, or stop based on evidence.
+
+No guaranteed income, fabricated revenue screenshots, fake reviews, misleading claims,
+or copied competitor listings. Never contact suppliers/customers, create accounts, publish,
+place orders, collect payments or spend money. Those actions require a working authorized
+integration and explicit owner approval. Keep the answer practical and concise."""
+    result = await chat(ChatRequest(message=prompt, agent="earning"))
+    return {
+        "status": "validation_pack_prepared",
+        "channel": "ecommerce",
+        "execution": "research_and_draft_only",
+        "external_actions_performed": False,
+        "budget_inr": request.budget_inr,
+        "live_research_performed": False,
         "approval_required_for_external_actions": True,
         "deliverable": result.reply,
         "agent": result.agent,
