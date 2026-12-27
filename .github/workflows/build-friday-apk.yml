@@ -132,3 +132,4 @@ jobs:
             gh release create "$tag" "$direct_apk" "$direct_aab" --title "FRIDAY Android v0.9.36 · Build ${GITHUB_RUN_NUMBER}" --notes "$notes" --prerelease --repo "$GITHUB_REPOSITORY"
           fi
           echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/FRIDAY-Android-v0.9.36.apk" >> "$GITHUB_STEP_SUMMARY"
+# Rebuild after command-centre Kotlin compile fix
