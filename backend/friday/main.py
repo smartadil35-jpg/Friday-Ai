@@ -1073,3 +1073,93 @@ async def latest_github_video_job():
         raise HTTPException(status_code=502, detail=f"Could not read GitHub render status (HTTP {exc.response.status_code}).") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve GitHub render status.") from exc
+
+
+class EarningWorkspaceRequest(BaseModel):
+    channel: str = Field(pattern="^(freelancing|youtube|instagram|trading)$")
+    task: str = Field(min_length=5, max_length=1600)
+    skills: str = Field(default="Beginner; Android phone; basic computer access", max_length=800)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+
+
+@app.post("/earning/workspace")
+async def earning_workspace(request: EarningWorkspaceRequest):
+    """Prepare a channel-specific earning work product; never perform external actions."""
+    channel_rules = {
+        "freelancing": (
+            "Create an honest beginner freelance service offer, a portfolio sample brief, "
+            "a tailored proposal template, client discovery search phrases, pricing assumptions "
+            "labelled as assumptions, delivery checklist, and scam/payment safety checks. "
+            "Never invent a client, job listing, credentials, testimonials, or past work."
+        ),
+        "youtube": (
+            "Create an original YouTube production pack: niche/topic rationale, title options, "
+            "script, shot list, captions, thumbnail brief, description, tags, upload checklist, "
+            "and a sustainable 7-day publishing plan. No guaranteed views or revenue. "
+            "Publishing requires a connected YouTube OAuth account and explicit approval."
+        ),
+        "instagram": (
+            "Create an original Instagram growth and monetization pack: Reels concepts, "
+            "hooks, scripts, captions, a 7-day calendar, a truthful media-kit outline, "
+            "brand-fit criteria, and a sponsorship outreach draft. Do not claim brands were "
+            "contacted or sponsorships secured. Publishing and outreach need an authorized "
+            "integration and owner approval."
+        ),
+        "trading": (
+            "Create a financial-literacy learning plan, paper-trading journal template, "
+            "risk-management exercises, and a review checklist. Education and simulation only: "
+            "no buy/sell signals, leverage, broker access, or real-money transactions."
+        ),
+    }
+    prompt = f"""Prepare a practical earning work product in {request.language}.
+Selected channel: {request.channel}
+User request: {request.task}
+Skills/resources: {request.skills}
+Rules: {channel_rules[request.channel]}
+GLOBAL RULES: Budget is INR 0 unless the user explicitly changes it. Do not assume paid tools,
+credits, subscriptions, or services are available. Do not claim live research, current vacancies,
+clients, revenue, publishing, outreach, or account access unless actual tool evidence is supplied.
+Use placeholders for unknown personal facts. Separate verified facts from assumptions.
+Return a ready-to-use deliverable, immediate next steps, measurable success criteria,
+and exact dependencies/permissions. Ask for approval before any external side effect.
+Write concise, actionable Hinglish."""
+    result = await chat(ChatRequest(message=prompt, agent={
+        "freelancing": "research", "youtube": "youtube",
+        "instagram": "social", "trading": "trading",
+    }[request.channel]))
+    return {
+        "status": "work_product_prepared",
+        "channel": request.channel,
+        "execution": "draft_only",
+        "external_actions_performed": False,
+        "budget": "INR 0",
+        "approval_required_for_external_actions": True,
+        "deliverable": result.reply,
+        "agent": result.agent,
+        "model": result.model,
+    }
+
+
+@app.get("/earning/capabilities")
+async def earning_capabilities():
+    """Report configured earning integrations without exposing credentials."""
+    from .database import is_durable_database
+    return {
+        "budget_policy": "INR 0; no paid fallback or purchase without owner approval",
+        "freelancing": {"available": "proposal_and_portfolio_drafting", "marketplace_account_connected": False},
+        "youtube": {
+            "available": "content_planning_and_creator_jobs",
+            "oauth_configured": all(os.getenv(key) for key in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REDIRECT_URI",
+                "FRIDAY_TOKEN_ENCRYPTION_KEY"
+            )),
+            "durable_storage_available": is_durable_database(),
+        },
+        "instagram": {
+            "available": "content_and_sponsorship_draft_preparation",
+            "publishing_integration_configured": bool(os.getenv("INSTAGRAM_ACCESS_TOKEN")),
+        },
+        "trading": {"available": "education_and_paper_trading_plans", "real_money_execution": False},
+        "live_research_configured": bool(TAVILY_API_KEY),
+        "external_actions_require_owner_approval": True,
+    }
