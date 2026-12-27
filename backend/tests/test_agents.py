@@ -7,7 +7,7 @@ from friday.agents import (
 
 
 def test_agent_registry_has_expected_specialists():
-    assert {"general", "research", "coding", "creative", "youtube", "social", "trading", "trader_series", "finance", "security", "quality"} <= set(AGENTS)
+    assert {"general", "research", "coding", "creative", "youtube", "social", "trading", "trader_series", "finance", "security", "quality", "earning"} <= set(AGENTS)
 
 
 def test_trader_series_agent_is_selected_for_anime_life_story():
@@ -88,3 +88,9 @@ def test_router_selects_coding():
 
 def test_router_falls_back_to_general():
     assert choose_agent("Hello Friday") == "general"
+
+
+def test_router_selects_earning_operator_for_income_requests():
+    assert choose_agent("FRIDAY, mujhe paisa kamane ka system bana do") == "earning"
+    assert choose_agent("Prepare a freelance client proposal") == "earning"
+    assert choose_agent("Find sponsorship opportunities for my channel") == "earning"
