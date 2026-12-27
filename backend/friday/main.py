@@ -43,10 +43,10 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
     "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
-    "/github/video-jobs", "/github/video-jobs/latest",
+    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan",
 }
 _AUTH_PATHS = {
-    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
+    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources", "/trading/series-script", "/github/video-jobs", "/github/video-jobs/latest", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -389,6 +389,47 @@ async def orchestrate(request: OrchestrationRequest):
         "status": "completed", "plan": plan,
         "completed_stages": len(results), "stages": results,
         "final_output": context
+    }
+
+
+class EarningPlanRequest(BaseModel):
+    goal: str = Field(default="Find the best realistic zero-budget earning opportunity and prepare the first actions.", min_length=10, max_length=2000)
+    skills: str = Field(default="Beginner; Android phone; basic computer access", max_length=800)
+    available_hours_per_day: int = Field(default=2, ge=1, le=12)
+    channels: list[str] = Field(default_factory=lambda: ["freelancing", "youtube", "instagram", "trading"], max_length=4)
+
+
+@app.post("/earning/plan")
+async def earning_plan(request: EarningPlanRequest):
+    """Create a zero-budget, risk-ranked earning action plan; does not claim live research."""
+    allowed = {"freelancing", "youtube", "instagram", "trading"}
+    channels = list(dict.fromkeys(x.strip().lower() for x in request.channels))
+    if not channels or any(x not in allowed for x in channels):
+        raise HTTPException(status_code=400, detail="Channels must be selected from freelancing, youtube, instagram, trading.")
+    prompt = f"""Create a practical ZERO-BUDGET earning action plan for this user.
+Goal: {request.goal}
+Skills/resources: {request.skills}
+Time available: {request.available_hours_per_day} hours/day
+Channels to compare: {', '.join(channels)}
+Rank options by realistic time-to-first-client/revenue, skill barrier, no-cost feasibility, and downside risk.
+Do not claim you searched live listings, found a client, sent a proposal, published content, or earned money.
+Do not invent current platform rules, fees, rates, or market data. Mark assumptions and list what needs live verification.
+Freelancing: suggest one beginner service, a sample portfolio deliverable, where to look for legitimate leads, and an honest proposal draft.
+YouTube/Instagram: suggest an original content workflow using free tools, clearly flag any provider quotas/limits, and never promise reach or sponsorship.
+Trading: education and paper trading only; no buy/sell signal, leverage, broker action, or real-money trade.
+Give a 7-day plan, first 3 concrete actions, success metrics, scam warnings, and what requires owner approval.
+Return concise structured sections in simple Hinglish. Prioritize one channel rather than pretending all four can be scaled at once."""
+    result = await chat(ChatRequest(message=prompt, agent="research"))
+    return {
+        "status": "plan_created",
+        "budget": "INR 0",
+        "channels_compared": channels,
+        "execution": "planning_only",
+        "live_research_performed": False,
+        "approval_required_for_external_actions": True,
+        "plan": result.reply,
+        "agent": result.agent,
+        "model": result.model,
     }
 
 
