@@ -112,3 +112,5 @@ def test_earning_workspace_rejects_unknown_channel(monkeypatch):
         json={"channel": "crypto", "task": "Make money"},
     )
     assert response.status_code == 422
+
+# Regression coverage: zero-budget earning tools must remain draft-only and authenticated.
