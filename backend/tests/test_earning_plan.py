@@ -114,3 +114,52 @@ def test_earning_workspace_rejects_unknown_channel(monkeypatch):
     assert response.status_code == 422
 
 # Regression coverage: zero-budget earning tools must remain draft-only and authenticated.
+
+
+def test_ecommerce_research_requires_authentication(monkeypatch):
+    auth_headers(monkeypatch)
+    response = TestClient(main.app).post(
+        "/earning/ecommerce/research",
+        json={"niche": "home organization"},
+    )
+    assert response.status_code == 401
+
+
+def test_ecommerce_research_is_zero_spend_and_draft_only(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    calls = []
+
+    async def fake_chat(request):
+        calls.append(request)
+        return main.ChatResponse(
+            reply="Pehle customer demand validate karo; abhi inventory mat kharido.",
+            agent="earning", agent_name="Earning Operator", model="test-model",
+        )
+
+    monkeypatch.setattr(main, "chat", fake_chat)
+    main._request_times.clear()
+    response = TestClient(main.app).post(
+        "/earning/ecommerce/research",
+        headers=headers,
+        json={"niche": "home organization", "budget_inr": 0},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "validation_pack_prepared"
+    assert body["execution"] == "research_and_draft_only"
+    assert body["external_actions_performed"] is False
+    assert body["budget_inr"] == 0
+    assert body["live_research_performed"] is False
+    assert "ZERO-SPEND validation" in calls[0].message
+    assert "unit-economics worksheet" in calls[0].message
+    main._request_times.clear()
+
+
+def test_ecommerce_research_rejects_negative_budget(monkeypatch):
+    headers = auth_headers(monkeypatch)
+    response = TestClient(main.app).post(
+        "/earning/ecommerce/research",
+        headers=headers,
+        json={"niche": "home organization", "budget_inr": -1},
+    )
+    assert response.status_code == 422
