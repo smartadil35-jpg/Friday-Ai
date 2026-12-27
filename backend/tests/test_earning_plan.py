@@ -67,7 +67,8 @@ def test_earning_plan_rejects_unknown_channel(monkeypatch):
     assert response.status_code == 400
 
 
-def test_earning_workspace_requires_authentication():
+def test_earning_workspace_requires_authentication(monkeypatch):
+    auth_headers(monkeypatch)
     response = TestClient(main.app).post(
         "/earning/workspace",
         json={"channel": "freelancing", "task": "Prepare a beginner service offer"},
