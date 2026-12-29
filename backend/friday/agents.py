@@ -167,6 +167,14 @@ def choose_agent(message: str) -> str:
     if any(term in text for term in ecommerce_terms):
         return "earning"
 
+    earning_terms = (
+        "paisa kamane", "paise kamane", "earn money", "make money", "earning", "income",
+        "freelance", "client proposal", "find clients", "sponsorship", "brand deal",
+        "zero budget business", "side income", "side hustle",
+    )
+    if any(term in text for term in earning_terms):
+        return "earning"
+
     rules = [
         ("social", ("instagram", "insta", "reels")),
         ("youtube", ("youtube", "thumbnail", "video idea", "views", "channel", "shorts")),
