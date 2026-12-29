@@ -43,10 +43,10 @@ _RATE_LIMIT_PATHS = {
     "/trading/video/cogvideox/create", "/trading/video/cogvideox/status",
     "/trading/video/kie/create", "/trading/video/kie/status",
     "/auth/login", "/creator/jobs", "/youtube/connect", "/youtube/oauth/callback",
-    "/github/video-jobs", "/github/video-jobs/latest",
+    "/github/video-jobs", "/github/video-jobs/latest", "/earning/plan", "/earning/workspace", "/earning/ecommerce/research",
 }
 _AUTH_PATHS = {
-    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/trading/shorts",
+    "/agents", "/system/diagnostics", "/chat", "/orchestrate", "/earning/plan", "/earning/workspace", "/earning/ecommerce/research", "/earning/capabilities", "/trading/shorts",
     "/trading/research-script", "/trading/research-sources", "/trading/series-script", "/github/video-jobs", "/github/video-jobs/latest", "/trading/video/provider", "/trading/video/create", "/trading/video/status", "/trading/video/leonardo/provider", "/trading/video/leonardo/create", "/trading/video/leonardo/status", "/trading/video/cogvideox/provider", "/trading/video/cogvideox/create", "/trading/video/cogvideox/status", "/trading/video/kie/provider", "/trading/video/kie/create", "/trading/video/kie/status",
 }
 _RATE_LIMIT_WINDOW_SECONDS = 60
@@ -389,6 +389,47 @@ async def orchestrate(request: OrchestrationRequest):
         "status": "completed", "plan": plan,
         "completed_stages": len(results), "stages": results,
         "final_output": context
+    }
+
+
+class EarningPlanRequest(BaseModel):
+    goal: str = Field(default="Find the best realistic zero-budget earning opportunity and prepare the first actions.", min_length=10, max_length=2000)
+    skills: str = Field(default="Beginner; Android phone; basic computer access", max_length=800)
+    available_hours_per_day: int = Field(default=2, ge=1, le=12)
+    channels: list[str] = Field(default_factory=lambda: ["freelancing", "youtube", "instagram", "trading"], max_length=4)
+
+
+@app.post("/earning/plan")
+async def earning_plan(request: EarningPlanRequest):
+    """Create a zero-budget, risk-ranked earning action plan; does not claim live research."""
+    allowed = {"freelancing", "youtube", "instagram", "trading"}
+    channels = list(dict.fromkeys(x.strip().lower() for x in request.channels))
+    if not channels or any(x not in allowed for x in channels):
+        raise HTTPException(status_code=400, detail="Channels must be selected from freelancing, youtube, instagram, trading.")
+    prompt = f"""Create a practical ZERO-BUDGET earning action plan for this user.
+Goal: {request.goal}
+Skills/resources: {request.skills}
+Time available: {request.available_hours_per_day} hours/day
+Channels to compare: {', '.join(channels)}
+Rank options by realistic time-to-first-client/revenue, skill barrier, no-cost feasibility, and downside risk.
+Do not claim you searched live listings, found a client, sent a proposal, published content, or earned money.
+Do not invent current platform rules, fees, rates, or market data. Mark assumptions and list what needs live verification.
+Freelancing: suggest one beginner service, a sample portfolio deliverable, where to look for legitimate leads, and an honest proposal draft.
+YouTube/Instagram: suggest an original content workflow using free tools, clearly flag any provider quotas/limits, and never promise reach or sponsorship.
+Trading: education and paper trading only; no buy/sell signal, leverage, broker action, or real-money trade.
+Give a 7-day plan, first 3 concrete actions, success metrics, scam warnings, and what requires owner approval.
+Return concise structured sections in simple Hinglish. Prioritize one channel rather than pretending all four can be scaled at once."""
+    result = await chat(ChatRequest(message=prompt, agent="research"))
+    return {
+        "status": "plan_created",
+        "budget": "INR 0",
+        "channels_compared": channels,
+        "execution": "planning_only",
+        "live_research_performed": False,
+        "approval_required_for_external_actions": True,
+        "plan": result.reply,
+        "agent": result.agent,
+        "model": result.model,
     }
 
 
@@ -1032,3 +1073,153 @@ async def latest_github_video_job():
         raise HTTPException(status_code=502, detail=f"Could not read GitHub render status (HTTP {exc.response.status_code}).") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve GitHub render status.") from exc
+
+
+class EarningWorkspaceRequest(BaseModel):
+    channel: str = Field(pattern="^(freelancing|youtube|instagram|trading)$")
+    task: str = Field(min_length=5, max_length=1600)
+    skills: str = Field(default="Beginner; Android phone; basic computer access", max_length=800)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+
+
+@app.post("/earning/workspace")
+async def earning_workspace(request: EarningWorkspaceRequest):
+    """Prepare a channel-specific earning work product; never perform external actions."""
+    channel_rules = {
+        "freelancing": (
+            "Create an honest beginner freelance service offer, a portfolio sample brief, "
+            "a tailored proposal template, client discovery search phrases, pricing assumptions "
+            "labelled as assumptions, delivery checklist, and scam/payment safety checks. "
+            "Never invent a client, job listing, credentials, testimonials, or past work."
+        ),
+        "youtube": (
+            "Create an original YouTube production pack: niche/topic rationale, title options, "
+            "script, shot list, captions, thumbnail brief, description, tags, upload checklist, "
+            "and a sustainable 7-day publishing plan. No guaranteed views or revenue. "
+            "Publishing requires a connected YouTube OAuth account and explicit approval."
+        ),
+        "instagram": (
+            "Create an original Instagram growth and monetization pack: Reels concepts, "
+            "hooks, scripts, captions, a 7-day calendar, a truthful media-kit outline, "
+            "brand-fit criteria, and a sponsorship outreach draft. Do not claim brands were "
+            "contacted or sponsorships secured. Publishing and outreach need an authorized "
+            "integration and owner approval."
+        ),
+        "trading": (
+            "Create a financial-literacy learning plan, paper-trading journal template, "
+            "risk-management exercises, and a review checklist. Education and simulation only: "
+            "no buy/sell signals, leverage, broker access, or real-money transactions."
+        ),
+    }
+    prompt = f"""Prepare a practical earning work product in {request.language}.
+Selected channel: {request.channel}
+User request: {request.task}
+Skills/resources: {request.skills}
+Rules: {channel_rules[request.channel]}
+GLOBAL RULES: Budget is INR 0 unless the user explicitly changes it. Do not assume paid tools,
+credits, subscriptions, or services are available. Do not claim live research, current vacancies,
+clients, revenue, publishing, outreach, or account access unless actual tool evidence is supplied.
+Use placeholders for unknown personal facts. Separate verified facts from assumptions.
+Return a ready-to-use deliverable, immediate next steps, measurable success criteria,
+and exact dependencies/permissions. Ask for approval before any external side effect.
+Write concise, actionable Hinglish."""
+    result = await chat(ChatRequest(message=prompt, agent={
+        "freelancing": "research", "youtube": "youtube",
+        "instagram": "social", "trading": "trading",
+    }[request.channel]))
+    return {
+        "status": "work_product_prepared",
+        "channel": request.channel,
+        "execution": "draft_only",
+        "external_actions_performed": False,
+        "budget": "INR 0",
+        "approval_required_for_external_actions": True,
+        "deliverable": result.reply,
+        "agent": result.agent,
+        "model": result.model,
+    }
+
+
+class EcommerceResearchRequest(BaseModel):
+    niche: str = Field(min_length=2, max_length=160)
+    product_idea: str = Field(default="", max_length=400)
+    target_customer: str = Field(default="Indian online shoppers", max_length=240)
+    selling_channel: str = Field(default="marketplace_or_social", pattern="^(marketplace_or_social|own_store|not_decided)$")
+    budget_inr: int = Field(default=0, ge=0, le=10000000)
+    language: str = Field(default="Hindi/Hinglish", min_length=2, max_length=40)
+
+
+@app.post("/earning/ecommerce/research")
+async def ecommerce_research(request: EcommerceResearchRequest):
+    """Prepare a zero-spend e-commerce validation pack; no store or supplier actions."""
+    prompt = f"""Build a cautious India-focused e-commerce opportunity validation pack.
+Niche: {request.niche}
+Product idea (may be blank): {request.product_idea or 'Suggest 3 testable product hypotheses'}
+Target customer: {request.target_customer}
+Preferred selling channel: {request.selling_channel}
+User-stated available budget (INR): {request.budget_inr}
+Language: {request.language}
+
+First stage must be ZERO-SPEND validation. Do not tell the user to buy inventory, run ads,
+subscribe to tools, register a paid store, or pay a supplier. If budget is zero, propose
+organic demand validation and sample/mock listing only. Do not imply dropshipping is free:
+explain supplier, shipping, returns, payment and cash-flow obligations before any sale.
+Do not invent current product demand, sales volume, margins, supplier availability, platform
+fees, shipping rates, legal requirements or competitor results. If no live sources are
+provided, label all product ideas as hypotheses requiring validation.
+
+Deliver:
+1) Three product hypotheses with customer problem, differentiation and competition risks.
+2) A free validation checklist using public search, marketplace listings and customer
+   conversations; give exact search phrases and a simple evidence log format.
+3) A unit-economics worksheet with formulas for selling price, product cost, shipping,
+   marketplace/payment fees, packaging, returns allowance, tax/compliance costs and
+   contribution margin. Use variables or clearly marked hypothetical examples, never fake
+   actual rates.
+4) A sample honest product listing (title, benefits, specs to verify, FAQs and return caveats).
+5) A 7-day zero-budget validation schedule with pass/fail criteria before spending.
+6) Scam, counterfeit, product safety, consumer protection and cash-flow warnings.
+7) A clear next-step decision: continue, change product, or stop based on evidence.
+
+No guaranteed income, fabricated revenue screenshots, fake reviews, misleading claims,
+or copied competitor listings. Never contact suppliers/customers, create accounts, publish,
+place orders, collect payments or spend money. Those actions require a working authorized
+integration and explicit owner approval. Keep the answer practical and concise."""
+    result = await chat(ChatRequest(message=prompt, agent="earning"))
+    return {
+        "status": "validation_pack_prepared",
+        "channel": "ecommerce",
+        "execution": "research_and_draft_only",
+        "external_actions_performed": False,
+        "budget_inr": request.budget_inr,
+        "live_research_performed": False,
+        "approval_required_for_external_actions": True,
+        "deliverable": result.reply,
+        "agent": result.agent,
+        "model": result.model,
+    }
+
+
+@app.get("/earning/capabilities")
+async def earning_capabilities():
+    """Report configured earning integrations without exposing credentials."""
+    from .database import is_durable_database
+    return {
+        "budget_policy": "INR 0; no paid fallback or purchase without owner approval",
+        "freelancing": {"available": "proposal_and_portfolio_drafting", "marketplace_account_connected": False},
+        "youtube": {
+            "available": "content_planning_and_creator_jobs",
+            "oauth_configured": all(os.getenv(key) for key in (
+                "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REDIRECT_URI",
+                "FRIDAY_TOKEN_ENCRYPTION_KEY"
+            )),
+            "durable_storage_available": is_durable_database(),
+        },
+        "instagram": {
+            "available": "content_and_sponsorship_draft_preparation",
+            "publishing_integration_configured": bool(os.getenv("INSTAGRAM_ACCESS_TOKEN")),
+        },
+        "trading": {"available": "education_and_paper_trading_plans", "real_money_execution": False},
+        "live_research_configured": bool(TAVILY_API_KEY),
+        "external_actions_require_owner_approval": True,
+    }

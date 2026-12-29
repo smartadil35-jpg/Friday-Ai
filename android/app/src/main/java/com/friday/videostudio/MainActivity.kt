@@ -97,6 +97,16 @@ class MainActivity : AppCompatActivity() {
             listOf("settings", "setting", "सेटिंग", "ترتیبات").any { phrase.contains(it) } -> startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
             listOf("latest", "newest", "nayi", "naya", "latest video", "gallery", "गैलरी", "वीडियो ढूंढो", "تازہ", "گیلری").any { phrase.contains(it) } -> loadLatestVideo()
             listOf("export", "edit", "save", "nikalo", "banao", "محفوظ", "ایکسپورٹ", "ایڈٹ", "برآمد", "निर्यात", "एडिट", "सेव").any { phrase.contains(it) } -> exportSelectedVideo()
+            listOf("system check", "check system", "system status", "system me kya hai", "system mein kya hai", "installed apps", "kaun se app installed", "apps list").any { phrase.contains(it) } -> {
+                status.text = "FRIDAY system inventory khol rahi hai."
+                FridaySystemMonitor.show(this)
+            }
+            phrase.startsWith("open ") || phrase.startsWith("launch ") -> {
+                val requested = phrase.removePrefix("open ").removePrefix("launch ").trim()
+                if (!openInstalledAppByName(requested)) {
+                    status.text = "Boss, $requested naam ka launchable app is phone par nahi mila."
+                }
+            }
             else -> {
                 if (phrase.isBlank()) {
                     status.text = "Awaaz clear nahi mili. Dobara bolkar dekho."
@@ -737,6 +747,22 @@ studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { F
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch == null) status.text = "App installed nahi hai."
         else startActivity(launch)
+    }
+
+    /** Resolve spoken app names against apps that actually expose a launcher activity. */
+    private fun openInstalledAppByName(requestedName: String): Boolean {
+        if (requestedName.isBlank()) return false
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(launcherIntent, 0)
+        val normalized = requestedName.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), " ").trim()
+        val match = matches.firstOrNull { info ->
+            val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                .replace(Regex("[^a-z0-9 ]"), " ").trim()
+            label == normalized || label.contains(normalized) || normalized.contains(label)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName) ?: return false
+        startActivity(launch)
+        return true
     }
 
     private fun openCamera() {
