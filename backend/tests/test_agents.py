@@ -94,4 +94,5 @@ def test_router_selects_earning_operator_for_income_requests():
     assert choose_agent("FRIDAY, mujhe paisa kamane ka system bana do") == "earning"
     assert choose_agent("Prepare a freelance client proposal") == "earning"
     assert choose_agent("Find sponsorship opportunities for my channel") == "earning"
-    assert choose_agent("Build a zero budget dropshipping product research system") == "earning"\n    assert choose_agent("Help me validate an ecommerce product") == "earning"
+    assert choose_agent("Build a zero budget dropshipping product research system") == "earning"
+    assert choose_agent("Help me validate an ecommerce product") == "earning"
