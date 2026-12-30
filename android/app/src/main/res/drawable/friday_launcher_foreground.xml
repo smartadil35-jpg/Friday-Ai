@@ -1,4 +1,4 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
- <path android:fillColor="#EFFCFF" android:pathData="M29,20 H80 V36 H45 V47 H73 V63 H45 V88 H29 Z"/>
- <path android:fillColor="#72F3FF" android:pathData="M82,75 a5,5 0,1 0,0 10 a5,5 0,1 0,0 -10"/>
-</vector>
+<?xml version="1.0" encoding="utf-8"?>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/friday_robot_logo"
+    android:gravity="center" />
