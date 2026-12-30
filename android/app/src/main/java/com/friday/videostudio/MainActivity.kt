@@ -236,23 +236,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun fridayLogo(size: Int = 48): TextView = TextView(this).apply {
-        text = "F"
-        textSize = 29f
-        gravity = Gravity.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
-        setTextColor(Color.rgb(110, 238, 255))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            cornerRadius = dp(16).toFloat()
-            setColor(Color.rgb(5, 28, 48))
-            setStroke(dp(1), Color.rgb(0, 205, 235))
-        }
-        elevation = dp(8).toFloat()
-        contentDescription = "FRIDAY AI logo"
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-    }
-
     private fun panel(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
@@ -351,7 +334,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         })
         brand.addView(TextView(this).apply {
-            text = "PERSONAL AI • COMMAND CENTRE"
+            text = "STARK-STYLE PERSONAL AI • CONTROL DECK"
             textSize = 10f
             letterSpacing = 0.12f
             setTextColor(Color.rgb(105, 171, 195))
@@ -579,86 +562,37 @@ studioCard.addView(actionButton("🚀  CREATOR AUTOPILOT • FULL WORKFLOW") { F
         scroll.addView(content)
 
         avatarHome = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(2, 8, 19))
+            setBackgroundColor(Color.BLACK)
             fridayAvatar = FridayAvatarView(this@MainActivity)
             addView(fridayAvatar, FrameLayout.LayoutParams(-1, -1))
 
-            val topBar = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(18), dp(16), dp(18), dp(10))
-            }
-            topBar.addView(fridayLogo(46))
-            val identity = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), 0, 0, 0)
-            }
-            identity.addView(TextView(this@MainActivity).apply {
-                text = "FRIDAY"
-                textSize = 20f
-                letterSpacing = 0.16f
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-                setTextColor(Color.WHITE)
-            })
-            identity.addView(TextView(this@MainActivity).apply {
-                text = "PERSONAL AI  •  YOUR ASSISTANT"
-                textSize = 9f
-                letterSpacing = 0.08f
-                setTextColor(Color.rgb(100, 190, 215))
-            })
-            topBar.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
             val menuButton = TextView(this@MainActivity).apply {
                 text = "☰"
-                textSize = 25f
+                textSize = 31f
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
-                contentDescription = "Open FRIDAY dashboard"
+                contentDescription = "Open FRIDAY menu"
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xD9112A40.toInt())
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), Color.rgb(0, 175, 210))
+                    setColor(0xB9152633.toInt())
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 205, 230))
                 }
                 setOnClickListener { showMenu() }
             }
-            topBar.addView(menuButton, LinearLayout.LayoutParams(dp(50), dp(48)))
-            addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(menuButton, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.TOP or Gravity.END).apply {
+                setMargins(0, dp(20), dp(18), 0)
+            })
 
-            val bottomPanel = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
+            val readyLabel = TextView(this@MainActivity).apply {
+                text = "F R I D A Y   •   READY"
+                textSize = 11f
+                letterSpacing = 0.18f
                 gravity = Gravity.CENTER
-                setPadding(dp(18), dp(12), dp(18), dp(16))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    orientation = android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
-                    colors = intArrayOf(0x00101D2C, 0xE6081728.toInt(), 0xF20A1C30.toInt())
-                    cornerRadius = dp(22).toFloat()
-                    setStroke(dp(1), Color.rgb(0, 105, 135))
-                }
+                setTextColor(Color.rgb(100, 225, 245))
+                setShadowLayer(dp(10).toFloat(), 0f, 0f, Color.rgb(0, 190, 230))
             }
-            bottomPanel.addView(TextView(this@MainActivity).apply {
-                text = "YOUR AI ASSISTANT IS READY"
-                textSize = 10f
-                letterSpacing = 0.15f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(90, 218, 240))
-            })
-            bottomPanel.addView(TextView(this@MainActivity).apply {
-                text = "Talk naturally. Ask anything. Create something amazing."
-                textSize = 12f
-                gravity = Gravity.CENTER
-                setTextColor(Color.rgb(205, 224, 238))
-                setPadding(0, dp(5), 0, dp(12))
-            })
-            val actions = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            val talk = actionButton("◉  TALK TO FRIDAY") { listen() }
-            actions.addView(talk, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
-            val dashboard = actionButton("⌘  DASHBOARD") { showMenu() }
-            actions.addView(dashboard, LinearLayout.LayoutParams(0, dp(52), 1f))
-            bottomPanel.addView(actions)
-            addView(bottomPanel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-                setMargins(dp(14), 0, dp(14), dp(14))
+            addView(readyLabel, FrameLayout.LayoutParams(-1, dp(42), Gravity.BOTTOM).apply {
+                setMargins(dp(12), 0, dp(12), dp(18))
             })
         }
         menuScroll = scroll
