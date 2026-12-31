@@ -62,6 +62,10 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     @Volatile private var ready = false
     @Volatile private var pendingSpeechText: String? = null
     private var commandMode = false
+    // Once addressed, keep the conversation open for up to ten minutes of inactivity.
+    // Each new user utterance refreshes the window; after expiry the wake phrase is required again.
+    private var conversationUntil = 0L
+    private val conversationWindowMs = 10 * 60 * 1000L
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
@@ -352,15 +356,24 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("Command window expired. Say Friday again.")
                 return
             }
+            conversationUntil = now + conversationWindowMs
             dispatchRecognizedCommand(phrase)
             return
         }
+        // Continue the same voice conversation without requiring "Hey FRIDAY" each time.
+        if (now < conversationUntil) {
+            conversationUntil = now + conversationWindowMs
+            dispatchRecognizedCommand(phrase)
+            return
+        }
+        conversationUntil = 0L
         // Hindi ASR may return the English name phonetically, with or without a space.
         val wakeWords = listOf(
             "friday", "fri day", "फ्राइडे", "फ्रायडे", "फ्राईडे",
             "फ्राइ डे", "फ्राय डे", "फ्राई डे", "فرائیڈے", "فریڈے", "فرائی دے"
         )
         val wakeWord = wakeWords.firstOrNull { phrase.contains(it) } ?: return
+        conversationUntil = now + conversationWindowMs
         FridayFloatingWindow.show(this, "FRIDAY • Ji boss, boliye")
         val command = phrase.substringAfter(wakeWord).trim().trimStart(',', '.', ' ')
         if (command.isNotBlank()) {
@@ -486,6 +499,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 say("Abhi " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()) + " baj rahe hain.")
             listOf("battery", "battery status", "बैटरी", "بیٹری").any { phrase.contains(it) } -> sayBattery()
             listOf("stop listening", "stop friday", "सुनना बंद", "بند کرو").any { phrase.contains(it) } -> {
+                conversationUntil = 0L
+                commandMode = false
                 say("FRIDAY listening stopped.")
                 android.os.Handler(mainLooper).postDelayed({ stopSelf() }, 1_800L)
             }
