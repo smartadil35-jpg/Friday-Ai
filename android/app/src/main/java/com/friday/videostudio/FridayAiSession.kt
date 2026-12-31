@@ -8,7 +8,7 @@ import java.util.concurrent.Executors
 
 /**
  * Shared authenticated FRIDAY session for the app chat and foreground voice assistant.
- * Recent conversation context is held in RAM only; it is never written to app storage.
+ * Recent conversation context is encrypted with an Android Keystore key and retained locally across app restarts.
  */
 object FridayAiSession {
     private data class Turn(val user: String, val assistant: String)
