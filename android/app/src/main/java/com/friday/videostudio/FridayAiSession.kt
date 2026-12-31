@@ -24,11 +24,61 @@ object FridayAiSession {
     fun setSession(baseUrl: String, user: String, token: String) {
         val normalized = baseUrl.trimEnd('/')
         synchronized(stateLock) {
-            if (serverUrl != normalized || username != user || bearerToken != token) history.clear()
+            if (serverUrl != normalized || username != user || bearerToken != token) {
+                history.clear()
+                runCatching {
+                    val saved = appContextForHistory?.let { FridaySessionStore.loadConversationHistory(it) }
+                    if (!saved.isNullOrBlank()) {
+                        val turns = org.json.JSONArray(saved)
+                        for (index in 0 until turns.length()) {
+                            val item = turns.optJSONObject(index) ?: continue
+                            val userText = item.optString("user")
+                            val assistantText = item.optString("assistant")
+                            if (userText.isNotBlank() && assistantText.isNotBlank()) {
+                                history.add(Turn(userText.take(700), assistantText.take(1100)))
+                            }
+                        }
+                    }
+                }
+            }
             serverUrl = normalized
             username = user
             bearerToken = token
         }
+    }
+
+    @Volatile private var appContextForHistory: android.content.Context? = null
+
+    fun attachContext(context: android.content.Context) {
+        appContextForHistory = context.applicationContext
+        synchronized(stateLock) {
+            if (history.isEmpty()) restoreHistoryLocked()
+        }
+    }
+
+    private fun restoreHistoryLocked() {
+        val saved = appContextForHistory?.let { FridaySessionStore.loadConversationHistory(it) } ?: return
+        runCatching {
+            val turns = org.json.JSONArray(saved)
+            for (index in 0 until turns.length()) {
+                val item = turns.optJSONObject(index) ?: continue
+                val userText = item.optString("user")
+                val assistantText = item.optString("assistant")
+                if (userText.isNotBlank() && assistantText.isNotBlank()) {
+                    history.add(Turn(userText.take(700), assistantText.take(1100)))
+                }
+            }
+            while (history.size > 12) history.removeAt(0)
+        }
+    }
+
+    private fun persistHistoryLocked() {
+        val context = appContextForHistory ?: return
+        val array = org.json.JSONArray()
+        history.takeLast(12).forEach { turn ->
+            array.put(org.json.JSONObject().put("user", turn.user).put("assistant", turn.assistant))
+        }
+        FridaySessionStore.saveConversationHistory(context, array.toString())
     }
 
     fun isReady(): Boolean = !serverUrl.isNullOrBlank() && !bearerToken.isNullOrBlank()
@@ -49,7 +99,10 @@ object FridayAiSession {
 
     /** Clear only the short in-memory conversation while keeping the login active. */
     fun clearHistory() {
-        synchronized(stateLock) { history.clear() }
+        synchronized(stateLock) {
+            history.clear()
+            FridaySessionStore.clearConversationHistory()
+        }
     }
 
     fun ask(message: String, callback: (String) -> Unit) {
@@ -153,7 +206,8 @@ object FridayAiSession {
                     // Do not attach a late response to a newly signed-in or signed-out session.
                     if (serverUrl == base && username == user && bearerToken == token) {
                         history.add(Turn(currentMessage.take(700), reply.take(1100)))
-                        while (history.size > 4) history.removeAt(0)
+                        while (history.size > 12) history.removeAt(0)
+                        persistHistoryLocked()
                     }
                 }
             }
