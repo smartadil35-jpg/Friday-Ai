@@ -81,6 +81,39 @@ object FridaySessionStore {
         }
     }
 
+    /** Store recent conversation context encrypted with the same Android Keystore key as the session. */
+    fun saveConversationHistory(context: Context, json: String) {
+        appContext = context.applicationContext
+        runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+            val encrypted = cipher.doFinal(json.toByteArray(Charsets.UTF_8))
+            preferences(context).edit()
+                .putString("history_ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                .putString("history_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+                .apply()
+        }
+    }
+
+    fun loadConversationHistory(context: Context): String? {
+        appContext = context.applicationContext
+        val prefs = preferences(context)
+        val encoded = prefs.getString("history_ciphertext", null) ?: return null
+        val ivEncoded = prefs.getString("history_iv", null) ?: return null
+        return runCatching {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey(),
+                GCMParameterSpec(128, Base64.decode(ivEncoded, Base64.NO_WRAP)))
+            cipher.doFinal(Base64.decode(encoded, Base64.NO_WRAP)).toString(Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    fun clearConversationHistory() {
+        appContext?.let {
+            preferences(it).edit().remove("history_ciphertext").remove("history_iv").apply()
+        }
+    }
+
     fun clearStored() {
         appContext?.let { preferences(it).edit().clear().apply() }
     }
