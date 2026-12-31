@@ -183,6 +183,17 @@ object FridayBrain {
                 minLines = 2
                 maxLines = 4
                 gravity = Gravity.TOP
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isCursorVisible = true
+                showSoftInputOnFocus = true
+            }
+            // Keep the dialog input attached to the Android IME even when FRIDAY
+            // uses immersive full-screen mode.
+            question.setOnClickListener {
+                question.requestFocus()
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.showSoftInput(question, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
             root.addView(question)
 
