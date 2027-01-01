@@ -59,13 +59,28 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             mainHandler.postDelayed(this, 4_000L)
         }
     }
+    private val commandSessionExpiry = object : Runnable {
+        override fun run() {
+            if (destroyed || !commandMode) return
+            val remaining = commandExpiresAt - android.os.SystemClock.elapsedRealtime()
+            if (remaining > 0L) {
+                mainHandler.postDelayed(this, remaining)
+                return
+            }
+            commandMode = false
+            commandExpiresAt = 0L
+            FridayCrashReporter.trace(this@WakeWordService, "Wake command session expired after inactivity")
+            setAvatarActivityState(if (listening && !pausedForTts) "listening" else "idle")
+        }
+    }
+
     @Volatile private var ready = false
     @Volatile private var pendingSpeechText: String? = null
-    private var commandMode = false
+    @Volatile private var commandMode = false
     private var restarting = false
     private var listening = false
     private var languageTag = "hi-IN"
-    private var commandExpiresAt = 0L
+    @Volatile private var commandExpiresAt = 0L
     private var activeSpeechText: String = ""
     private data class VoiceContact(val name: String, val number: String)
     private var pendingCallContact: VoiceContact? = null
@@ -150,6 +165,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         FridayCrashReporter.trace(this, "onStartCommand entered")
         if (intent?.action == ACTION_STOP_LISTENING) {
+            commandMode = false
+            commandExpiresAt = 0L
+            mainHandler.removeCallbacks(commandSessionExpiry)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
@@ -347,13 +365,16 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         lastHandledPhrase = phrase
         lastHandledAt = now
         if (commandMode) {
+            val sessionValid = android.os.SystemClock.elapsedRealtime() <= commandExpiresAt
             commandMode = false
-            if (android.os.SystemClock.elapsedRealtime() > commandExpiresAt) {
-                say("Command window expired. Say Friday again.")
+            commandExpiresAt = 0L
+            mainHandler.removeCallbacks(commandSessionExpiry)
+            if (sessionValid) {
+                dispatchRecognizedCommand(phrase)
                 return
             }
-            dispatchRecognizedCommand(phrase)
-            return
+            FridayCrashReporter.trace(this, "Expired wake command ignored; returning to wake-word detection")
+            // Do not discard a fresh wake word that arrives in the same transcript.
         }
         // Hindi ASR may return the English name phonetically, with or without a space.
         val wakeWords = listOf(
@@ -368,6 +389,9 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         } else {
             commandMode = true
             commandExpiresAt = android.os.SystemClock.elapsedRealtime() + 15_000L
+            mainHandler.removeCallbacks(commandSessionExpiry)
+            mainHandler.postDelayed(commandSessionExpiry, 15_000L)
+            FridayCrashReporter.trace(this, "Wake command session opened; expires after 15 seconds of inactivity")
             say(when (languageIndex) {
                 1 -> "जी, बोलिए।"
                 2 -> "جی، بولیے۔"
@@ -937,6 +961,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         destroyed = true
         mainHandler.removeCallbacksAndMessages(null)
+        commandMode = false
+        commandExpiresAt = 0L
         recoveryExecutor.shutdownNow()
         pausedForTts = false
         FridayCrashReporter.trace(this, "WakeWordService.onDestroy")
