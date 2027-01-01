@@ -130,6 +130,19 @@ def main() -> None:
     signal.signal(signal.SIGINT, _request_shutdown)
     worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:12]}"
     logger.info("FRIDAY Creator worker %s started", worker_id)
+
+    # GitHub Actions uses a short-lived runner. Process at most one generation
+    # job and one upload job per invocation, then exit cleanly.
+    if os.getenv("FRIDAY_WORKER_ONCE", "").strip().lower() in {"1", "true", "yes"}:
+        try:
+            processed = run_once(worker_id, pipeline)
+            uploaded = run_upload_once(worker_id)
+            logger.info("One-shot worker finished (generation=%s, upload=%s)", processed, uploaded)
+        except Exception:
+            logger.exception("One-shot worker failed")
+            raise
+        return
+
     while not _shutdown_requested:
         try:
             if run_once(worker_id, pipeline):
