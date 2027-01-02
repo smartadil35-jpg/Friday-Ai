@@ -717,6 +717,7 @@ async function refreshVideoLibrary(){
    card.append(title,meta);
    if(job.preview_url){const link=document.createElement('a');link.href=job.preview_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open saved MP4';card.appendChild(link)}
    if(job.result?.youtube?.video_url){const link=document.createElement('a');link.href=job.result.youtube.video_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' · Open YouTube video';card.appendChild(link)}
+   if(job.status==='awaiting_decision'&&job.stage==='scheduled'){const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancel scheduled upload';cancel.addEventListener('click',async()=>{cancel.disabled=true;try{const result=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(job.id)+'/cancel',{method:'POST'});const payload=await result.json();if(!result.ok)throw Error(payload.detail||'Cancel failed');setLibraryStatus('Scheduled upload cancelled; saved file remains in FRIDAY.');await refreshVideoLibrary()}catch(error){setLibraryStatus(error.message);cancel.disabled=false}});card.appendChild(cancel)}
    box.appendChild(card);
   });
  }catch(error){setLibraryStatus(error.message)}
@@ -868,4 +869,5 @@ window.addEventListener("error",event=>logFridayError("JavaScript",event.message
 window.addEventListener("unhandledrejection",event=>logFridayError("Async task",event.reason||"Unhandled promise rejection"));
 renderFridayErrors();
 refreshSystemMonitor();
+refreshVideoLibrary();
 </script></body></html>
