@@ -52,7 +52,7 @@ async def list_library(authorization: str | None = Header(default=None), limit: 
 async def upload_and_schedule_video(
     file: UploadFile = File(...),
     title: str = Form(..., min_length=1, max_length=100),
-    description: str = Form("", max_length=4900),
+    description: str = Form(..., min_length=1, max_length=4900),
     tags: str = Form(""),
     visibility: str = Form("private", pattern="^(private|unlisted|public)$"),
     scheduled_at: str = Form(...),
