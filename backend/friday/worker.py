@@ -125,7 +125,8 @@ def run_upload_once(worker_id: str) -> bool:
 def main() -> None:
     from .database import require_durable_database
     require_durable_database()
-    pipeline = load_pipeline()
+    upload_only = os.getenv("FRIDAY_UPLOAD_ONLY", "").strip().lower() in {"1", "true", "yes"}
+    pipeline = None if upload_only else load_pipeline()
     signal.signal(signal.SIGTERM, _request_shutdown)
     signal.signal(signal.SIGINT, _request_shutdown)
     worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:12]}"
@@ -135,7 +136,7 @@ def main() -> None:
     # job and one upload job per invocation, then exit cleanly.
     if os.getenv("FRIDAY_WORKER_ONCE", "").strip().lower() in {"1", "true", "yes"}:
         try:
-            processed = run_once(worker_id, pipeline)
+            processed = False if upload_only else run_once(worker_id, pipeline)
             uploaded = run_upload_once(worker_id)
             logger.info("One-shot worker finished (generation=%s, upload=%s)", processed, uploaded)
         except Exception:
@@ -145,7 +146,7 @@ def main() -> None:
 
     while not _shutdown_requested:
         try:
-            if run_once(worker_id, pipeline):
+            if not upload_only and run_once(worker_id, pipeline):
                 continue
             if run_upload_once(worker_id):
                 continue

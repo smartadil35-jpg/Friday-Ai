@@ -212,6 +212,19 @@ input:focus,textarea:focus,select:focus{outline:2px solid #56dff5!important;outl
  <div id="creatorArtifactLinks"></div>
  <div class="creator-actions"><button id="creatorApprove" type="button" disabled>✅ Yes, upload</button><button id="creatorKeepDraft" type="button" class="secondary" disabled>✋ No, keep draft</button><button id="creatorCancel" type="button" class="secondary" disabled>Cancel job</button></div>
 </section>
+<section class="panel" id="videoLibraryPanel">
+ <div class="panelhead"><strong>📁 FRIDAY VIDEO LIBRARY</strong><span class="eyebrow">STORE · SCHEDULE · UPLOAD</span></div>
+ <p class="muted">Apna ready-made MP4 yahan upload karo. FRIDAY private storage mein save karegi aur tumhare selected time par YouTube par upload karegi.</p>
+ <div class="creator-form">
+  <div class="full"><label for="libraryVideoFile">VIDEO FILE · MP4 · MAX 256 MB</label><input id="libraryVideoFile" type="file" accept="video/mp4,.mp4"></div>
+  <div><label for="librarySchedule">UPLOAD DATE & TIME · YOUR LOCAL TIME</label><input id="librarySchedule" type="datetime-local"></div>
+  <div><label for="libraryVisibility">YOUTUBE VISIBILITY</label><select id="libraryVisibility"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+ </div>
+ <button id="libraryScheduleBtn" type="button" class="wide">📤 Save video & schedule upload</button>
+ <div class="creator-status" id="libraryStatus" aria-live="polite">Connect YouTube first. Scheduled uploads are checked approximately every 5 minutes.</div>
+ <div class="creator-actions"><button id="libraryRefreshBtn" type="button" class="secondary">↻ Refresh library</button></div>
+ <div id="libraryItems" class="researchresults" aria-live="polite">Your saved videos will appear here.</div>
+</section>
 <section class="panel" id="traderSeriesPanel">
  <div class="panelhead"><strong>🎞 TRADER ANIME SERIES STUDIO</strong><span class="eyebrow">SCHOOL → SUCCESS</span></div>
  <p class="muted">Original anime story: school friendships, exams and rivalries se lekar adult trader journey tak. FRIDAY pehle complete script aur scene prompts degi; actual AI video rendering alag provider workflow hai.</p>
@@ -683,6 +696,52 @@ creatorCancelBtn.addEventListener('click',async()=>{
  }catch(error){setCreatorStatus(error.message)}
 });
 
+const libraryStatus=document.getElementById('libraryStatus');
+function setLibraryStatus(message){libraryStatus.textContent=message}
+async function refreshVideoLibrary(){
+ const box=document.getElementById('libraryItems'),base=creatorBase();
+ if(!base||!sessionStorage.getItem(authTokenKey)){box.textContent='Login to view your private video library.';return}
+ try{
+  const response=await secureFetch(base+'/creator/library'),data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Could not load video library');
+  box.replaceChildren();
+  const videos=data.videos||[];
+  if(!videos.length){box.textContent='No saved videos yet.';return}
+  videos.forEach(job=>{
+   const card=document.createElement('article');card.className='agent-placeholder';
+   const title=document.createElement('strong');title.textContent=(job.result&&job.result.title)||job.request?.filename||'Saved video';
+   const meta=document.createElement('p');meta.textContent='Status: '+String(job.status||'unknown').toUpperCase()+' · Scheduled: '+(job.request?.scheduled_at?new Date(job.request.scheduled_at).toLocaleString():'—');
+   card.append(title,meta);
+   if(job.preview_url){const link=document.createElement('a');link.href=job.preview_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open saved MP4';card.appendChild(link)}
+   if(job.result?.youtube?.video_url){const link=document.createElement('a');link.href=job.result.youtube.video_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' · Open YouTube video';card.appendChild(link)}
+   if(job.status==='awaiting_decision'&&job.stage==='scheduled'){const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancel scheduled upload';cancel.addEventListener('click',async()=>{cancel.disabled=true;try{const result=await secureFetch(base+'/creator/jobs/'+encodeURIComponent(job.id)+'/cancel',{method:'POST'});const payload=await result.json();if(!result.ok)throw Error(payload.detail||'Cancel failed');setLibraryStatus('Scheduled upload cancelled; saved file remains in FRIDAY.');await refreshVideoLibrary()}catch(error){setLibraryStatus(error.message);cancel.disabled=false}});card.appendChild(cancel)}
+   box.appendChild(card);
+  });
+ }catch(error){setLibraryStatus(error.message)}
+}
+document.getElementById('libraryScheduleBtn').addEventListener('click',async()=>{
+ const base=creatorBase(),file=document.getElementById('libraryVideoFile').files[0];
+ if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo.');return}
+ if(!file){setLibraryStatus('MP4 video select karo.');return}
+ const localTime=document.getElementById('librarySchedule').value;
+ if(!localTime){setLibraryStatus('Upload date/time select karo.');return}
+ const due=new Date(localTime);
+ if(Number.isNaN(due.getTime())||due.getTime()<=Date.now()){setLibraryStatus('Future date aur time select karo.');return}
+ const form=new FormData();
+ form.append('file',file);
+ form.append('visibility',document.getElementById('libraryVisibility').value);
+ form.append('scheduled_at',due.toISOString());
+ const button=document.getElementById('libraryScheduleBtn');button.disabled=true;
+ setLibraryStatus('Video upload ho raha hai; FRIDAY frames analyse karke SEO metadata bana rahi hai…');
+ try{
+  const response=await secureFetch(base+'/creator/library/upload',{method:'POST',body:form});
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'Video save/schedule failed');
+  setLibraryStatus('✅ Video saved. Scheduled time: '+due.toLocaleString()+' · Visibility: '+document.getElementById('libraryVisibility').value.toUpperCase()+'.');
+  await refreshVideoLibrary();
+ }catch(error){setLibraryStatus(error.message)}
+ finally{button.disabled=false}
+});
+document.getElementById('libraryRefreshBtn').addEventListener('click',refreshVideoLibrary);
 function renderFridayErrors(){
  const box=document.querySelector("#systemErrorLog");if(!box)return;box.replaceChildren();
  if(!fridayErrors.length){const p=document.createElement("div");p.className="muted";p.textContent="No runtime errors recorded in this session.";box.appendChild(p);return}
@@ -804,4 +863,5 @@ window.addEventListener("error",event=>logFridayError("JavaScript",event.message
 window.addEventListener("unhandledrejection",event=>logFridayError("Async task",event.reason||"Unhandled promise rejection"));
 renderFridayErrors();
 refreshSystemMonitor();
+refreshVideoLibrary();
 </script></body></html>

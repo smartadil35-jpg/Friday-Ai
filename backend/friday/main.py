@@ -1032,3 +1032,8 @@ async def latest_github_video_job():
         raise HTTPException(status_code=502, detail=f"Could not read GitHub render status (HTTP {exc.response.status_code}).") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not retrieve GitHub render status.") from exc
+
+
+# Owner-uploaded video library and scheduled YouTube publishing.
+from .video_library import router as video_library_router
+app.include_router(video_library_router)
