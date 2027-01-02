@@ -217,9 +217,6 @@ input:focus,textarea:focus,select:focus{outline:2px solid #56dff5!important;outl
  <p class="muted">Apna ready-made MP4 yahan upload karo. FRIDAY private storage mein save karegi aur tumhare selected time par YouTube par upload karegi.</p>
  <div class="creator-form">
   <div class="full"><label for="libraryVideoFile">VIDEO FILE · MP4 · MAX 256 MB</label><input id="libraryVideoFile" type="file" accept="video/mp4,.mp4"></div>
-  <div class="full"><label for="libraryTitle">YOUTUBE TITLE</label><input id="libraryTitle" maxlength="100" placeholder="Video title"></div>
-  <div class="full"><label for="libraryDescription">DESCRIPTION</label><textarea id="libraryDescription" rows="3" maxlength="4900" placeholder="Video description"></textarea></div>
-  <div class="full"><label for="libraryTags">TAGS · COMMA SEPARATED</label><input id="libraryTags" placeholder="shorts, education, hindi"></div>
   <div><label for="librarySchedule">UPLOAD DATE & TIME · YOUR LOCAL TIME</label><input id="librarySchedule" type="datetime-local"></div>
   <div><label for="libraryVisibility">YOUTUBE VISIBILITY</label><select id="libraryVisibility"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
  </div>
@@ -726,19 +723,16 @@ document.getElementById('libraryScheduleBtn').addEventListener('click',async()=>
  const base=creatorBase(),file=document.getElementById('libraryVideoFile').files[0];
  if(!base||!sessionStorage.getItem(authTokenKey)){showLogin('Pehle FRIDAY mein login karo.');return}
  if(!file){setLibraryStatus('MP4 video select karo.');return}
- const title=document.getElementById('libraryTitle').value.trim();
  const localTime=document.getElementById('librarySchedule').value;
- if(!title||!localTime){setLibraryStatus('YouTube title aur upload date/time dono bharo.');return}
+ if(!localTime){setLibraryStatus('Upload date/time select karo.');return}
  const due=new Date(localTime);
  if(Number.isNaN(due.getTime())||due.getTime()<=Date.now()){setLibraryStatus('Future date aur time select karo.');return}
  const form=new FormData();
- form.append('file',file);form.append('title',title);
- form.append('description',document.getElementById('libraryDescription').value);
- form.append('tags',document.getElementById('libraryTags').value);
+ form.append('file',file);
  form.append('visibility',document.getElementById('libraryVisibility').value);
  form.append('scheduled_at',due.toISOString());
  const button=document.getElementById('libraryScheduleBtn');button.disabled=true;
- setLibraryStatus('Video FRIDAY private storage mein upload ho raha hai…');
+ setLibraryStatus('Video upload ho raha hai; FRIDAY frames analyse karke SEO metadata bana rahi hai…');
  try{
   const response=await secureFetch(base+'/creator/library/upload',{method:'POST',body:form});
   const data=await response.json();if(!response.ok)throw Error(data.detail||'Video save/schedule failed');
